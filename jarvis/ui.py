@@ -1,4 +1,5 @@
-"""Persian desktop UI. The only asynchronous worker enumerates Windows app names."""
+"""Bilingual desktop UI. The only asynchronous worker enumerates Windows app names."""
+from .language import tr
 import os
 import subprocess
 from pathlib import Path
@@ -19,64 +20,9 @@ from .commands import Action, ENGINES, Planner, check_shortcut, search
 from .orb import Orb
 
 
-def label(text, style=""):
-    w = QLabel(text)
-    w.setTextFormat(Qt.PlainText)
-    w.setObjectName(style)
-    return w
-
-
-def button(text, slot, style=""):
-    w = QPushButton(text)
-    w.setObjectName(style)
-    w.setCursor(Qt.PointingHandCursor)
-    w.clicked.connect(lambda checked=False: slot())
-    return w
-
-
-def line(hint):
-    w = QLineEdit()
-    w.setPlaceholderText(hint)
-    w.setClearButtonEnabled(True)
-    w.setMaxLength(2048)
-    return w
-
-
-def row(*widgets):
-    box = QHBoxLayout()
-    box.setSpacing(9)
-    for item in widgets:
-        if item is None:
-            box.addStretch()
-        else:
-            box.addWidget(item)
-    return box
-
-
-def combo(items):
-    w = QComboBox()
-    for code, name in items:
-        w.addItem(name, code)
-    return w
-
-
-def ask(parent, title, message):
-    box = QMessageBox(parent)
-    box.setTextFormat(Qt.PlainText)
-    box.setWindowTitle(title)
-    if len(message) > 460 or message.count("\n") > 8:
-        box.setText("جزئیات کامل را پیش از تأیید بررسی کن.")
-        box.setDetailedText(message)
-        for b in box.buttons():
-            if box.buttonRole(b) == QMessageBox.ActionRole:
-                b.click()
-    else:
-        box.setText(message)
-    yes = box.addButton("تأیید", QMessageBox.AcceptRole)
-    no = box.addButton("لغو", QMessageBox.RejectRole)
-    box.setDefaultButton(no)
-    box.exec()
-    return box.clickedButton() is yes
+from .widgets import label, button, line, row, combo, ask
+from .organizer import Organizer
+from .language import current
 
 
 class Inventory(QThread):
@@ -89,7 +35,7 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget):
+class Window(QWidget, Organizer):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
@@ -99,16 +45,16 @@ class Window(QWidget):
         self.worker = None
         self.setObjectName("surface")
         self.setWindowTitle(f"JARVIS   /   {VERSION}")
-        self.setLayoutDirection(Qt.RightToLeft)
-        self.resize(790, 585)
-        self.setMinimumWidth(640)
+        self.setLayoutDirection(Qt.RightToLeft if current() == "fa" else Qt.LeftToRight)
+        self.resize(920, 630)
+        self.setMinimumWidth(780)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 18, 26, 18)
         layout.setSpacing(14)
         self.pages = QStackedWidget()
         self.nav = QButtonGroup(self)
         top = QHBoxLayout()
-        for i, text in enumerate(("دستیار", "میانبرها", "تنظیمات", "روال‌ها", "ویندوز")):
+        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"))):
             b = button(text, partial(self.go, i), "nav")
             b.setCheckable(True)
             self.nav.addButton(b, i)
@@ -122,15 +68,15 @@ class Window(QWidget):
         self.settings_page()
         self.routine_page()
         self.system_page()
-        self.stop_button = button("توقف روال • Esc", self.stop_flow, "danger")
+        self.stop_button = button(tr("Stop routine • Esc", "توقف روال • Esc"), self.stop_flow, "danger")
         self.stop_button.hide()
         layout.addWidget(self.stop_button)
         QShortcut(QKeySequence("Escape"), self, activated=self.stop_flow)
-        self.status = label("آماده", "tiny")
-        layout.addLayout(row(self.status, None, label("پردازش محلی   •   بدون اتصال به مدل", "tiny"),
+        self.status = label(tr("Ready", "آماده"), "tiny")
+        layout.addLayout(row(self.status, None, label(tr("Local commands   •   No AI connection", "پردازش محلی   •   بدون اتصال به مدل"), "tiny"),
                              None, label("v" + VERSION, "tiny")))
         self.mini = Orb(88, True)
-        self.mini.setToolTip("برای بازگشت کلیک کن. برای جابه‌جایی بکش.")
+        self.mini.setToolTip(tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
         self.mini.clicked.connect(self.show_main)
         self.icon = QIcon(self.orb.grab())
         self.setWindowIcon(self.icon)
@@ -139,17 +85,20 @@ class Window(QWidget):
             self.tray = QSystemTrayIcon(self.icon, self)
             self.tray.setToolTip("Jarvis")
             menu = QMenu(self)
-            menu.addAction("باز کردن جارویس", self.show_main)
-            menu.addAction("حلقهٔ شناور", self.show_mini)
-            menu.addAction("مخفی کردن", self.hide_all)
-            menu.addAction("توقف روال", lambda: self.stop_flow())
+            menu.addAction(tr("Open Jarvis", "باز کردن جارویس"), self.show_main)
+            menu.addAction(tr("Floating ring", "حلقهٔ شناور"), self.show_mini)
+            menu.addAction(tr("Hide", "مخفی کردن"), self.hide_all)
+            menu.addAction(tr("Stop routine", "توقف روال"), lambda: self.stop_flow())
             menu.addSeparator()
-            menu.addAction("خروج", self.close)
+            menu.addAction(tr("Quit", "خروج"), self.close)
             self.tray.setContextMenu(menu)
             self.tray.activated.connect(self.tray_click)
             self.tray.show()
         self.hide_button.setVisible(self.tray is not None)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=lambda: self.go(0))
+        self.organizer(layout)
+        if self.tray:
+            self.tray.messageClicked.connect(self.open_inbox)
         self.apply_prefs()
         self.refresh_list()
         self.go(0)
@@ -173,82 +122,88 @@ class Window(QWidget):
         inner.setContentsMargins(18, 12, 18, 12)
         self.orb = Orb(142)
         self.orb.clicked.connect(self.show_mini)
-        self.orb.setToolTip("حالت شناور")
+        self.orb.setToolTip(tr("Floating mode", "حالت شناور"))
         inner.addWidget(self.orb)
         info = QVBoxLayout()
         info.addStretch()
         self.greeting = label("", "hello")
         info.addWidget(self.greeting)
-        self.answer = label("آماده‌ام. چه کاری انجام بدم؟", "answer")
+        self.answer = label(tr("Ready. What would you like to do?", "آماده‌ام. چه کاری انجام بدم؟"), "answer")
         self.answer.setWordWrap(True)
-        self.answer.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+        self.answer.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute | Qt.AlignVCenter)
         self.answer.setTextInteractionFlags(Qt.TextSelectableByMouse)
         info.addWidget(self.answer)
         info.addStretch()
         inner.addLayout(info, 1)
         page.addWidget(card, 1)
-        self.entry = line("مثلاً بنویس «یوتیوب رو باز کن»")
+        self.entry = line(tr("Try “open YouTube”", "مثلاً بنویس «یوتیوب رو باز کن»"))
         self.entry.setObjectName("entry")
-        self.entry.setAlignment(Qt.AlignRight | Qt.AlignAbsolute)
+        self.entry.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute)
         self.entry.returnPressed.connect(self.submit)
-        run = button("اجرا", self.submit, "primary")
+        run = button(tr("Run", "اجرا"), self.submit, "primary")
         run.setMinimumSize(92, 32)
         page.addLayout(row(self.entry, run))
-        page.addWidget(label("یک نمونه رو انتخاب کن و بعد Enter بزن", "tiny"))
-        examples = (("باز کردن سایت", "چت جی پی تی رو باز کن"),
-                    ("جست‌وجو در یوتیوب", "توی یوتیوب آموزش پایتون پیدا کن"),
-                    ("یاد دادن دستور", "هر وقت گفتم موزیک، اسپاتیفای رو باز کن"))
+        page.addWidget(label(tr("Choose a sample and press Enter", "یک نمونه رو انتخاب کن و بعد Enter بزن"), "tiny"))
+        examples = ((tr("Open a site", "باز کردن سایت"), tr("Open ChatGPT", "چت جی پی تی رو باز کن")),
+                    (tr("Search YouTube", "جست‌وجو در یوتیوب"), tr("Search YouTube for Python tutorials", "توی یوتیوب آموزش پایتون پیدا کن")),
+                    (tr("Teach an alias", "یاد دادن دستور"), tr("When I say music, open Spotify", "هر وقت گفتم موزیک، اسپاتیفای رو باز کن")))
         page.addLayout(row(*(button(title, partial(self.example, cmd)) for title, cmd in examples), None))
-        self.hide_button = button("کنار ساعت", self.hide_all)
-        page.addLayout(row(button("حلقهٔ شناور", self.show_mini), self.hide_button, None,
-                           button("افزودن میانبر  +", lambda: self.go(1))))
+        page.addLayout(row(button(tr("New reminder", "یادآور جدید"), lambda: self.draft("remind me")),
+                           button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None))
+        self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
+        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, None,
+                           button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
+
+    def open_book(self, tab):
+        self.go(5)
+        self.book.setCurrentIndex(tab)
 
     def shortcut_page(self):
         page = self.page()
         self.count = label("", "tiny")
-        self.rescan = button("اسکن برنامه‌ها", self.scan)
-        page.addLayout(row(label("میانبرهای من", "hello"), None, self.rescan))
-        self.alias = line("نام دلخواه، مثلاً موزیک")
+        self.rescan = button(tr("Scan apps", "اسکن برنامه‌ها"), self.scan)
+        page.addLayout(row(label(tr("My shortcuts", "میانبرهای من"), "hello"), None, self.rescan))
+        self.alias = line(tr("Shortcut name, e.g. music", "نام دلخواه، مثلاً موزیک"))
         self.alias.setMaxLength(80)
-        self.kind = combo([("alias", "نام برنامه یا سرویس"), ("web", "سایت"),
-                           ("exe", "فایل اجرایی"), ("folder", "پوشه")])
+        self.kind = combo([("alias", tr("App or service", "نام برنامه یا سرویس")), ("web", tr("Website", "سایت")),
+                           ("exe", tr("Executable", "فایل اجرایی")), ("folder", tr("Folder", "پوشه"))])
         page.addLayout(row(self.alias, self.kind))
-        self.target = line("نام مقصد، مثلاً Spotify")
+        self.target = line(tr("Target name, e.g. Spotify", "نام مقصد، مثلاً Spotify"))
         self.suggestions = QCompleter([], self)
         self.suggestions.setCaseSensitivity(Qt.CaseInsensitive)
         self.suggestions.setFilterMode(Qt.MatchContains)
-        self.browse = button("انتخاب…", self.pick)
-        page.addLayout(row(self.target, self.browse, button("ذخیره", self.save_shortcut, "primary")))
+        self.browse = button(tr("Browse…", "انتخاب…"), self.pick)
+        page.addLayout(row(self.target, self.browse, button(tr("Save", "ذخیره"), self.save_shortcut, "primary")))
         self.kind.currentIndexChanged.connect(self.change_kind)
         self.change_kind()
         page.addWidget(self.count)
         self.listing = QListWidget()
         self.listing.itemClicked.connect(self.load_shortcut)
         page.addWidget(self.listing, 1)
-        page.addLayout(row(button("پاک کردن فرم", self.clear_form), None,
-                           button("حذف میانبر انتخابی", self.remove_shortcut, "danger")))
+        page.addLayout(row(button(tr("Reset form", "پاک کردن فرم"), self.clear_form), None,
+                           button(tr("Delete selected shortcut", "حذف میانبر انتخابی"), self.remove_shortcut, "danger")))
 
     def routine_page(self):
         layout = self.page()
-        self.flow_name = line("نام فرمان، مثلاً برو سر کار")
+        self.flow_name = line(tr("Command, e.g. work mode", "نام فرمان، مثلاً برو سر کار"))
         self.flow_name.setMaxLength(60)
-        self.saved_flows = combo([("", "روال جدید")])
+        self.saved_flows = combo([("", tr("New routine", "روال جدید"))])
         self.saved_flows.currentIndexChanged.connect(self.load_flow)
         layout.addLayout(row(self.flow_name, self.saved_flows))
-        layout.addWidget(label("هر خط یک فرمان یا مکث ۱ تا ۶۰ ثانیه • ترتیب اجرا از بالا به پایین", "tiny"))
+        layout.addWidget(label(tr("One command per line or wait 1–60 seconds. Steps run from top to bottom.", "هر خط یک فرمان یا مکث ۱ تا ۶۰ ثانیه • ترتیب اجرا از بالا به پایین"), "tiny"))
         self.body = QPlainTextEdit()
         opts = self.body.document().defaultTextOption()
-        opts.setTextDirection(Qt.RightToLeft)
-        opts.setAlignment(Qt.AlignRight | Qt.AlignAbsolute)
+        opts.setTextDirection(self.layoutDirection())
+        opts.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute)
         self.body.document().setDefaultTextOption(opts)
-        self.body.setPlaceholderText("کروم رو باز کن\nمکث ۲\nتلگرام رو باز کن\nVS Code رو باز کن")
+        self.body.setPlaceholderText(tr("Open Chrome\nwait 2\nOpen Telegram\nOpen VS Code", "کروم رو باز کن\nمکث ۲\nتلگرام رو باز کن\nVS Code رو باز کن"))
         layout.addWidget(self.body, 2)
         self.history = QListWidget()
         self.history.setMinimumHeight(70)
-        self.history.addItem("نتیجهٔ هر گام در همین نشست اینجا دیده می‌شود.")
-        layout.addLayout(row(button("ذخیره", self.save_flow, "primary"),
-                             button("پیش‌نمایش و اجرا", self.run_editor),
-                             None, button("حذف", self.remove_flow, "danger")))
+        self.history.addItem(tr("Step results for this session will appear here.", "نتیجهٔ هر گام در همین نشست اینجا دیده می‌شود."))
+        layout.addLayout(row(button(tr("Save", "ذخیره"), self.save_flow, "primary"),
+                             button(tr("Preview and run", "پیش‌نمایش و اجرا"), self.run_editor),
+                             None, button(tr("Delete", "حذف"), self.remove_flow, "danger")))
         layout.addWidget(self.history, 1)
         self.step_timer = QTimer(self, singleShot=True)
         self.step_timer.timeout.connect(self.tick_flow)
@@ -258,7 +213,7 @@ class Window(QWidget):
     def reload_flows(self, selected=""):
         self.saved_flows.blockSignals(True)
         self.saved_flows.clear()
-        self.saved_flows.addItem("روال جدید", "")
+        self.saved_flows.addItem(tr("New routine", "روال جدید"), "")
         for name in self.memory.routines():
             self.saved_flows.addItem(name, name)
         self.saved_flows.setCurrentIndex(max(0, self.saved_flows.findData(selected)))
@@ -279,47 +234,49 @@ class Window(QWidget):
             lines = self.lines()
             compile_steps(lines, self.planner)
         except ValueError as exc:
-            QMessageBox.warning(self, "بررسی روال", str(exc))
+            QMessageBox.warning(self, tr("Check routine", "بررسی روال"), str(exc))
             return
-        if name in self.memory.routines() and not ask(self, "جایگزینی", f"روال «{name}» جایگزین بشه؟"):
+        if name in self.memory.routines() and not ask(self, tr("Replace", "جایگزینی"), tr(f"Replace routine “{name}”?", f"روال «{name}» جایگزین بشه؟")):
             return
         self.memory.save_routine(name, lines)
         self.reload_flows(name)
-        self.history.addItem(f"«{name}» ذخیره شد. برای اجرا اسمش رو در صفحهٔ دستیار وارد کن.")
+        self.history.addItem(tr(f"Saved “{name}”. Enter its name in Assistant to run it.", f"«{name}» ذخیره شد. برای اجرا اسمش رو در صفحهٔ دستیار وارد کن."))
         self.history.scrollToBottom()
 
     def remove_flow(self):
         name = self.saved_flows.currentData()
-        if name and ask(self, "حذف", f"روال «{name}» حذف بشه؟"):
+        if name and ask(self, tr("Delete", "حذف"), tr(f"Delete routine “{name}”?", f"روال «{name}» حذف بشه؟")):
             self.memory.remove_routine(name)
             self.reload_flows()
 
     def run_editor(self):
         self.start_flow(self.lines())
 
-    def start_flow(self, lines):
+    def start_flow(self, lines, source=None):
         if self.active or (self.worker and self.worker.isRunning()):
             self.go(3)
-            self.history.addItem("تا پایان اسکن یا اجرای فعلی صبر کن.")
+            self.history.addItem(tr("Wait for the current scan or routine to finish.", "تا پایان اسکن یا اجرای فعلی صبر کن."))
             return
         try:
             steps = compile_steps(lines, self.planner)
         except ValueError as exc:
-            QMessageBox.warning(self, "بررسی روال", str(exc))
+            QMessageBox.warning(self, tr("Check routine", "بررسی روال"), str(exc))
             return
         if any(s.action and s.action.kind in VOLUME for s in steps) and not self.allowed():
             return
-        if not ask(self, "اجرای روال • برای توقف Esc بزن", preview(steps)):
+        if not ask(self, tr("Run routine • Esc to stop", "اجرای روال • برای توقف Esc بزن"), preview(steps)):
             return
         self.go(3)
         self.steps = steps
+        self.flow_source = source
         self.position = 0
         self.active = True
         self.stop_button.show()
         self.history.clear()
         self.step_timer.start(100)
 
-    def stop_flow(self, reason="متوقف شد"):
+    def stop_flow(self, reason=None):
+        reason = reason or tr("Stopped", "متوقف شد")
         if not self.active:
             return
         self.step_timer.stop()
@@ -333,11 +290,13 @@ class Window(QWidget):
         if not self.active:
             return
         if self.position >= len(self.steps):
-            self.stop_flow("روال تمام شد.")
+            if self.flow_source:
+                self.memory.record(self.flow_source)
+            self.stop_flow(tr("Routine complete.", "روال تمام شد."))
             return
         step = self.steps[self.position]
         self.position += 1
-        self.stop_button.setText(f"توقف روال   {self.position} / {len(self.steps)}    Esc")
+        self.stop_button.setText(tr(f"Stop routine   {self.position} / {len(self.steps)}    Esc", f"توقف روال   {self.position} / {len(self.steps)}    Esc"))
         try:
             if not step.action:
                 report = step.text
@@ -345,28 +304,28 @@ class Window(QWidget):
                 act = step.action
                 prefs = self.memory.settings()
                 if prefs["confirm"] == "yes":
-                    if not ask(self, "تأیید این گام", f"{act.label}\n{act.target}") or not self.active:
-                        self.stop_flow("لغو شد.")
+                    if not ask(self, tr("Confirm step", "تأیید این گام"), f"{act.label}\n{act.target}") or not self.active:
+                        self.stop_flow(tr("Cancelled.", "لغو شد."))
                         return
                 if act.kind in VOLUME:
                     if not self.allowed():
-                        self.stop_flow("مجوز کنترل سیستم غیرفعال است.")
+                        self.stop_flow(tr("System controls are disabled.", "مجوز کنترل سیستم غیرفعال است."))
                         return
                     if not self.demo:
                         desktop.control(act.kind)
                     report = act.label
                 elif not self.demo and desktop.focus(act):
-                    report = "پنجره پیدا شد • " + act.label
+                    report = tr("Window found • ", "پنجره پیدا شد • ") + act.label
                     self.planner.last = act
                 else:
                     result = self.dispatch(act, prefs["browser"])
                     if result.kind == "offer_web":
-                        raise OSError("برنامه باز نشد. نسخهٔ وب را جداگانه انتخاب کن.")
-                    report = "درخواست ارسال شد • " + result.label
+                        raise OSError(tr("Could not launch app. Select the website separately.", "برنامه باز نشد. نسخهٔ وب را جداگانه انتخاب کن."))
+                    report = tr("Request sent • ", "درخواست ارسال شد • ") + result.label
                     if result.kind != "search":
                         self.planner.last = result
         except (OSError, ValueError) as exc:
-            self.stop_flow(f"خطا در گام {self.position} • {exc}")
+            self.stop_flow(tr(f"Error in step {self.position} • {exc}", f"خطا در گام {self.position} • {exc}"))
             return
         self.history.addItem(f"{self.position}  /  {report}")
         self.history.scrollToBottom()
@@ -374,24 +333,24 @@ class Window(QWidget):
 
     def system_page(self):
         page = self.page()
-        page.addWidget(label("دسترسی‌های ویندوز", "hello"))
+        page.addWidget(label(tr("Windows permissions", "دسترسی‌های ویندوز"), "hello"))
         prefs = self.memory.settings()
-        self.controls = QCheckBox("کنترل صدا، بستن پنجره و خاموش کردن سیستم")
+        self.controls = QCheckBox(tr("Volume, window closing and shutdown", "کنترل صدا، بستن پنجره و خاموش کردن سیستم"))
         self.controls.setChecked(prefs["controls"] == "yes")
-        self.keys = QCheckBox("میانبرهای سراسری برای نمایش و توقف")
+        self.keys = QCheckBox(tr("Global show and stop shortcuts", "میانبرهای سراسری برای نمایش و توقف"))
         self.keys.setChecked(prefs["hotkeys"] == "yes")
-        self.auto = QCheckBox("اجرای جارویس هنگام ورود به ویندوز")
+        self.auto = QCheckBox(tr("Start Jarvis when I sign in", "اجرای جارویس هنگام ورود به ویندوز"))
         self.auto.setChecked(self.native and desktop.startup_enabled())
         for field, hint in [
-                (self.controls, "بستن پنجره و خاموشی همیشه تأیید جداگانه می‌خواهند و در روال مجاز نیستند."),
-                (self.keys, "نمایش پنجره با Ctrl+Alt+J و توقف روال با Ctrl+Alt+K"),
-                (self.auto, "این تنظیم فقط برای حساب فعلی ویندوز ذخیره می‌شود.")]:
+                (self.controls, tr("Closing a window and shutting down require separate confirmation and cannot be routine steps.", "بستن پنجره و خاموشی همیشه تأیید جداگانه می‌خواهند و در روال مجاز نیستند.")),
+                (self.keys, tr("Show with Ctrl+Alt+J and stop a routine with Ctrl+Alt+K.", "نمایش پنجره با Ctrl+Alt+J و توقف روال با Ctrl+Alt+K")),
+                (self.auto, tr("This setting applies to the current Windows account.", "این تنظیم فقط برای حساب فعلی ویندوز ذخیره می‌شود."))]:
             field.setEnabled(self.native)
             page.addWidget(field)
             page.addWidget(label(hint, "tiny"))
         page.addStretch()
-        page.addLayout(row(button("ذخیرهٔ دسترسی‌ها", self.save_system, "primary"), None,
-                           button("وضعیت سیستم", self.show_stats)))
+        page.addLayout(row(button(tr("Save permissions", "ذخیرهٔ دسترسی‌ها"), self.save_system, "primary"), None,
+                           button(tr("System status", "وضعیت سیستم"), self.show_stats)))
         self.hotkeys = desktop.Hotkeys(self.show_main, self.stop_flow)
         if self.native:
             QApplication.instance().installNativeEventFilter(self.hotkeys)
@@ -401,7 +360,7 @@ class Window(QWidget):
                 except OSError as exc:
                     self.keys.setChecked(False)
                     self.memory.save(hotkeys="no")
-                    QMessageBox.warning(self, "میانبرها", str(exc))
+                    QMessageBox.warning(self, tr("Hotkeys", "میانبرها"), str(exc))
 
     def save_system(self):
         if not self.native:
@@ -418,12 +377,12 @@ class Window(QWidget):
             self.keys.setChecked(False)
             self.memory.save(hotkeys="no")
             self.auto.setChecked(desktop.startup_enabled())
-            QMessageBox.warning(self, "ویندوز", str(exc))
+            QMessageBox.warning(self, tr("Windows", "ویندوز"), str(exc))
             return
         self.memory.save(controls="yes" if self.controls.isChecked() else "no",
                          hotkeys="yes" if self.keys.isChecked() else "no")
         self.go(0)
-        self.say("دسترسی‌ها ذخیره شدند.")
+        self.say(tr("Permissions saved.", "دسترسی‌ها ذخیره شدند."))
 
     def show_stats(self):
         self.go(0)
@@ -433,32 +392,32 @@ class Window(QWidget):
         if self.demo or self.memory.settings()["controls"] == "yes":
             return True
         self.go(4)
-        QMessageBox.information(self, "دسترسی", "اول کنترل سیستم رو فعال و ذخیره کن.")
+        QMessageBox.information(self, tr("Permissions", "دسترسی"), tr("Enable and save system controls first.", "اول کنترل سیستم رو فعال و ذخیره کن."))
         return False
 
     def run_control(self, action):
         if not self.allowed():
             return
         if self.demo:
-            self.say("شبیه‌سازی • " + action.label)
+            self.say(tr("Simulation • ", "شبیه‌سازی • ") + action.label)
             return
         expected = None
         try:
             if action.kind == "close":
                 expected = desktop.lookup(action.target)
                 if not expected:
-                    self.say("پنجرهٔ قابل تشخیص پیدا نشد.", True)
+                    self.say(tr("No matching window found.", "پنجرهٔ قابل تشخیص پیدا نشد."), True)
                     return
                 target = desktop.describe_window(expected)
-                if not ask(self, "بستن یک پنجره", f"این پنجره بسته بشه؟\n{target}\n{action.target}"):
+                if not ask(self, tr("Close one window", "بستن یک پنجره"), tr(f"Close this window?\n{target}\n{action.target}", f"این پنجره بسته بشه؟\n{target}\n{action.target}")):
                     return
             elif action.kind == "shutdown":
-                if not ask(self, "خاموشی فوری", "فایل‌ها رو ذخیره کردی؟ ویندوز همین الان خاموش بشه؟"):
+                if not ask(self, tr("Shut down now", "خاموشی فوری"), tr("Have you saved your files? Shut down Windows now?", "فایل‌ها رو ذخیره کردی؟ ویندوز همین الان خاموش بشه؟")):
                     return
-            elif self.memory.settings()["confirm"] == "yes" and not ask(self, "کنترل صدا", action.label):
+            elif self.memory.settings()["confirm"] == "yes" and not ask(self, tr("Volume control", "کنترل صدا"), action.label):
                 return
             desktop.control(action.kind, action.target, expected)
-            self.say("درخواست ارسال شد • " + action.label)
+            self.say(tr("Request sent • ", "درخواست ارسال شد • ") + action.label)
             self.entry.clear()
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.say(str(exc), True)
@@ -486,54 +445,60 @@ class Window(QWidget):
 
     def settings_page(self):
         page = self.page()
-        page.addWidget(label("ترجیحات شخصی", "hello"))
+        page.addWidget(label(tr("Preferences", "ترجیحات شخصی"), "hello"))
         prefs = self.memory.settings()
-        self.name = line("نام")
-        self.title = line("اگر خالی باشه با اسمت صدات می‌کنم")
+        self.lang = combo([("en", "English"), ("fa", "فارسی")])
+        self.lang.setCurrentIndex(self.lang.findData(current()))
+        self.name = line(tr("Name", "نام"))
+        self.title = line(tr("Leave blank to use your name", "اگر خالی باشه با اسمت صدات می‌کنم"))
         for field, code in [(self.name, "name"), (self.title, "title")]:
             field.setMaxLength(30)
             field.setText(prefs[code])
-        self.browser = combo([("chrome", "کروم، در صورت نبود مرورگر پیش‌فرض"),
-                              ("system", "مرورگر پیش‌فرض ویندوز")])
+        self.browser = combo([("chrome", tr("Chrome, otherwise system default", "کروم، در صورت نبود مرورگر پیش‌فرض")),
+                              ("system", tr("Windows default", "مرورگر پیش‌فرض ویندوز"))])
         self.engine = combo([(k, v[0]) for k, v in ENGINES.items() if k != "youtube"])
         for field, code in [(self.browser, "browser"), (self.engine, "engine")]:
             field.setCurrentIndex(max(0, field.findData(prefs[code])))
         form = QFormLayout()
         form.setVerticalSpacing(9)
         form.setHorizontalSpacing(16)
-        for caption, field in (("اسم من", self.name), ("نحوهٔ خطاب", self.title),
-                               ("مرورگر", self.browser), ("جست‌وجوی وب", self.engine)):
+        for caption, field in ((tr("My name", "اسم من"), self.name), (tr("Address me as", "نحوهٔ خطاب"), self.title),
+                               (tr("Browser", "مرورگر"), self.browser), (tr("Search engine", "جست‌وجوی وب"), self.engine)):
             form.addRow(caption, field)
+        form.addRow(tr("Language (restart)", "زبان (اجرای بعدی)"), self.lang)
         page.addLayout(form)
-        self.motion = QCheckBox("حرکت کوتاه حلقه بعد از اجرای دستور")
+        self.motion = QCheckBox(tr("Animate the ring briefly after each command", "حرکت کوتاه حلقه بعد از اجرای دستور"))
         self.motion.setChecked(prefs["motion"] == "yes")
-        self.confirm = QCheckBox("قبل از هر اجرا یا جست‌وجو از من تأیید بگیر")
+        self.confirm = QCheckBox(tr("Confirm every launch and search", "قبل از هر اجرا یا جست‌وجو از من تأیید بگیر"))
         self.confirm.setChecked(prefs["confirm"] == "yes")
         page.addWidget(self.motion)
         page.addWidget(self.confirm)
         page.addStretch()
-        page.addLayout(row(button("ذخیرهٔ تنظیمات", self.save_prefs, "primary"), None,
-                           label("در این نسخه میکروفن و مدل‌های ابری غیرفعال‌اند.", "tiny")))
+        page.addLayout(row(button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary"), None,
+                           label(tr("Microphone and cloud models are off.", "در این نسخه میکروفن و مدل‌های ابری غیرفعال‌اند."), "tiny")))
 
     def apply_prefs(self):
         prefs = self.memory.settings()
-        self.greeting.setText("سلام " + (prefs["title"] or prefs["name"]) + "‌!")
+        self.greeting.setText(tr("Hello, ", "سلام ") + (prefs["title"] or prefs["name"]) + "!")
         self.orb.motion = self.mini.motion = prefs["motion"] == "yes"
 
     def save_prefs(self):
-        self.memory.save(name=self.name.text().strip() or "دوست من", title=self.title.text().strip(),
+        self.memory.save(language=self.lang.currentData(), name=self.name.text().strip() or tr("friend", "دوست من"), title=self.title.text().strip(),
                          browser=self.browser.currentData(), engine=self.engine.currentData(),
                          motion="yes" if self.motion.isChecked() else "no",
                          confirm="yes" if self.confirm.isChecked() else "no")
         self.apply_prefs()
         self.go(0)
-        self.say("تنظیمات ذخیره شد.")
+        if self.lang.currentData() != current():
+            self.say(tr("Reopen Jarvis to change language.", "برای تغییر زبان جارویس را دوباره باز کن."))
+        else:
+            self.say(tr("Settings saved.", "تنظیمات ذخیره شد."))
 
     def scan(self):
         if self.worker and self.worker.isRunning():
             return
         self.rescan.setEnabled(False)
-        self.status.setText("در حال خواندن منوی شروع…")
+        self.status.setText(tr("Scanning Start menu…", "در حال خواندن منوی شروع…"))
         if self.worker:
             self.worker.deleteLater()
         self.worker = Inventory(self)
@@ -546,11 +511,13 @@ class Window(QWidget):
             self.sync_watch()
         self.planner.apps = apps
         self.suggestions.model().setStringList(sorted(app.label for app in apps.values()))
-        self.status.setText(f"{len(apps)} برنامه شناسایی شد" if apps else "فهرست برنامه‌ها خالی است")
+        self.status.setText(tr(f"{len(apps)} apps indexed", f"{len(apps)} برنامه شناسایی شد") if apps else tr("No apps indexed", "فهرست برنامه‌ها خالی است"))
 
     def go(self, index):
         self.pages.setCurrentIndex(index)
         self.nav.button(index).setChecked(True)
+        if index == 5:
+            self.refresh_book()
         if index == 0:
             self.entry.setFocus()
 
@@ -558,15 +525,15 @@ class Window(QWidget):
         kind = self.kind.currentData()
         self.target.clear()
         self.target.setCompleter(self.suggestions if kind == "alias" else None)
-        self.target.setPlaceholderText({"alias": "نام مقصد، مثلاً Spotify", "web": "https://example.com",
-                                        "exe": "مسیر فایل exe", "folder": "مسیر پوشه"}[kind])
+        self.target.setPlaceholderText({"alias": tr("Target name, e.g. Spotify", "نام مقصد، مثلاً Spotify"), "web": "https://example.com",
+                                        "exe": tr("Path to .exe", "مسیر فایل exe"), "folder": tr("Folder path", "مسیر پوشه")}[kind])
         self.browse.setVisible(kind in ("exe", "folder"))
 
     def pick(self):
         if self.kind.currentData() == "exe":
-            path = QFileDialog.getOpenFileName(self, "انتخاب برنامه", "", "Programs (*.exe)")[0]
+            path = QFileDialog.getOpenFileName(self, tr("Select application", "انتخاب برنامه"), "", "Programs (*.exe)")[0]
         else:
-            path = QFileDialog.getExistingDirectory(self, "انتخاب پوشه")
+            path = QFileDialog.getExistingDirectory(self, tr("Select folder", "انتخاب پوشه"))
         if path:
             self.target.setText(str(Path(path)))
 
@@ -582,7 +549,7 @@ class Window(QWidget):
             item = QListWidgetItem(name + "    ←    " + value)
             item.setData(Qt.UserRole, (name, kind, value))
             self.listing.addItem(item)
-        self.count.setText(f"{self.listing.count()} میانبر ذخیره شده • برای ویرایش روی یک مورد کلیک کن.")
+        self.count.setText(tr(f"{self.listing.count()} shortcuts • Click one to edit.", f"{self.listing.count()} میانبر ذخیره شده • برای ویرایش روی یک مورد کلیک کن."))
 
     def load_shortcut(self, item):
         name, kind, target = item.data(Qt.UserRole)
@@ -594,36 +561,36 @@ class Window(QWidget):
         try:
             name, kind, target = check_shortcut(self.alias.text(), self.kind.currentData(), self.target.text())
             if name in self.memory.routines():
-                raise ValueError("این نام برای روال استفاده شده.")
+                raise ValueError(tr("This name belongs to a routine.", "این نام برای روال استفاده شده."))
             if kind in ("exe", "folder") and not (Path(target).is_file() if kind == "exe" else Path(target).is_dir()):
-                raise ValueError("مسیر روی این دستگاه پیدا نشد.")
+                raise ValueError(tr("Path not found on this device.", "مسیر روی این دستگاه پیدا نشد."))
             if kind == "alias":
                 action = self.planner.resolve(target)
                 if action.kind in ("info", "unknown", "suggest"):
-                    raise ValueError("مقصد شناخته نشد. نام دقیق برنامه، لینک یا مسیر فایل را ثبت کن.")
+                    raise ValueError(tr("Unknown target. Enter an exact app name, web address or file path.", "مقصد شناخته نشد. نام دقیق برنامه، لینک یا مسیر فایل را ثبت کن."))
                 dest = target
                 records = self.memory.shortcuts()
                 while dest in records and records[dest][0] == "alias":
                     dest = records[dest][1]
                     if dest == name:
-                        raise ValueError("این تغییر یک حلقه می‌سازد.")
+                        raise ValueError(tr("This change creates a cycle.", "این تغییر یک حلقه می‌سازد."))
             if taught or name in self.memory.shortcuts() or self.planner.resolve(name).kind not in ("unknown", "suggest"):
-                if not ask(self, "ثبت یا جایگزینی میانبر", f"«{name}» از این به بعد به این مقصد بره؟\n{target}"):
+                if not ask(self, tr("Save or replace shortcut", "ثبت یا جایگزینی میانبر"), tr(f"Use this target for “{name}”?\n{target}", f"«{name}» از این به بعد به این مقصد بره؟\n{target}")):
                     return
             self.memory.put(name, kind, target)
         except ValueError as e:
-            QMessageBox.warning(self, "میانبر", str(e))
+            QMessageBox.warning(self, tr("Shortcut", "میانبر"), str(e))
             return
         self.clear_form()
         self.refresh_list()
         self.go(0)
-        self.say(f"میانبر «{name}» ذخیره شد.")
+        self.say(tr(f"Saved shortcut “{name}”.", f"میانبر «{name}» ذخیره شد."))
 
     def remove_shortcut(self):
         item = self.listing.currentItem()
         if item:
             name = item.data(Qt.UserRole)[0]
-            if ask(self, "حذف میانبر", f"میانبر «{name}» حذف بشه؟"):
+            if ask(self, tr("Delete shortcut", "حذف میانبر"), tr(f"Delete shortcut “{name}”?", f"میانبر «{name}» حذف بشه؟")):
                 self.memory.delete(name)
                 self.clear_form()
                 self.refresh_list()
@@ -642,15 +609,21 @@ class Window(QWidget):
 
     def submit(self):
         if self.active:
-            self.say("ابتدا اجرای روال را تمام یا متوقف کن.")
+            self.say(tr("Stop or finish the current routine first.", "ابتدا اجرای روال را تمام یا متوقف کن."))
             return
         action = self.planner.plan(self.entry.text())
         if self.worker and self.worker.isRunning() and action.kind in ("web", "unknown", "suggest", "teach"):
-            self.say("هنوز دارم برنامه‌ها رو پیدا می‌کنم. بعد از پایان اسکن دوباره Enter بزن.")
+            self.say(tr("Still scanning. Press Enter again after indexing finishes.", "هنوز دارم برنامه‌ها رو پیدا می‌کنم. بعد از پایان اسکن دوباره Enter بزن."))
             return
         self.entry.selectAll()
+        if action.kind == "reminder":
+            self.draft(action.label)
+            return
+        if action.kind == "inbox":
+            self.open_inbox()
+            return
         if action.kind == "routine":
-            self.start_flow(self.memory.routines()[action.label])
+            self.start_flow(self.memory.routines()[action.label], action)
             return
         if action.kind == "status":
             self.show_stats()
@@ -669,30 +642,31 @@ class Window(QWidget):
             self.save_shortcut(taught=True)
             return
         if action.kind == "suggest":
-            if not ask(self, "پیشنهاد", f"منظورت «{action.label}» بود؟"):
+            if not ask(self, tr("Suggestion", "پیشنهاد"), tr(f"Did you mean “{action.label}”?", f"منظورت «{action.label}» بود؟")):
                 return
             action = self.planner.resolve(action.label)
             if action.kind in ("suggest", "info"):
-                self.say("مقصد میانبر پیدا نشد.", True)
+                self.say(tr("Shortcut target not found.", "مقصد میانبر پیدا نشد."), True)
                 return
         prefs = self.memory.settings()
         if action.kind == "unknown":
-            if not ask(self, "مقصد ناشناخته", f"«{action.label}» رو نشناختم. توی وب جست‌وجو کنم؟"):
-                self.say("کاری انجام ندادم. می‌تونی از بخش میانبرها مقصد رو تعریف کنی.")
+            if not ask(self, tr("Unknown target", "مقصد ناشناخته"), tr(f"No match for “{action.label}”. Search the web?", f"«{action.label}» رو نشناختم. توی وب جست‌وجو کنم؟")):
+                self.say(tr("No action taken. You can add a target in Shortcuts.", "کاری انجام ندادم. می‌تونی از بخش میانبرها مقصد رو تعریف کنی."))
                 return
             action = search(action.label, prefs["engine"])
         elif prefs["confirm"] == "yes":
-            if not ask(self, "اجازهٔ اجرا", f"{action.label}\n{action.target}"):
+            if not ask(self, tr("Confirm launch", "اجازهٔ اجرا"), f"{action.label}\n{action.target}"):
                 return
         try:
             if not self.demo and desktop.focus(action):
                 self.planner.last = action
+                self.memory.record(action)
                 self.entry.clear()
-                self.say("پنجره پیدا شد • " + action.label)
+                self.say(tr("Window found • ", "پنجره پیدا شد • ") + action.label)
                 return
             result = self.dispatch(action, prefs["browser"])
             if result.kind == "offer_web":
-                if not ask(self, "برنامه باز نشد", f"نسخهٔ وب باز بشه؟\n{result.target}"):
+                if not ask(self, tr("App failed to open", "برنامه باز نشد"), tr(f"Open the website?\n{result.target}", f"نسخهٔ وب باز بشه؟\n{result.target}")):
                     return
                 result = self.dispatch(Action("web", result.label, result.target), prefs["browser"])
         except (OSError, ValueError) as e:
@@ -700,8 +674,9 @@ class Window(QWidget):
             return
         if result.kind != "search":
             self.planner.last = result
+            self.memory.record(result)
         self.entry.clear()
-        self.say("درخواست ارسال شد • " + result.label)
+        self.say(tr("Request sent • ", "درخواست ارسال شد • ") + result.label)
 
     def tray_click(self, reason):
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
@@ -726,6 +701,8 @@ class Window(QWidget):
         self.hide()
 
     def closeEvent(self, event):
+        self.due_timer.stop()
+        self.prune_timer.stop()
         self.stop_flow()
         if self.native:
             self.hotkeys.disable()

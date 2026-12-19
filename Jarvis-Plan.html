@@ -11,17 +11,17 @@ small,footer,.muted{color:#9cb2ca}h1{font-size:29px;margin:16px 0 4px}p{margin:6
 progress{display:block;width:100%;height:10px;margin:14px 0 8px;accent-color:#64dbcb}
 button{background:#183149;color:#e7f3ff;font:inherit;border:1px solid #31516a;border-radius:9px;padding:5px 14px;cursor:pointer}
 button:hover{background:#25506a}button[aria-pressed=true]{color:#06191c;background:#68ded0}
-table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}th,td{padding:15px 12px;vertical-align:top;border-bottom:1px solid #25374b}th{color:#9ab4ce;font-weight:400}th:first-child{width:21%}th:last-child{width:26%}td:first-child{font-size:16px;font-weight:700}td:last-child{color:#bdd1e2}
-small{font-weight:400;font-size:13px;display:block}td:first-child small{direction:ltr;text-align:right}tr.done td:first-child small{color:#67dfca}
+table{width:100%;border-collapse:collapse;text-align:start;font-size:14px}th,td{padding:15px 12px;vertical-align:top;border-bottom:1px solid #25374b}th{color:#9ab4ce;font-weight:400}th:first-child{width:21%}th:last-child{width:26%}td:first-child{font-size:16px;font-weight:700}td:last-child{color:#bdd1e2}
+small{font-weight:400;font-size:13px;display:block}td:first-child small{direction:ltr;text-align:inherit}tr.done td:first-child small{color:#67dfca}
 label{display:flex;align-items:baseline;gap:9px;cursor:pointer;padding:2px 0}input{accent-color:#6ce6d6;margin:0;flex-shrink:0;width:15px;height:15px}label:has(input:checked){color:#82e6dc}
 footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:700px){main{padding:22px 15px}thead{display:none}tr,td{display:block}td{border:0;padding:6px 3px}tr{border-bottom:1px solid #304158;padding:13px 0}h1{font-size:22px}}
 @media print{body,article{background:white;color:#141d2e}main{padding:0}article{border:1px solid #ccc}tr{break-inside:avoid}td,th{padding:7px 5px;font-size:11px}button,progress,#saved{display:none}body *{color:#152335!important}tr[hidden]{display:table-row}}
 </style>
 <main>
-<header><span class="muted">دستیار فارسی ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><span class="brand"><i class="dot"></i> JARVIS</span></header>
+<header><span class="muted">دستیار دوزبانهٔ ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><button id="lang">English</button><span class="brand"><i class="dot"></i> JARVIS</span></header>
 <h1>برنامهٔ توسعهٔ جارویس</h1>
-<p class="muted">نسخهٔ فعلی <bdi>0.2.0</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
+<p class="muted">نسخهٔ فعلی <bdi>0.3.0</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
 <article>
 <div class="actions"><strong id="summary"></strong><div class="buttons"><button id="todo" aria-pressed="false">فقط کارهای باقی‌مانده</button><button onclick="window.print()">چاپ یا PDF</button></div></div>
 <progress id="bar" max="100" value="0"></progress>
@@ -35,7 +35,84 @@ footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap
 </footer>
 </main>
 <script>
-const plan=[
+const english=[
+["Launcher","0.1.0",[
+"Local SQLite profile and custom greeting",
+"Persian, English and selected Finglish command patterns",
+"Start menu discovery and manual program and folder shortcuts",
+"Recognized app and website fallback with consent for unknown searches",
+"Web and YouTube search with browser and engine settings",
+"Teach, edit and forget aliases",
+"Desktop window, tray and idle-friendly floating ring",
+"Tests, release checks, source patches and backups",
+"Check the installation on a real Windows device"
+],"Aliases and preferences survive a restart without a model."],
+["Windows routines","0.2.x",[
+"Re-use recognized windows and refresh the Start menu index",
+"Ordered steps, waits, target preview and cancellation",
+"Global hotkeys, volume and CPU/RAM status",
+"Step results, permission settings and sensitive action confirmation",
+"Sign-in launch and single-instance lock",
+"Test focus, cancellation, hotkeys and sign-in on Windows"
+],"Run an ordered workspace routine and cancel a pending step."],
+["Reminders and memory","0.3.x",[
+"One-time, daily and weekly reminders with missed-alert handling",
+"Opt-in launch and routine history",
+"View, edit, forget, set retention and pause recording",
+"Profile backups, restore and schema migration",
+"Optional frequent-action suggestions without auto-execution",
+"English and Persian interface selection, RTL and private notes",
+"Check native tray delivery, resume and profile migration on Windows"
+],"Ask AM or PM for an ambiguous hour. Keep reminders after a restart."],
+["Local voice","0.4.x",[
+"Push to talk and audio device selection",
+"Faster-Whisper CPU tests in English and Persian",
+"Compare Windows voices and Piper, with speed and voice controls",
+"Optional wake word with mute, sensitivity and echo prevention",
+"Lightweight voice feedback without default audio retention"
+],"Launch Calculator offline by voice. Muting must stop capture."],
+["Local models","0.5.x",[
+"Select local Ollama or LM Studio models",
+"Compare compact Qwen3 4B with a smaller CPU model",
+"Apply rules before using a model to interpret ambiguous requests",
+"Validate structured actions without running model-generated code",
+"Optional summaries, relevant memory retrieval and approved shortcuts",
+"Unload idle models and support disabling all models"
+],"Switch or disable models without losing the local profile or launcher."],
+["Cloud providers","0.6.x",[
+"Optional task-specific OpenAI API, Claude and Gemini providers",
+"DeepSeek, Grok, Groq, Mistral, OpenRouter and custom endpoints",
+"Optional cloud speech with data preview",
+"Credential Manager and log redaction",
+"Cost estimates, daily and monthly caps and failure when costs are unknown",
+"Approved fallback list, local-only mode and no ChatGPT or Codex sessions"
+],"Respect consent and budget during failures. Stop when no provider is allowed."],
+["Vision and automation","0.7.x",[
+"Window or region picker, preview and on-demand camera permission",
+"Local OCR or permitted vision models",
+"Bounded keyboard, mouse, browser and file actions",
+"Optional mail, messaging and development tool connectors",
+"Review sensitive actions and support emergency stop"
+],"Explain a selected error. Screen content cannot authorize actions."],
+["Personalization","0.8.x",[
+"Assistant name, address, language, formality and greeting",
+"Dashboard, hidden mode and adjustable ring position, size, color and opacity",
+"Distinct listening, processing, speaking, running, error, offline and sleep states",
+"Gaming and battery modes with rendering suspended when hidden"
+],"Keep the ring reachable across displays and scaling changes."],
+["Plugins and QA","0.9.x",[
+"Plugin versions, permissions and disable controls",
+"Test permissions, offline use, failures, patches and rollback",
+"Measure latency, CPU, RAM and battery in idle, speech and model modes",
+"Provisional idle targets for UI and core only: under 1% CPU and at most 250 MB RAM"
+],"Publish measured results. A service failure should leave basic commands usable."],
+["Windows release","1.0.0",[
+"Package an executable, installer and dependency notices",
+"Verify clean install, upgrade and rollback on Windows x64",
+"Bilingual docs, changelog and an uninstall option that keeps user data"
+],"Confirm the packaged application runs without a separate Python installation."]
+];
+const persian=[
 ["هسته و اجرای دستور","0.1.0",[
 "پروفایل شخصی و خطاب قابل تغییر «قربان» با حافظهٔ محلی SQLite",
 "پردازش دستور متنی فارسی، انگلیسی و چند الگوی فینگلیش بدون مدل",
@@ -60,7 +137,9 @@ const plan=[
 "ذخیرهٔ انتخابی تاریخچه، ترجیحات، وظایف و فرمان‌های قبلی",
 "مشاهده، اصلاح، فراموشی، تعیین زمان نگهداری و توقف ثبت",
 "پشتیبان‌گیری و بازیابی حافظه و مهاجرت امن ساختار پایگاه داده",
-"پیشنهاد عادت‌های پرتکرار فقط با اجازه و بدون اجرای خودکار"
+"پیشنهاد عادت‌های پرتکرار فقط با اجازه و بدون اجرای خودکار",
+"انتخاب زبان انگلیسی یا فارسی، رابط دوطرفه و یادداشت‌های محلی",
+"آزمون اعلان‌های ویندوز، بازگشت از خواب و مهاجرت پروفایل روی دستگاه واقعی"
 ],"«ساعت ۸ یادم بنداز» ابهام صبح یا شب را رفع کند. یادآور پس از راه‌اندازی مجدد باقی بماند."],
 ["مکالمهٔ صوتی محلی","0.4.x",[
 "کلید فشاری برای صحبت و انتخاب ورودی و خروجی صدا",
@@ -110,14 +189,25 @@ const plan=[
 "راهنمای فارسی، گزارش تغییرات و حذف برنامه با امکان حفظ حافظه"
 ],"اجرای نسخهٔ بسته‌بندی‌شده بدون نصب دستی پایتون روی دستگاه آزمایشی تأیید شود."]
 ];
-const num=n=>n.toLocaleString("fa-IR"), el=id=>document.getElementById(id), store="JarvisDesktop-plan-1";
+let fa=false,failed=false;
+const num=n=>n.toLocaleString(fa?"fa-IR":"en-US"), el=id=>document.getElementById(id), store="JarvisDesktop-plan-1";
 let state={},filter=false;
-function warning(){el('saved').textContent='ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
+const selectors=["header .muted","h1","main>p.muted","#todo","button[onclick]","#saved","main>p:not(.muted)","th:first-child","th:nth-child(2)","th:last-child","footer p:first-child","footer p:last-child"];
+const places=selectors.map(x=>document.querySelector(x));
+const originals=places.map(x=>x.textContent);
+const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Current version 0.3.0. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
+function warning(){failed=true;el('saved').textContent=!fa?"Local storage unavailable. Print to keep a copy.":'ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
 try{
  let old=Object.keys(localStorage).filter(k=>/^Jarvis.+-plan-1$/.test(k)&&k!==store);
  state=JSON.parse(localStorage.getItem(store)||(old.length===1&&localStorage.getItem(old[0]))||"{}");
 }catch{warning()}
 function render(){
+ document.documentElement.lang=fa?"fa":"en";document.documentElement.dir=fa?"rtl":"ltr";
+ el("lang").textContent=fa?"English":"فارسی";
+ places.forEach((x,i)=>x.textContent=(fa?originals:strings)[i]);
+ document.title=places[1].textContent;
+ if(failed)warning();
+ const plan=fa?persian:english;
  let count=0,total=0;el("rows").replaceChildren();
  plan.forEach(([title,ver,tasks,goal],i)=>{
  const tr=document.createElement("tr"),head=tr.insertCell(),work=tr.insertCell(),end=tr.insertCell();
@@ -125,7 +215,7 @@ function render(){
  let done=0;
  tasks.forEach((text,j)=>{
   const id=i+"."+j,box=document.createElement("input"),label=document.createElement("label");
-  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5));total++;
+  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5)||(i===2&&j<6));total++;
   if(box.checked){count++;done++;if(filter)return}
   box.onchange=()=>{state[id]=box.checked;try{localStorage.setItem(store,JSON.stringify(state))}catch{warning()}render()};
   label.append(box,document.createTextNode(text));work.append(label);
@@ -134,9 +224,10 @@ function render(){
  if(done===tasks.length){tr.classList.add("done");if(filter)return}
  el("rows").append(tr);
  });
- el("summary").textContent=num(count)+" کار از "+num(total)+" کار انجام شده";
+ el("summary").textContent=!fa?count+" of "+total+" tasks complete":num(count)+" کار از "+num(total)+" کار انجام شده";
  el("bar").value=100*count/total;
 }
+el('lang').onclick=()=>{fa=!fa;render()};
 el('todo').onclick=()=>{filter=!filter;el('todo').setAttribute("aria-pressed",String(filter));render()};
 render();
 </script></html>

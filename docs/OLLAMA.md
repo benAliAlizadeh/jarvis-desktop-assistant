@@ -1,8 +1,27 @@
+# Local Ollama setup for Windows
+
+Ollama is optional. Jarvis 0.3.0 uses local command patterns. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+
+1. Install the [native Windows app](https://ollama.com/download/windows). Start Ollama and open a new PowerShell window.
+2. Download one local model and test a prompt. For slower CPUs use qwen3:1.7b instead of qwen3:4b throughout.
+3. Run Check-Ollama.bat after the first Start.bat setup. A listed model is present. To check inference, use the run command below.
+
+~~~powershell
+ollama --version
+ollama pull qwen3:4b
+ollama ls
+ollama run qwen3:4b "Say hello in one sentence."
+ollama ps
+ollama stop qwen3:4b
+~~~
+
+[CLI reference](https://docs.ollama.com/cli) · [Local-only mode](https://docs.ollama.com/faq) · [Model inventory](https://docs.ollama.com/api/tags)
+
 # آماده‌سازی اختیاری Ollama و Qwen3 برای ویندوز
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-در نسخهٔ ۰٫۲٫۰ به مدل نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+در نسخهٔ ۰٫۳٫۰ به مدل نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
 
 ## ۱. نصب
 
@@ -63,9 +82,3 @@ http://127.0.0.1:11434/api/tags
 ~~~
 
 این گزینه قابلیت ابری را محدود می‌کند. دانلود و به‌روزرسانی جداگانه انجام می‌شوند. برای این پروژه به تغییر نشانی شبکه، بازکردن پورت، ورود به حساب ChatGPT یا نصب Codex نیاز نیست.
-
-## English
-
-Ollama is optional. Install the [native Windows app](https://ollama.com/download/windows), then pull one local Qwen3 tag and test it with the commands above. The bundled Check-Ollama.bat only lists models through a loopback request. No inference or prompt routing is integrated into the assistant in 0.2.0. Use the lighter model if CPU latency is high.
-
-[CLI reference](https://docs.ollama.com/cli) · [Local-only mode](https://docs.ollama.com/faq) · [Model inventory](https://docs.ollama.com/api/tags)

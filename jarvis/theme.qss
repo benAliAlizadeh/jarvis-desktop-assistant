@@ -32,3 +32,11 @@ QMenu::item { padding: 7px 17px; }
 QMenu::item:selected { background: #284461; }
 QToolTip { background: #163043; color: #fff; border: 1px solid #449daa; }
 QCheckBox { spacing: 8px; }
+QTabWidget::pane { border: 1px solid #25405a; border-radius: 12px; background: #101f33; }
+QTabBar::tab { margin: 0px 4px 8px 0px; padding: 8px 15px; background: #132941; border-radius: 8px; color: #a7bdd5; }
+QTabBar::tab:selected { background: #1a424b; color: #90f2df; }
+QDateTimeEdit { background: #091424; border: 1px solid #2d475f; border-radius: 9px; padding: 8px; selection-background-color: #29546b; }
+QCalendarWidget QWidget { background: #102238; color: #e8effa; }
+QCalendarWidget QAbstractItemView { selection-background-color: #1d6974; }
+QPushButton#alert { background: #104046; color: #98fff2; border-color: #387775; }
+QPushButton#nav { padding-left: 11px; padding-right: 11px; }

@@ -1,12 +1,15 @@
-"""Small, per-user store. No command log or transcript is collected."""
+"""Per-user SQLite storage. Activity recording is opt-in."""
+from .language import tr
 import hashlib
 import json
 import os
 import zipfile
 import sqlite3
 from pathlib import Path
+from .profile import Profile, SCHEMA, unique_backup, snapshot
 
-DEFAULTS = {"name": "دوست من", "title": "قربان", "browser": "chrome",
+DEFAULTS = {"language": "en", "history": "no", "habits": "no", "retention": "30",
+            "name": "دوست من", "title": "قربان", "browser": "chrome",
             "engine": "google", "motion": "yes", "confirm": "no", "controls": "no", "hotkeys": "no"}
 
 
@@ -43,7 +46,7 @@ def migrate_legacy(target):
                 try:
                     src.backup(dest)
                     if dest.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                        raise RuntimeError("خرابی پایگاه دادهٔ قدیمی")
+                        raise RuntimeError(tr("Damaged legacy database", "خرابی پایگاه دادهٔ قدیمی"))
                 finally:
                     dest.close()
             finally:
@@ -53,28 +56,38 @@ def migrate_legacy(target):
             tmp.unlink(missing_ok=True)
 
 
-class Memory:
+class Memory(Profile):
     def __init__(self, path=None):
         if path is None:
             folder = data_dir()
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / "memory.sqlite3"
             migrate_legacy(path)
+        self.path = None if str(path) == ":memory:" else Path(path)
         self.db = sqlite3.connect(path)
-        if self.db.execute("PRAGMA user_version").fetchone()[0] > 1:
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version > 2:
             self.close()
-            raise RuntimeError("نسخهٔ پایگاه داده جدیدتر از این برنامه است.")
+            raise RuntimeError(tr("This profile requires a newer version of Jarvis.", "نسخهٔ پایگاه داده جدیدتر از این برنامه است."))
+        if self.path and version == 1:
+            snapshot(self.db, unique_backup(self.path, "before-v2"))
         self.db.executescript("""
+        BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS prefs(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(
             key TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS routines(key TEXT PRIMARY KEY, steps TEXT NOT NULL);
-        PRAGMA user_version = 1;
-        """)
+        """ + SCHEMA + "PRAGMA user_version = 2; COMMIT;")
+        self.prune()
+
+    def needs_language(self):
+        return not self.db.execute("SELECT 1 FROM prefs WHERE key='language'").fetchone()
 
     def settings(self):
-        return {**DEFAULTS, **dict(self.db.execute("SELECT key,value FROM prefs"))}
+        saved = dict(self.db.execute("SELECT key,value FROM prefs"))
+        english = {"name": "friend", "title": "Sir"} if saved.get("language") == "en" else {}
+        return {**DEFAULTS, **english, **saved}
 
     def save(self, **values):
         with self.db:

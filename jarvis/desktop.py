@@ -1,4 +1,5 @@
 """Explicit Windows actions and hotkeys, all inactive outside normal Windows runs."""
+from .language import tr
 import ctypes
 from ctypes import wintypes
 import os
@@ -33,10 +34,10 @@ def startup(enable):
         if enable:
             pythonw = Path(sys.executable).with_name("pythonw.exe")
             if not pythonw.is_file():
-                raise OSError("pythonw.exe پیدا نشد.")
+                raise OSError(tr("pythonw.exe not found.", "pythonw.exe پیدا نشد."))
             cmd = subprocess.list2cmdline([str(pythonw), str(ROOT / "main.py")])
             if len(cmd) > 260:
-                raise OSError("برای اجرای خودکار، مسیر کوتاه‌تری انتخاب کن.")
+                raise OSError(tr("Use a shorter path for sign-in launch.", "برای اجرای خودکار، مسیر کوتاه‌تری انتخاب کن."))
             winreg.SetValueEx(handle, VALUE, 0, winreg.REG_SZ, cmd)
         else:
             try:
@@ -103,27 +104,28 @@ def describe_window(window):
 
 def control(op, target="", expected=None):
     if os.name != "nt":
-        raise OSError("این فرمان فقط در ویندوز اجرا می‌شود.")
+        raise OSError(tr("This command requires Windows.", "این فرمان فقط در ویندوز اجرا می‌شود."))
     if op in MEDIA:
         press = ctypes.windll.user32.keybd_event
         press(MEDIA[op], 0, 0, 0)
         press(MEDIA[op], 0, 2, 0)
     elif op == "close":
         if not expected or lookup(target) != expected:
-            raise OSError("پنجره تغییر کرده یا بسته شده. دوباره تلاش کن.")
+            raise OSError(tr("The window changed or closed. Try again.", "پنجره تغییر کرده یا بسته شده. دوباره تلاش کن."))
         if not ctypes.windll.user32.PostMessageW(wintypes.HWND(expected[0]), 0x0010, 0, 0):
-            raise OSError("درخواست بستن پذیرفته نشد.")
+            raise OSError(tr("Close request denied.", "درخواست بستن پذیرفته نشد."))
     elif op == "shutdown":
         subprocess.run([str(WIN / "System32/shutdown.exe"), "/s", "/t", "0"],
                        creationflags=subprocess.CREATE_NO_WINDOW, check=True)
     else:
-        raise ValueError("فرمان پشتیبانی نمی‌شود.")
+        raise ValueError(tr("Unsupported action.", "فرمان پشتیبانی نمی‌شود."))
 
 
 def stats():
+    cpu = psutil.cpu_percent()
     ram = psutil.virtual_memory()
-    return (f"پردازنده {psutil.cpu_percent():.0f}٪   •   رم {ram.percent:.0f}٪"
-            f"   •   {ram.available/1024**3:.1f} گیگابایت رم در دسترس")
+    return (tr(f"CPU {cpu:.0f}%   •   RAM {ram.percent:.0f}%   •   {ram.available/1024**3:.1f} GB free", f"پردازنده {cpu:.0f}٪   •   رم {ram.percent:.0f}٪"
+            f"   •   {ram.available/1024**3:.1f} گیگابایت رم در دسترس"))
 
 
 class Hotkeys(QAbstractNativeEventFilter):
@@ -137,7 +139,7 @@ class Hotkeys(QAbstractNativeEventFilter):
         for ident, (letter, _) in self.callbacks.items():
             if not ctypes.windll.user32.RegisterHotKey(None, ident, 0x4003, ord(letter)):
                 self.disable()
-                raise OSError("میانبر Ctrl+Alt+J یا Ctrl+Alt+K در دسترس نیست.")
+                raise OSError(tr("Ctrl+Alt+J or Ctrl+Alt+K unavailable.", "میانبر Ctrl+Alt+J یا Ctrl+Alt+K در دسترس نیست."))
             self.registered.append(ident)
 
     def disable(self):

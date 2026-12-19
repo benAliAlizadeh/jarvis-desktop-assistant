@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — Reminders, memory and bilingual UI
+
+- English-first language picker, Persian RTL mode, bilingual commands and English alias teaching.
+- Local one-time, daily and weekly reminders with explicit review, overdue inbox, Done and ten-minute snooze.
+- Editable notes, optional launch history and optional repeated-name suggestions with no automatic execution.
+- SQLite profile snapshots, validated restore and automatic pre-migration copy for version 0.2.0 users.
+- Reminders require the application to run. No model or microphone is involved.
+
+نسخهٔ ۰٫۳٫۰ شامل رابط دوزبانه، یادآورهای محلی، یادداشت، تاریخچهٔ اختیاری و پشتیبان‌گیری از پروفایل است.
+
 ## 0.2.0 — Windows routines preview
 
 - Added saved routines with per-line commands, waits, target preview, stop controls and session-only results.

@@ -4,6 +4,7 @@ import sys
 from dataclasses import asdict
 import json
 from jarvis import VERSION
+from jarvis.language import select, tr
 from jarvis.commands import Planner
 from jarvis.memory import Memory, data_dir
 
@@ -21,7 +22,7 @@ def main():
         finally:
             mem.close()
         return 0
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox, QInputDialog
     from jarvis.ui import Window, configure
     from PySide6.QtCore import QLockFile
     import psutil
@@ -33,7 +34,7 @@ def main():
         lock = QLockFile(str(data_dir() / "session.lock"))
         lock.setStaleLockTime(0)
         if not lock.tryLock(0):
-            QMessageBox.information(None, "Jarvis", "جارویس در حال اجراست. کنار ساعت را بررسی کن.")
+            QMessageBox.information(None, "Jarvis", "Jarvis is already running. Check the system tray.\nجارویس در حال اجراست. کنار ساعت را بررسی کن.")
             return 1
     try:
         mem = Memory(":memory:" if args.demo else None)
@@ -41,9 +42,19 @@ def main():
         QMessageBox.critical(None, "Jarvis", str(exc))
         return 1
     try:
+        if mem.needs_language() and not args.demo:
+            language, ok = QInputDialog.getItem(app.activeWindow(), "JARVIS",
+                                               "Choose your language   /   انتخاب زبان",
+                                               ["English", "فارسی"], 0, False)
+            if not ok:
+                return 0
+            mem.save(language="fa" if language == "فارسی" else "en")
+        if args.demo:
+            mem.save(language="en")
+        select(mem.settings()["language"])
         window = Window(mem, scan=not args.demo, demo=args.demo)
         if args.demo:
-            window.status.setText("حالت نمایشی • بدون اجرا")
+            window.status.setText(tr("Demo • simulated", "حالت نمایشی • بدون اجرا"))
         window.show()
         return app.exec()
     finally:

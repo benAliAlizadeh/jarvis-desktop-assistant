@@ -1,4 +1,6 @@
 """Text in, explicit action out. Planning never starts a process or uses the network."""
+from .language import tr
+from .schedule import reminder_text
 import difflib
 import re
 import unicodedata
@@ -54,23 +56,23 @@ def valid_url(text):
 def check_shortcut(name, kind, target):
     alias = key(name)
     if not alias or len(alias) > 80 or "://" in alias:
-        raise ValueError("یک نام کوتاه برای میانبر بنویس.")
+        raise ValueError(tr("Enter a short name.", "یک نام کوتاه برای میانبر بنویس."))
     target = target.strip()
     if kind == "web":
         if not valid_url(target):
-            raise ValueError("لینک کامل با https:// یا http:// وارد کن.")
+            raise ValueError(tr("Enter a complete https:// or http:// link.", "لینک کامل با https:// یا http:// وارد کن."))
     elif kind in ("exe", "folder"):
         p = PureWindowsPath(target)
         if not p.is_absolute() or not re.fullmatch(r"[A-Za-z]:", p.drive) or ":" in target[2:]:
-            raise ValueError("مسیر محلی ویندوز را انتخاب کن.")
+            raise ValueError(tr("Choose a local Windows path.", "مسیر محلی ویندوز را انتخاب کن."))
         if kind == "exe" and p.suffix.lower() != ".exe":
-            raise ValueError("فقط فایل اجرایی با پسوند exe را انتخاب کن.")
+            raise ValueError(tr("Select an .exe file.", "فقط فایل اجرایی با پسوند exe را انتخاب کن."))
     elif kind == "alias":
         target = key(target)
         if not target or target == alias:
-            raise ValueError("نام و مقصد باید متفاوت باشند.")
+            raise ValueError(tr("Choose different names for the shortcut and target.", "نام و مقصد باید متفاوت باشند."))
     else:
-        raise ValueError("نوع میانبر پشتیبانی نمی‌شود.")
+        raise ValueError(tr("Unsupported shortcut type.", "نوع میانبر پشتیبانی نمی‌شود."))
     return alias, kind, target
 
 
@@ -85,7 +87,7 @@ class Action:
 
 def search(query, engine):
     name, base, param = ENGINES[engine]
-    return Action("search", f"جست‌وجو در {name} برای «{query}»", base + "?" + urlencode({param: query}))
+    return Action("search", tr(f"Search {name} for “{query}”", f"جست‌وجو در {name} برای «{query}»"), base + "?" + urlencode({param: query}))
 
 
 OBJ = r"(?:\s+(?:رو|را|ro|ra))?"
@@ -109,6 +111,9 @@ def open_name(text):
 
 
 def teaching(text):
+    english = re.fullmatch(r"when i say (.+?)[,،]?\s+(?:open|launch) (.+)", text, re.I)
+    if english:
+        return english.groups()
     m = re.fullmatch(r"(?:از این به بعد\s+)?(?:هر وقت|هروقت|وقتی)\s+گفتم\s+(.+?)[،,]?\s+(.+?)"
                      + OBJ + r"\s+" + OPEN, text, re.I)
     if not m:
@@ -148,7 +153,7 @@ def search_request(text, default):
             engine = "google"
     query = re.sub(OBJ + "$", "", query, flags=re.I).strip()
     if not query:
-        return Action("info", "عبارت جست‌وجو رو هم بنویس.")
+        return Action("info", tr("Include a search query.", "عبارت جست‌وجو رو هم بنویس."))
     return search(query, engine)
 
 
@@ -164,7 +169,7 @@ class Planner:
         while key(name) in shortcuts:
             k = key(name)
             if k in seen:
-                return Action("info", "این میانبر به خودش برمی‌گرده. مقصد رو اصلاح کن.")
+                return Action("info", tr("Shortcut cycle detected. Edit the target.", "این میانبر به خودش برمی‌گرده. مقصد رو اصلاح کن."))
             seen.add(k)
             kind, value = shortcuts[k]
             if kind == "alias":
@@ -193,7 +198,7 @@ class Planner:
         if re.fullmatch(r"(?:[\w-]+\.)+[a-zA-Z]{2,}(?:[/?#].*)?", name) and valid_url("https://" + name):
             return Action("web", name, "https://" + name)
         if "://" in name or "\\" in name or k.startswith(("file:", "javascript:", "data:")):
-            return Action("info", "برای برنامه یا پوشه از بخش میانبرها استفاده کن.")
+            return Action("info", tr("Use Shortcuts to add a program or folder.", "برای برنامه یا پوشه از بخش میانبرها استفاده کن."))
         options = set(self.apps) | set(shortcuts)
         for labels, _, aliases in SERVICES:
             options.update(key(s) for s in (*labels, *aliases.split("|")))
@@ -214,9 +219,13 @@ class Planner:
     def plan(self, raw):
         text = strip_request(raw)
         if not text:
-            return Action("info", "یک دستور بنویس.")
+            return Action("info", tr("Enter a command.", "یک دستور بنویس."))
         prefs = self.memory.settings()
         k = key(text)
+        if k in ("reminders", "show reminders", "یادآورها", "یادآوریها"):
+            return Action("inbox", text)
+        if reminder_text(text):
+            return Action("reminder", text)
         direct = {
             "status": ("وضعیت سیستم", "وضعیت سیستم چطوره", "مصرف رم", "system status"),
             "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "volume up"),
@@ -226,19 +235,19 @@ class Planner:
         }
         for op, phrases in direct.items():
             if k in phrases:
-                return Action(op, phrases[0])
+                return Action(op, tr(phrases[-1], phrases[0]))
         close = re.fullmatch(r"(.+?)(?: رو| را)? ببند", k) or re.fullmatch(r"close (.+)", k)
         if close:
             app = self.resolve(close[1])
             if app.kind not in ("exe", "link"):
-                return Action("info", "برای بستن، نام یک برنامهٔ اجرایی شناخته‌شده را بده.")
+                return Action("info", tr("To close a window, specify a recognized executable.", "برای بستن، نام یک برنامهٔ اجرایی شناخته‌شده را بده."))
             return Action("close", app.label, app.target)
         if k in self.memory.routines():
             return Action("routine", k)
         if key(text) in ("سلام", "سلام جارویس", "hi", "hello"):
-            return Action("info", f"سلام {prefs['title'] or prefs['name']}، آماده‌ام.")
+            return Action("info", tr(f"Hello, {prefs['title'] or prefs['name']}. Ready.", f"سلام {prefs['title'] or prefs['name']}، آماده‌ام."))
         if key(text) in ("راهنما", "help"):
-            return Action("info", "مثلاً بنویس «یوتیوب رو باز کن» یا «آموزش پایتون رو سرچ کن».")
+            return Action("info", tr("Try “open YouTube” or “search for Python tutorials”.", "مثلاً بنویس «یوتیوب رو باز کن» یا «آموزش پایتون رو سرچ کن»."))
         pair = teaching(text)
         if pair:
             return Action("teach", *pair)
@@ -249,7 +258,7 @@ class Planner:
             return result
         name = open_name(text)
         if key(name) in ("برنامه قبلی", "همون برنامه قبلی", "قبلی", "دوباره", "again"):
-            return self.last or Action("info", "هنوز برنامه یا سایتی در این نشست باز نکردم.")
+            return self.last or Action("info", tr("No previous destination in this session.", "هنوز برنامه یا سایتی در این نشست باز نکردم."))
         if key(name) in ("تب جدید", "یه تب جدید", "یک تب جدید", "new tab"):
-            return Action("web", "تب جست‌وجوی جدید", "https://" + urlsplit(ENGINES[prefs["engine"]][1]).netloc + "/")
+            return Action("web", tr("New search tab", "تب جست‌وجوی جدید"), "https://" + urlsplit(ENGINES[prefs["engine"]][1]).netloc + "/")
         return self.resolve(name)

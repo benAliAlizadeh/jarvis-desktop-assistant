@@ -1,4 +1,5 @@
 """Windows-only I/O. Never interpret request text as a command line."""
+from .language import tr
 import json
 import os
 import re
@@ -84,7 +85,7 @@ def discover():
 
 def open_url(url, browser):
     if not valid_url(url):
-        raise ValueError("نشانی سایت معتبر نیست.")
+        raise ValueError(tr("Invalid website address.", "نشانی سایت معتبر نیست."))
     chrome = chrome_path() if browser == "chrome" else None
     if chrome:
         subprocess.Popen([str(chrome), "--new-tab", url])
@@ -94,7 +95,7 @@ def open_url(url, browser):
 
 def launch(action, browser):
     if os.name != "nt":
-        raise OSError("اجرای واقعی برنامه‌ها به ویندوز نیاز دارد.")
+        raise OSError(tr("Launching requires Windows.", "اجرای واقعی برنامه‌ها به ویندوز نیاز دارد."))
     kind, target = action.kind, action.target
     if kind in ("web", "search"):
         open_url(target, browser)
@@ -104,16 +105,16 @@ def launch(action, browser):
             check_shortcut(action.label, kind, target)
             path = Path(target)
             if not (path.is_file() if kind == "exe" else path.is_dir()):
-                raise OSError("مسیر پیدا نشد. میانبر را بررسی کن.")
+                raise OSError(tr("Path not found. Check the shortcut.", "مسیر پیدا نشد. میانبر را بررسی کن."))
             os.startfile(target)
         elif kind == "link" and Path(target).suffix.lower() == ".lnk":
             if not Path(target).is_file():
-                raise OSError("میانبر حذف شده است. فهرست را تازه کن.")
+                raise OSError(tr("Shortcut removed. Refresh the list.", "میانبر حذف شده است. فهرست را تازه کن."))
             os.startfile(target)
         elif kind == "store" and re.fullmatch(r"[\w.-]+![\w.-]+", target):
             subprocess.Popen([str(WIN / "explorer.exe"), "shell:AppsFolder\\" + target])
         else:
-            raise ValueError("این عملیات قابل اجرا نیست.")
+            raise ValueError(tr("Unsupported action.", "این عملیات قابل اجرا نیست."))
     except OSError as exc:
         if not action.fallback or getattr(exc, "winerror", None) == 1223:
             raise
