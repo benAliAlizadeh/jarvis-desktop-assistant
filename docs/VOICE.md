@@ -6,7 +6,7 @@ Voice is optional. The regular **Start.bat** installation continues to work on i
 
 ## Install once
 
-Close Jarvis completely, including the tray. Run **Setup-Voice.bat** from the project root with the Windows Python launcher and Python 3.12 x64. Pick a feature set first, then a speech recognition model. Downloads use your pip index, Hugging Face and, for wake detection, GitHub release assets. The script checks the size and SHA-256 of every model file, then loads the selected models without opening the mic or playing audio.
+Close Jarvis completely, including the tray. Run **Setup-Voice.bat** from the project root with Python 3.12 x64. The installer reuses a working voice environment. Otherwise it checks the desktop environment, common Python 3.12 installation folders, the optional py launcher and python.exe on PATH. It checks version and architecture before creating the separate voice environment. Pick a feature set first, then a speech recognition model. Downloads use your pip index, Hugging Face and, for wake detection, GitHub release assets. The script checks the size and SHA-256 of every model file, then loads the selected models without opening the mic or playing audio.
 
 | First choice | Features | Model downloads with Base / Small |
 |---|---|---|
@@ -40,7 +40,7 @@ Choices 4 and 5 ask separately about non-commercial use of the pretrained wake m
 
 ## Troubleshooting
 
-- If you only want text, skip setup. If the Python launcher fails, check `py -3.12 --version` and use a new PowerShell window after installing Python. Run setup again after an interrupted download. Partial files may resume when the server supports ranges.
+- If you only want text, skip setup. If setup cannot find Python, check `.\.venv\Scripts\python.exe --version` from the project folder. If necessary, install 64-bit Python 3.12 and reopen PowerShell. Run setup again after an interrupted download. Partial files may resume when the server supports ranges.
 - If a device is missing, check Windows microphone access for desktop apps. Reconnect it, refresh the list and reselect the input or output. Try **System default** if a device name is duplicated. Select a Persian Piper voice if Windows lacks a suitable installed SAPI voice.
 - A missing model means you should run setup for that feature or select one already listed on the Voice page. Try Base if Small is slow. To remove all voice downloads, close Jarvis and remove only the project’s `.venv-voice` folder and `%LOCALAPPDATA%\JarvisDesktop\voice-models`. Keep your profile database.
 
@@ -54,7 +54,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ## راهنمای صدا
 
-نصب صدا اختیاری است. جارویس را از کنار ساعت هم ببند و در پوشهٔ پروژه **Setup-Voice.bat** را اجرا کن. نصب به اینترنت، لانچر پایتون و پایتون ۳٫۱۲ نسخهٔ ۶۴ بیتی نیاز دارد. فرمان‌های صوتی پس از نصب روی پردازندهٔ خود سیستم به متن تبدیل می‌شوند. این بخش به Ollama یا حساب ChatGPT و Codex وصل نمی‌شود.
+نصب صدا اختیاری است. جارویس را از کنار ساعت هم ببند و در پوشهٔ پروژه **Setup-Voice.bat** را اجرا کن. نصب به اینترنت و پایتون ۳٫۱۲ نسخهٔ ۶۴ بیتی نیاز دارد. نصب‌کننده محیط صوتی موجود را بررسی می‌کند. برای ساخت محیط صوتی ابتدا پایتون خود جارویس و مسیرهای معمول نصب ویندوز را بررسی می‌کند. وجود دستور py الزامی نیست. فرمان‌های صوتی پس از نصب روی پردازندهٔ خود سیستم به متن تبدیل می‌شوند. این بخش به Ollama یا حساب ChatGPT و Codex وصل نمی‌شود.
 
 | انتخاب اول | قابلیت |
 |---|---|

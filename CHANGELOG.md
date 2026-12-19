@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — Windows voice setup
+
+- Setup-Voice.bat can create its own environment when the py launcher is missing. It checks Python 3.12 x64 before creating the environment and preserves an existing voice installation.
+
+نصب صدا در ویندوز بدون دستور py هم امکان‌پذیر است. نصب‌کننده برای ساخت محیط جداگانه، نخست پایتون محیط جارویس را بررسی می‌کند.
+
 ## 0.4.0 — Optional local voice
 
 - Added a separate Windows installer for multilingual Faster-Whisper Base or Small, Windows SAPI, Persian and English Piper voices, and opt-in “Hey Jarvis” detection.

@@ -6,18 +6,18 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.4.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.4.1 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. Free-form LLM routing is still on the roadmap. The optional [Ollama inventory check](docs/OLLAMA.md) is separate from the assistant.
 
 ## Quick start
 
-1. Install [Python for Windows](https://www.python.org/downloads/windows/) with pip and the Python launcher. Use Python 3.12 x64 for the recommended setup.
+1. Install [Python for Windows](https://www.python.org/downloads/windows/) with pip. The Python launcher is optional. Use Python 3.12 x64 for the recommended setup.
 2. Clone **jarvis-desktop-assistant** or extract the repository ZIP into a writable directory.
 3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
 
-For a simulated run from PowerShell without a persistent profile:
+For a simulated run from PowerShell without a persistent profile, use the following commands. If Python 3.12 is on PATH and the launcher is unavailable, replace `py -3.12` with `python`.
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -99,17 +99,17 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.3.0
+## Upgrade from 0.4.0
 
-Exit Jarvis first. From a clean 0.3.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.4.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.3.0-to-0.4.0.patch
-git apply Jarvis-0.3.0-to-0.4.0.patch
+git apply --check Jarvis-0.4.0-to-0.4.1.patch
+git apply Jarvis-0.4.0-to-0.4.1.patch
 .\Start.bat
 ~~~
 
-Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. This upgrade keeps the 0.3.0 SQLite schema. Voice setup is optional and separate. [Upgrade and release notes](docs/RELEASE.md)
+Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. The profile schema is unchanged. If voice setup failed because the py launcher was unavailable, run **Setup-Voice.bat** again before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
 
 [Changelog](CHANGELOG.md) · [Roadmap](Jarvis-Plan.html) · [Contributing](CONTRIBUTING.md) · [Windows tests](docs/TESTING.md) · [Security](SECURITY.md)
 
