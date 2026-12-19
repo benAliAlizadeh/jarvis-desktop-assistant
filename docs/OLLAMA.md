@@ -1,6 +1,6 @@
 # Local Ollama setup for Windows
 
-Ollama is optional. Jarvis 0.3.0 uses local command patterns. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+Ollama is optional. Jarvis 0.4.0 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
 
 1. Install the [native Windows app](https://ollama.com/download/windows). Start Ollama and open a new PowerShell window.
 2. Download one local model and test a prompt. For slower CPUs use qwen3:1.7b instead of qwen3:4b throughout.
@@ -21,7 +21,7 @@ ollama stop qwen3:4b
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-در نسخهٔ ۰٫۳٫۰ به مدل نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+در نسخهٔ ۰٫۴٫۰ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
 
 ## ۱. نصب
 

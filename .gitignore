@@ -43,3 +43,9 @@ Desktop.ini
 .DS_Store
 .pytest_cache/
 .coverage
+.venv-voice/
+voice-models/
+*.wav
+*.pcm
+*.onnx.json
+*.part

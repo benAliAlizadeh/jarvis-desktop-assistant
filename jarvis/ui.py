@@ -1,4 +1,4 @@
-"""Bilingual desktop UI. The only asynchronous worker enumerates Windows app names."""
+"""Bilingual desktop UI. Audio runs in a separate process."""
 from .language import tr
 import os
 import subprocess
@@ -22,6 +22,7 @@ from .orb import Orb
 
 from .widgets import label, button, line, row, combo, ask
 from .organizer import Organizer
+from .voice_ui import Voice
 from .language import current
 
 
@@ -35,7 +36,7 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer):
+class Window(QWidget, Organizer, Voice):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
@@ -46,7 +47,7 @@ class Window(QWidget, Organizer):
         self.setObjectName("surface")
         self.setWindowTitle(f"JARVIS   /   {VERSION}")
         self.setLayoutDirection(Qt.RightToLeft if current() == "fa" else Qt.LeftToRight)
-        self.resize(920, 630)
+        self.resize(938, 660)
         self.setMinimumWidth(780)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 18, 26, 18)
@@ -54,7 +55,7 @@ class Window(QWidget, Organizer):
         self.pages = QStackedWidget()
         self.nav = QButtonGroup(self)
         top = QHBoxLayout()
-        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"))):
+        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"), tr("Voice", "صدا"))):
             b = button(text, partial(self.go, i), "nav")
             b.setCheckable(True)
             self.nav.addButton(b, i)
@@ -73,7 +74,7 @@ class Window(QWidget, Organizer):
         layout.addWidget(self.stop_button)
         QShortcut(QKeySequence("Escape"), self, activated=self.stop_flow)
         self.status = label(tr("Ready", "آماده"), "tiny")
-        layout.addLayout(row(self.status, None, label(tr("Local commands   •   No AI connection", "پردازش محلی   •   بدون اتصال به مدل"), "tiny"),
+        layout.addLayout(row(self.status, None, label(tr("Local commands   •   No cloud AI", "پردازش محلی   •   بدون هوش ابری"), "tiny"),
                              None, label("v" + VERSION, "tiny")))
         self.mini = Orb(88, True)
         self.mini.setToolTip(tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
@@ -97,6 +98,7 @@ class Window(QWidget, Organizer):
         self.hide_button.setVisible(self.tray is not None)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=lambda: self.go(0))
         self.organizer(layout)
+        self.voice_page(layout)
         if self.tray:
             self.tray.messageClicked.connect(self.open_inbox)
         self.apply_prefs()
@@ -106,6 +108,9 @@ class Window(QWidget, Organizer):
             self.watch_menu()
         if scan:
             self.scan()
+
+    def eventFilter(self, obj, event):
+        return self.voice_event(obj, event)
 
     def page(self):
         widget = QWidget()
@@ -142,7 +147,9 @@ class Window(QWidget, Organizer):
         self.entry.returnPressed.connect(self.submit)
         run = button(tr("Run", "اجرا"), self.submit, "primary")
         run.setMinimumSize(92, 32)
-        page.addLayout(row(self.entry, run))
+        self.rec = button(tr("Record", "ضبط"), self.click_record)
+        self.rec.setMinimumHeight(32)
+        page.addLayout(row(self.entry, self.rec, run))
         page.addWidget(label(tr("Choose a sample and press Enter", "یک نمونه رو انتخاب کن و بعد Enter بزن"), "tiny"))
         examples = ((tr("Open a site", "باز کردن سایت"), tr("Open ChatGPT", "چت جی پی تی رو باز کن")),
                     (tr("Search YouTube", "جست‌وجو در یوتیوب"), tr("Search YouTube for Python tutorials", "توی یوتیوب آموزش پایتون پیدا کن")),
@@ -475,7 +482,7 @@ class Window(QWidget, Organizer):
         page.addWidget(self.confirm)
         page.addStretch()
         page.addLayout(row(button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary"), None,
-                           label(tr("Microphone and cloud models are off.", "در این نسخه میکروفن و مدل‌های ابری غیرفعال‌اند."), "tiny")))
+                           label(tr("Voice controls are in the Voice tab.", "تنظیمات گفتار در بخش صداست."), "tiny")))
 
     def apply_prefs(self):
         prefs = self.memory.settings()
@@ -606,6 +613,8 @@ class Window(QWidget, Organizer):
         self.answer.setText(text[:105] + ("…" if len(text) > 105 else ""))
         self.answer.setToolTip("<p>" + escape(text) + "</p>" if len(text) > 105 else "")
         self.orb.pulse(error)
+        if not error:
+            self.voice_reply(text)
 
     def submit(self):
         if self.active:
@@ -616,6 +625,8 @@ class Window(QWidget, Organizer):
             self.say(tr("Still scanning. Press Enter again after indexing finishes.", "هنوز دارم برنامه‌ها رو پیدا می‌کنم. بعد از پایان اسکن دوباره Enter بزن."))
             return
         self.entry.selectAll()
+        if action.kind in ("info", "status") and self.phase == "review":
+            self.entry.clear()
         if action.kind == "reminder":
             self.draft(action.label)
             return
@@ -701,6 +712,7 @@ class Window(QWidget, Organizer):
         self.hide()
 
     def closeEvent(self, event):
+        self.close_voice()
         self.due_timer.stop()
         self.prune_timer.stop()
         self.stop_flow()

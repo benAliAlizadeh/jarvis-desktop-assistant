@@ -1,14 +1,14 @@
 # Jarvis Desktop Assistant
 
-**A bilingual Windows launcher with local reminders, notes and routines.** Type a short English or Persian command to launch an app, find a video or draft a reminder. Your profile stays in SQLite on your computer.
+**A Windows desktop assistant with offline voice commands, reminders, notes and routines.** Type or speak a short English or Persian command to launch an app, find a video or draft a reminder. Your profile stays in SQLite on your computer.
 
-[Quick start](#quick-start) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
+[Quick start](#quick-start) · [Local voice](docs/VOICE.md) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
 
-![English desktop assistant with a reminder command in the input bar](docs/desktop.png)
+![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.3.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.4.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
-The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Voice and model-based command understanding are planned. The optional [Ollama inventory check](docs/OLLAMA.md) is separate from the assistant.
+The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. Free-form LLM routing is still on the roadmap. The optional [Ollama inventory check](docs/OLLAMA.md) is separate from the assistant.
 
 ## Quick start
 
@@ -30,6 +30,14 @@ Omit the demo flag for real launches. To inspect a command without Qt, personal 
 ~~~powershell
 py -3.12 main.py --plan "open youtube"
 ~~~
+
+## Local voice
+
+Exit Jarvis and run **Setup-Voice.bat** once with Python 3.12 x64. Pick **1** then **1** for the smallest download, or **2** then **2** for Persian speech with Whisper Small and Piper. Start Jarvis, open **Voice** and select an installed model and language. On **Assistant**, hold **F8**, wait for **Listening**, speak and release. Review the text and press **Enter**.
+
+The microphone starts off. Recording, spoken replies and wake detection use a separate local worker. Open the [voice guide](docs/VOICE.md) for model sizes, wake word terms, device selection and name corrections.
+
+![Local voice settings with wake word and quick actions turned off](docs/voice.png)
 
 ## Try a command
 
@@ -91,17 +99,17 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.2.0
+## Upgrade from 0.3.0
 
-Exit Jarvis first. From a clean 0.2.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.3.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.2.0-to-0.3.0.patch
-git apply Jarvis-0.2.0-to-0.3.0.patch
+git apply --check Jarvis-0.3.0-to-0.4.0.patch
+git apply Jarvis-0.3.0-to-0.4.0.patch
 .\Start.bat
 ~~~
 
-Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. The first normal launch saves a **jarvis-before-v2-*.sqlite3** snapshot before migrating the 0.2.0 profile. Keep that snapshot for rollback. [Upgrade and release notes](docs/RELEASE.md)
+Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. This upgrade keeps the 0.3.0 SQLite schema. Voice setup is optional and separate. [Upgrade and release notes](docs/RELEASE.md)
 
 [Changelog](CHANGELOG.md) · [Roadmap](Jarvis-Plan.html) · [Contributing](CONTRIBUTING.md) · [Windows tests](docs/TESTING.md) · [Security](SECURITY.md)
 
@@ -109,6 +117,8 @@ Alternatively use **Apply-Patch.bat** with the same patch once. The updater stag
 
 جارویس یک دستیار دسکتاپ ویندوز با رابط فارسی و انگلیسی است. برای شروع فایل Start.bat را اجرا و زبان فارسی را انتخاب کن. دستورها در هر دو زبان کار می‌کنند. برای یادآور بنویس «ساعت ۸ شب یادم بنداز تماس بگیرم»، زمان را بررسی کن و ثبت را بزن. تاریخچه و پیشنهاد عادت‌ها اختیاری هستند.
 
-[راهنمای کامل فارسی، حافظه و پشتیبان‌گیری](README.fa.md)
+برای فرمان صوتی، برنامه را ببند و Setup-Voice.bat را اجرا کن. پس از نصب، زبان گفتار را در «صدا» روی فارسی بگذار و در صفحهٔ دستیار F8 را نگه دار.
+
+[راهنمای کامل فارسی](README.fa.md) · [نصب و تنظیم صدا](docs/VOICE.md)
 
 This independent project has no selected project license yet. Third-party dependencies retain their own licenses.

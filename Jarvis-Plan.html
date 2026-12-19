@@ -21,7 +21,7 @@ footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap
 <main>
 <header><span class="muted">دستیار دوزبانهٔ ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><button id="lang">English</button><span class="brand"><i class="dot"></i> JARVIS</span></header>
 <h1>برنامهٔ توسعهٔ جارویس</h1>
-<p class="muted">نسخهٔ فعلی <bdi>0.3.0</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
+<p class="muted">نسخهٔ فعلی <bdi>0.4.0</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
 <article>
 <div class="actions"><strong id="summary"></strong><div class="buttons"><button id="todo" aria-pressed="false">فقط کارهای باقی‌مانده</button><button onclick="window.print()">چاپ یا PDF</button></div></div>
 <progress id="bar" max="100" value="0"></progress>
@@ -67,9 +67,10 @@ const english=[
 ["Local voice","0.4.x",[
 "Push to talk and audio device selection",
 "Faster-Whisper CPU tests in English and Persian",
-"Compare Windows voices and Piper, with speed and voice controls",
+"Windows SAPI and Piper with speed and voice controls",
 "Optional wake word with mute, sensitivity and echo prevention",
-"Lightweight voice feedback without default audio retention"
+"Lightweight voice feedback without default audio retention",
+"Verify a real Windows microphone, SAPI, Piper playback and mute while in the tray"
 ],"Launch Calculator offline by voice. Muting must stop capture."],
 ["Local models","0.5.x",[
 "Select local Ollama or LM Studio models",
@@ -144,9 +145,10 @@ const persian=[
 ["مکالمهٔ صوتی محلی","0.4.x",[
 "کلید فشاری برای صحبت و انتخاب ورودی و خروجی صدا",
 "آزمون Faster-Whisper روی CPU برای فارسی و انگلیسی و اصلاح نام‌های خاص",
-"مقایسهٔ صدای ویندوز و Piper برای زبان‌های موجود، انتخاب سرعت، صدا و لحن",
+"انتخاب صدای ویندوز یا Piper و تنظیم سرعت گفتار",
 "فعال‌سازی اختیاری با نام دستیار، کنترل حساسیت، قطع میکروفن و جلوگیری از شنیدن صدای خودش",
-"موج صدای سبک و نمایش وضعیت شنیدن و صحبت کردن، بدون نگهداری پیش‌فرض صدا"
+"موج صدای سبک و نمایش وضعیت شنیدن و صحبت کردن، بدون نگهداری پیش‌فرض صدا",
+"تست میکروفن واقعی ویندوز، پخش SAPI و Piper و قطع شنیدن از کنار ساعت"
 ],"فرمان صوتی آفلاین «ماشین حساب رو باز کن» کار کند. با قطع میکروفن هیچ صوتی دریافت نشود."],
 ["مدل محلی و درک زبان","0.5.x",[
 "اتصال به Ollama و LM Studio روی همین دستگاه و انتخاب مدل",
@@ -195,7 +197,7 @@ let state={},filter=false;
 const selectors=["header .muted","h1","main>p.muted","#todo","button[onclick]","#saved","main>p:not(.muted)","th:first-child","th:nth-child(2)","th:last-child","footer p:first-child","footer p:last-child"];
 const places=selectors.map(x=>document.querySelector(x));
 const originals=places.map(x=>x.textContent);
-const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Current version 0.3.0. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
+const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Current version 0.4.0. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
 function warning(){failed=true;el('saved').textContent=!fa?"Local storage unavailable. Print to keep a copy.":'ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
 try{
  let old=Object.keys(localStorage).filter(k=>/^Jarvis.+-plan-1$/.test(k)&&k!==store);
@@ -215,7 +217,7 @@ function render(){
  let done=0;
  tasks.forEach((text,j)=>{
   const id=i+"."+j,box=document.createElement("input"),label=document.createElement("label");
-  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5)||(i===2&&j<6));total++;
+  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5)||(i===2&&j<6)||(i===3&&j<5));total++;
   if(box.checked){count++;done++;if(filter)return}
   box.onchange=()=>{state[id]=box.checked;try{localStorage.setItem(store,JSON.stringify(state))}catch{warning()}render()};
   label.append(box,document.createTextNode(text));work.append(label);

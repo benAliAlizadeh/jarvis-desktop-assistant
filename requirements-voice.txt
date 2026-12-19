@@ -1,0 +1,6 @@
+# Optional Windows x64 / Python 3.12 environment, installed by Setup-Voice.bat.
+numpy==1.26.4
+onnxruntime==1.23.2
+sounddevice==0.5.3
+faster-whisper==1.2.1
+pywin32==311

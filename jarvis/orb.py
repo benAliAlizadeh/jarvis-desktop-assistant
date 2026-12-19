@@ -14,6 +14,7 @@ class Orb(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setFixedSize(size, size)
         self.floating = floating
+        self.audio_state = "idle"
         self.setCursor(Qt.PointingHandCursor)
         self.motion = True
         self.error = False
@@ -63,7 +64,9 @@ class Orb(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.scale(self.width()/160, self.height()/160)
         p.translate(80, 80)
-        accent = QColor("#ff8077" if self.error else "#66f3ec")
+        colors = {"listening": "#70ff95", "armed": "#ffc15c", "speaking": "#74baff",
+                  "decoding": "#cc9cff", "error": "#ff8077"}
+        accent = QColor("#ff8077" if self.error else colors.get(self.audio_state, "#66f3ec"))
         blue = QColor("#4591ff")
         glow = QRadialGradient(0, 0, 80)
         for pos, color in [(0, "#3a88aa"), (.38, "#113451"), (.72, "#0c1d30"), (1, "#000b192b")]:

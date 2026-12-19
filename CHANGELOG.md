@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — Optional local voice
+
+- Added a separate Windows installer for multilingual Faster-Whisper Base or Small, Windows SAPI, Persian and English Piper voices, and opt-in “Hey Jarvis” detection.
+- Added push-to-talk with F8 in the main window, recording controls, audio levels and color feedback. Microphone, speech and quick actions start off.
+- Added transcript review, literal name corrections, device selection, voice speed and local mute controls. Voice runs locally and keeps the existing command permissions.
+- Kept the 0.3.0 profile schema and the text-only installation. See the [voice guide](docs/VOICE.md) for terms and the [Windows checklist](docs/TESTING.md) for hardware testing.
+
+نسخهٔ ۰٫۴٫۰ تشخیص گفتار، پاسخ صوتی، بیدارباش اختیاری و اصلاح نام‌ها را به‌صورت محلی اضافه می‌کند. متن پیش از اجرا قابل ویرایش است. برای راه‌اندازی Setup-Voice.bat را اجرا کن.
+
 ## 0.3.0 — Reminders, memory and bilingual UI
 
 - English-first language picker, Persian RTL mode, bilingual commands and English alias teaching.

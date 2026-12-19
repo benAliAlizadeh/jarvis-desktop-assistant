@@ -7,3 +7,5 @@ Profiles and routine contents are private, local and unencrypted. Do not put sec
 For a sensitive issue, use GitHub private vulnerability reporting when enabled or request a private reporting channel without posting details. Do not post credentials, databases, private patches, full window titles, dumps, local paths or unredacted screenshots.
 
 Notes, reminders, settings, shortcuts, saved routines, optional launch names and SQLite snapshots may contain personal information. The notification summary shows a count. Keep profile files outside Git. Deleting activity in the app does not erase earlier backups. Only restore trusted files.
+
+The [optional voice worker](docs/VOICE.md) processes command audio in memory. Wake mode keeps the mic active in the tray until muted, paused or closed. A voice match does not establish identity. Quick actions and spoken replies can affect or disclose information to people nearby. Use transcript review in shared rooms. Keep model files, device names, voice corrections and recordings private. Verify the source of any model you install.

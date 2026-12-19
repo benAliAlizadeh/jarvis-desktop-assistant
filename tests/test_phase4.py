@@ -1,0 +1,284 @@
+"""Local voice tests. No hardware, internet, model downloads or real launches."""
+import hashlib
+import io
+import os
+import tempfile
+import threading
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QApplication
+from jarvis import voice_config as cfg, voice_worker as worker
+from jarvis.commands import Action, Planner
+from jarvis.memory import Memory
+from jarvis.ui import Window, configure
+from jarvis.windows import WIN
+from tools.setup_voice import get_asset, valid
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+
+class Policy(unittest.TestCase):
+    def setUp(self):
+        self.db = Memory(":memory:")
+        self.addCleanup(self.db.close)
+        self.planner = Planner(self.db, {
+            "calculator": Action("exe", "Calculator", str(WIN / "System32" / "calc.exe")),
+            "notepad": Action("store", "Notepad", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"),
+        })
+
+    def test_literal_corrections(self):
+        rules = "you tube => YouTube\nیو تیوب => یوتیوب\na.b => ok"
+        self.assertEqual(cfg.correct("YOU Tube. ", rules), "YouTube")
+        self.assertEqual(cfg.correct("یو تیوب رو باز کن؟", rules), "یوتیوب رو باز کن")
+        self.assertEqual(cfg.correct("a.b abb xa.b", rules), "ok abb xa.b")
+        for invalid in ("=> some", "no", "x =>", "a => x\n" * 25):
+            with self.assertRaises(ValueError):
+                cfg.correction_pairs(invalid)
+        with self.assertRaises(ValueError):
+            cfg.correct("a", "a => a a\n" * 24)
+
+    def test_limited_actions(self):
+        for text in ("hello", "سلام", "وضعیت سیستم", "open youtube", "ماشین حساب رو باز کن", "Open Notepad"):
+            self.assertTrue(cfg.quick_action(text, self.planner), text)
+        for text in ("open chrome", "صدا رو کم کن", "یادآورها", "search for news", "shutdown computer",
+                     "close Calculator", "open https://www.youtube.com/", "again", "open youtub"):
+            self.assertFalse(cfg.quick_action(text, self.planner), text)
+
+    def test_no_shortcuts_routines_or_lookalikes(self):
+        self.db.put("youtube", "alias", "google")
+        self.db.save_routine("hello", ["open gmail"])
+        self.assertFalse(cfg.quick_action("open youtube", self.planner))
+        self.assertFalse(cfg.quick_action("hello", self.planner))
+        for kind in ("exe", "store", "link"):
+            self.planner.apps["calculator"] = Action(kind, "Calculator", "other")
+            self.assertFalse(cfg.quick_action("open calculator", self.planner))
+
+    def test_device_selection(self):
+        items = [(1, "headphones"), (2, "other")]
+        self.assertIsNone(worker.pick(items, ""))
+        self.assertEqual(worker.pick(items, "other"), 2)
+        for bad in (items + items, []):
+            with self.assertRaises(ValueError):
+                worker.pick(bad, "headphones")
+
+    @patch("jarvis.voice_worker.send")
+    @patch("jarvis.voice_worker.sapi")
+    def test_sapi_plain_text_and_limits(self, sapi, send):
+        speaker = sapi.return_value
+        speaker.GetVoices.return_value.Count = speaker.GetAudioOutputs.return_value.Count = 0
+        job = dict(text="<tag>" * 80, speed=5, engine="sapi")
+        worker.speak(job)
+        self.assertEqual(speaker.Rate, 4)
+        speaker.Speak.assert_called_once_with(job["text"][:280], 16)
+        send.assert_called_with("spoken")
+
+
+class Assets(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.spec = dict(bytes=4, sha256=hashlib.sha256(b"abcd").hexdigest(),
+                         url="https://example.invalid/file", group="test")
+        self.dest = self.root / "m.bin"
+
+    def test_assets(self):
+        self.assertEqual({a["group"] for a in cfg.ASSETS.values()}, {"base", "small", "fa", "en", "wake"})
+        for name, info in cfg.ASSETS.items():
+            self.assertRegex(info["sha256"], "^[a-f0-9]{64}$")
+            self.assertTrue(info["url"].startswith(("https://huggingface.co/", "https://github.com/")))
+            self.assertTrue((self.root / name).resolve().is_relative_to(self.root))
+
+    @patch("urllib.request.urlopen")
+    def test_resume_verify_reuse(self, get):
+        self.dest.with_name("m.bin.part").write_bytes(b"ab")
+        stream = io.BytesIO(b"cd")
+        stream.status, stream.headers = 206, {"Content-Range": "bytes 2-3/4"}
+        get.return_value = stream
+        with redirect_stdout(io.StringIO()):
+            for _ in range(2):
+                get_asset("m.bin", self.spec, self.root)
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(get.call_args.args[0].get_header("Range"), "bytes=2-")
+        self.assertTrue(valid(self.dest, self.spec))
+        with patch.dict(cfg.ASSETS, {"m.bin": self.spec}, clear=True):
+            self.assertTrue(cfg.installed("test", self.root))
+            self.dest.write_bytes(b"a")
+            self.assertFalse(cfg.installed("test", self.root))
+
+    @patch("urllib.request.urlopen")
+    def test_corruption_is_never_installed(self, get):
+        def bad(*args, **kw):
+            result = io.BytesIO(b"bad!")
+            result.status = 200
+            return result
+        get.side_effect = bad
+        with redirect_stdout(io.StringIO()), self.assertRaises(OSError):
+            get_asset("m.bin", self.spec, self.root)
+        self.assertFalse(self.dest.exists())
+
+
+@unittest.skipIf(np is None, "Optional CPU sample tests require NumPy")
+class Capture(unittest.TestCase):
+    def capture(self, values, scores=None):
+        events = []
+        stream = Mock()
+        stream.read.side_effect = [(np.full(worker.BLOCK, n, dtype=np.int16).tobytes(), False) for n in values]
+        detector = None
+        if scores is not None:
+            detector = Mock()
+            detector.predict.side_effect = [{"wake": x} for x in scores]
+        audio = worker.collect(stream, worker.BLOCK, threading.Event(), detector,
+                               emit=lambda kind, **kw: events.append(kind))
+        return audio, events
+
+    def test_wake_rejects_single_high_score_and_excludes_prewake(self):
+        data, events = self.capture([999]*4 + [750]*3 + [0]*14, [.99, 0, .8, .75])
+        self.assertEqual(events[:2], ["armed", "listening"])
+        self.assertEqual(data.max(), 750)
+        self.assertEqual(len(data), 17 * worker.BLOCK)
+
+    def test_silence_and_cap(self):
+        self.assertIsNone(self.capture([0] * 67, [.7, .7])[0])
+        self.assertIsNone(self.capture([0] * 150)[0])
+        audio, events = self.capture([330]*150)
+        self.assertEqual(len(audio), 12*worker.RATE)
+        self.assertEqual(events[0], "listening")
+        self.assertEqual(worker.resample(np.arange(3840), 1280).shape, (1280,))
+
+
+class VoiceUI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        configure(cls.app)
+
+    def setUp(self):
+        self.db = Memory(":memory:")
+        self.w = Window(self.db, scan=False)
+        self.w.show()
+        self.app.processEvents()
+
+    def tearDown(self):
+        self.w.close()
+        self.db.close()
+        self.app.processEvents()
+
+    def test_idle_and_preferences(self):
+        w = self.w
+        self.assertIsNone(w.audio)
+        self.assertFalse(w.later_wake.isActive())
+        w.v_rules.setPlainText("یو تیوب => یوتیوب")
+        w.v_threshold.setValue(70)
+        w.v_auto.setChecked(True)
+        w.v_wake.setChecked(True)
+        w.v_replies.setChecked(True)
+        w.save_voice()
+        w.close()
+        self.w = Window(self.db, scan=False)
+        self.assertEqual(self.w.v_threshold.value(), 70)
+        self.assertEqual(self.w.v_rules.toPlainText(), "یو تیوب => یوتیوب")
+        self.assertFalse(any(x.isChecked() for x in (self.w.v_wake, self.w.v_auto, self.w.v_replies)))
+        self.assertIsNone(self.w.audio)
+
+    def test_no_setup_and_demo(self):
+        w = self.w
+        w.audio_ready = False
+        w.click_record()
+        self.assertEqual(w.pages.currentIndex(), 6)
+        self.assertEqual(w.phase, "error")
+        w.demo = True
+        w.launch_audio({"op": "devices"})
+        self.assertIsNone(w.audio)
+
+    def test_review_is_default(self):
+        w = self.w
+        with patch.object(w, "submit") as submit:
+            w.transcript("Open YouTube.")
+            submit.assert_not_called()
+            self.assertEqual(w.entry.text(), "Open YouTube")
+            self.assertEqual(w.phase, "review")
+            w.entry.clear()
+            self.assertEqual(w.phase, "idle")
+            w.v_auto.setChecked(True)
+            w.transcript("سیستم رو خاموش کن")
+            submit.assert_not_called()
+            w.entry.clear()
+            w.transcript("سلام")
+            submit.assert_called_once()
+
+    @patch("jarvis.voice_config.installed", return_value=True)
+    def test_keep_typed_command(self, installed):
+        w = self.w
+        w.audio_ready = True
+        w.entry.setText("user is typing")
+        self.assertFalse(w.start_listen(False))
+        w.transcript("open calculator")
+        self.assertEqual(w.entry.text(), "user is typing")
+        self.assertIsNone(w.audio)
+
+    @patch("jarvis.voice_config.installed", return_value=True)
+    def test_f8_push_to_talk(self, installed):
+        w = self.w
+        w.audio_ready = True
+        with patch.object(w, "isActiveWindow", return_value=True), patch.object(w, "launch_audio") as launch:
+            self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyPress, Qt.Key_F8, Qt.NoModifier))
+            self.assertEqual(launch.call_args.args[0]["op"], "listen")
+            w.audio, w.op = Mock(), "listen"
+            w.set_phase("listening")
+            self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyRelease, Qt.Key_F8, Qt.NoModifier))
+            w.audio.write.assert_called_once_with(b"1")
+            self.assertEqual(w.phase, "decoding")
+
+    @patch("jarvis.voice_ui.ask", return_value=False)
+    def test_permission_denied(self, ask):
+        w = self.w
+        w.v_wake.setChecked(True)
+        w.toggle_wake(True)
+        self.assertFalse(w.v_wake.isChecked())
+        self.assertIsNone(w.audio)
+
+    def test_mute_and_speech_guard(self):
+        w = self.w
+        w.v_wake.setChecked(True)
+        w.v_replies.setChecked(True)
+        w.op = "wake"
+        w.audio = old = Mock()
+        w.set_phase("armed")
+        with patch.object(w, "launch_audio") as launch:
+            w.voice_reply("hello")
+            old.kill.assert_called_once()
+            self.assertEqual(launch.call_args.args[0]["op"], "speak")
+        w.audio = current = Mock()
+        current.readAllStandardOutput.return_value = b'{"event":"spoken"}\n'
+        w.partial, w.final_event = b"", None
+        w.job_finished(current, 0)
+        self.assertTrue(w.later_wake.isActive())
+        w.audio = new = Mock()
+        w.mute_audio()
+        new.kill.assert_called_once()
+        self.assertFalse(w.later_wake.isActive())
+        self.assertFalse(w.v_wake.isChecked())
+        self.assertFalse(w.v_replies.isChecked())
+        self.assertEqual(w.phase, "idle")
+
+    def test_worker_partial_messages_and_late_result(self):
+        w = self.w
+        w.audio = old = Mock()
+        w.op, w.partial, w.final_event = "listen", b"", None
+        old.readAllStandardOutput.side_effect = [b'{"event":"listen', b'ing"}\n{"event":"result","text":"hello"}\n']
+        w.drain(old)
+        w.drain(old)
+        self.assertEqual(w.phase, "listening")
+        w.mute_audio()
+        w.job_finished(old, 0)
+        self.assertFalse(w.entry.text())

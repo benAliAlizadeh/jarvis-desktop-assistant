@@ -27,3 +27,17 @@ Run the unit tests in a temporary profile or a fresh checkout. The suite mocks l
 | Suspension | Quit before a due time. Relaunch and verify that a single pending entry appears. |
 | Privacy | History starts off. Opt in to both choices, open a known site three times, copy its suggestion, then clear history. |
 | Profile | Back up a disposable profile, change a note, restore and restart. Confirm the original note and local permission choices. |
+
+## Optional voice hardware checks
+
+Run on a Windows 3.12 x64 Python installation with a test profile. The regular unit suite uses fakes for hardware. Installing NumPy 1.26.4 in the test environment also exercises synthetic audio buffers. The voice installer separately loads selected models without recording.
+
+| Action | Expected result |
+|---|---|
+| Start with no voice environment | Text commands work. Record opens setup information. No microphone use. |
+| Install and disconnect from the network | Select a microphone and an installed model. Press F8 in the main window. Wait for Listening and speak a short command. Release F8 and check the transcript before Enter. |
+| Try English and Persian | Try “Open Calculator” and “ماشین حساب رو باز کن” separately. Test a name correction. Document recognition mistakes without uploading audio. |
+| Test a speaker | Choose the output and play a Windows voice. Try each installed Piper voice. Check both a slow and a fast rate. |
+| Wake word | If installed, confirm wake mode and wait for amber. Say “Hey Jarvis”, pause for green, then give one command. Confirm silence during spoken output, then rearming after a short delay with an empty command bar. |
+| Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart to verify that voice permissions reset. |
+| Ambiguous requests | Try a web search and a routine name. Both should stay in the input field for review even with quick actions enabled. |
