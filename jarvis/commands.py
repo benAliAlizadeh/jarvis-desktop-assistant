@@ -1,0 +1,255 @@
+"""Text in, explicit action out. Planning never starts a process or uses the network."""
+import difflib
+import re
+import unicodedata
+from dataclasses import dataclass
+from pathlib import PureWindowsPath
+from urllib.parse import urlencode, urlsplit
+
+ENGINES = {
+    "google": ("Google", "https://www.google.com/search", "q"),
+    "bing": ("Bing", "https://www.bing.com/search", "q"),
+    "duck": ("DuckDuckGo", "https://duckduckgo.com/", "q"),
+    "youtube": ("YouTube", "https://www.youtube.com/results", "search_query"),
+}
+# Canonical Windows labels in priority order, website, alternative spellings.
+SERVICES = (
+    (("ChatGPT", "Chat GPT"), "https://chatgpt.com/", "چت جی پی تی|چت جیپیتی|چتجیپیتی|چت جیپی تی|چت جی پی‌تی"),
+    (("YouTube", "You Tube"), "https://www.youtube.com/", "یوتیوب|یو تیوب|یوتوب|یو توب"),
+    (("Telegram Desktop", "Telegram"), "https://web.telegram.org/", "تلگرام"),
+    (("WhatsApp",), "https://web.whatsapp.com/", "واتساپ|واتس اپ"),
+    (("Spotify",), "https://open.spotify.com/", "اسپاتیفای|اسپاتی فای"),
+    (("Gmail",), "https://mail.google.com/", "جیمیل|جی میل"),
+    (("Google",), "https://www.google.com/", "گوگل"),
+    (("Digikala",), "https://www.digikala.com/", "دیجی کالا|دیجیکالا"),
+    (("Google Chrome", "Chrome"), "", "کروم|گوگل کروم|مرورگر|korom"),
+    (("Visual Studio Code", "VS Code"), "", "vscode|وی اس کد"),
+    (("Calculator",), "", "ماشین حساب"),
+    (("Notepad",), "", "نوت پد|دفترچه یادداشت"),
+)
+TRANSLATE = str.maketrans("يكى", "یکی")
+
+
+def clean(text):
+    s = unicodedata.normalize("NFKC", text).translate(TRANSLATE)
+    s = re.sub(r"[\u064b-\u065f\u200b-\u200f\u202a-\u202e\u2066-\u2069ـ]", "", s)
+    return " ".join(s.split()).strip(" ،!؟?")
+
+
+def key(text):
+    return clean(text).casefold()
+
+
+def valid_url(text):
+    if any(c.isspace() or ord(c) < 32 or c == "\\" for c in text):
+        return False
+    try:
+        u = urlsplit(text)
+        return bool(u.scheme in ("https", "http") and u.hostname and u.username is None
+                    and u.port != 0 and '"' not in text)
+    except ValueError:
+        return False
+
+
+def check_shortcut(name, kind, target):
+    alias = key(name)
+    if not alias or len(alias) > 80 or "://" in alias:
+        raise ValueError("یک نام کوتاه برای میانبر بنویس.")
+    target = target.strip()
+    if kind == "web":
+        if not valid_url(target):
+            raise ValueError("لینک کامل با https:// یا http:// وارد کن.")
+    elif kind in ("exe", "folder"):
+        p = PureWindowsPath(target)
+        if not p.is_absolute() or not re.fullmatch(r"[A-Za-z]:", p.drive) or ":" in target[2:]:
+            raise ValueError("مسیر محلی ویندوز را انتخاب کن.")
+        if kind == "exe" and p.suffix.lower() != ".exe":
+            raise ValueError("فقط فایل اجرایی با پسوند exe را انتخاب کن.")
+    elif kind == "alias":
+        target = key(target)
+        if not target or target == alias:
+            raise ValueError("نام و مقصد باید متفاوت باشند.")
+    else:
+        raise ValueError("نوع میانبر پشتیبانی نمی‌شود.")
+    return alias, kind, target
+
+
+@dataclass(frozen=True)
+class Action:
+    kind: str
+    label: str
+    target: str = ""
+    # URL used only when an identified local app fails to launch.
+    fallback: str = ""
+
+
+def search(query, engine):
+    name, base, param = ENGINES[engine]
+    return Action("search", f"جست‌وجو در {name} برای «{query}»", base + "?" + urlencode({param: query}))
+
+
+OBJ = r"(?:\s+(?:رو|را|ro|ra))?"
+OPEN = r"(?:باز\s*(?:کن(?:ید)?|میکنی)|اجرا\s*کن|بیار(?:ش)?|نشون بده|بازش کن|baz kon|biar)"
+SEARCH = r"(?:سرچ\s*کن|جستجو\s*کن|جستوجو\s*کن|پیدا\s*کن|بگرد|search kon)"
+YT = r"(?:یوتیوب|یوتوب|یو تیوب|youtube|you tube)"
+PLACES = rf"(?:{YT}|گوگل|google|کروم|chrome|وب|اینترنت)"
+IN = r"(?:توی|تو|داخل|در|روی|in)"
+
+
+def strip_request(text):
+    text = re.sub(r"^(?:جارویس|جرویس|(?:hey )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
+    return re.sub(r"^(?:لطفا|میشه|please)\s+", "", text, flags=re.I).strip()
+
+
+def open_name(text):
+    m = re.fullmatch(rf"(.+?){OBJ}\s+{OPEN}", text, re.I)
+    if m:
+        return m[1]
+    return re.sub(r"^(?:open|launch|start|باز کن|برو توی?|برو به|برو)\s+", "", text, flags=re.I)
+
+
+def teaching(text):
+    m = re.fullmatch(r"(?:از این به بعد\s+)?(?:هر وقت|هروقت|وقتی)\s+گفتم\s+(.+?)[،,]?\s+(.+?)"
+                     + OBJ + r"\s+" + OPEN, text, re.I)
+    if not m:
+        return None
+    # An explicit comma disambiguates multi-word aliases.
+    body = re.split(r"گفتم\s+", text, maxsplit=1)[1]
+    parts = re.split(r"[،,]\s*", body, maxsplit=1)
+    if len(parts) == 2:
+        return parts[0], open_name(parts[1])
+    return m[1], m[2]
+
+
+def search_request(text, default):
+    # "توی یوتیوب سرچ کن پایتون" and "search YouTube for Python"
+    direct = re.fullmatch(rf"(?:{IN}\s+)?({PLACES})\s+{SEARCH}\s+(.+)", text, re.I)
+    english = re.fullmatch(rf"search\s+({PLACES})\s+for\s+(.+)", text, re.I)
+    if direct or english:
+        place, query = (direct or english).groups()
+        text = f"در {place} {query} سرچ کن"
+    # Remove the verb, then accept the destination at either end of the query.
+    m = re.fullmatch(rf"(.+?){OBJ}\s+{SEARCH}", text, re.I)
+    if m:
+        query = m[1]
+    else:
+        m = re.fullmatch(rf"(?:search(?: for)?|{SEARCH})\s+(.+)", text, re.I)
+        if not m:
+            return None
+        query = m[1]
+    engine = default
+    prefix = re.fullmatch(rf"{IN}\s+({PLACES})\s+(.+)", query, re.I)
+    suffix = re.fullmatch(rf"(.+?){OBJ}\s+{IN}\s+({PLACES})", query, re.I)
+    if prefix or suffix:
+        place, query = prefix.groups() if prefix else suffix.groups()[::-1]
+        if re.fullmatch(YT, place, re.I):
+            engine = "youtube"
+        elif key(place) in ("گوگل", "google"):
+            engine = "google"
+    query = re.sub(OBJ + "$", "", query, flags=re.I).strip()
+    if not query:
+        return Action("info", "عبارت جست‌وجو رو هم بنویس.")
+    return search(query, engine)
+
+
+class Planner:
+    def __init__(self, memory, apps=None):
+        self.memory = memory
+        self.apps = apps or {}
+        self.last = None
+
+    def resolve(self, name):
+        shortcuts = self.memory.shortcuts()
+        seen = set()
+        while key(name) in shortcuts:
+            k = key(name)
+            if k in seen:
+                return Action("info", "این میانبر به خودش برمی‌گرده. مقصد رو اصلاح کن.")
+            seen.add(k)
+            kind, value = shortcuts[k]
+            if kind == "alias":
+                name = value
+                continue
+            try:
+                check_shortcut(k, kind, value)
+            except ValueError as e:
+                return Action("info", str(e))
+            return Action(kind, k, value)
+        k = key(name)
+        for labels, url, aliases in SERVICES:
+            candidates = [key(s) for s in (*labels, *aliases.split("|"))]
+            if k in candidates:
+                for candidate in dict.fromkeys([k] + candidates):
+                    if candidate in self.apps:
+                        app = self.apps[candidate]
+                        return Action(app.kind, app.label, app.target, url)
+                if url:
+                    return Action("web", labels[0], url)
+                break
+        if k in self.apps:
+            return self.apps[k]
+        if valid_url(name):
+            return Action("web", urlsplit(name).hostname, name)
+        if re.fullmatch(r"(?:[\w-]+\.)+[a-zA-Z]{2,}(?:[/?#].*)?", name) and valid_url("https://" + name):
+            return Action("web", name, "https://" + name)
+        if "://" in name or "\\" in name or k.startswith(("file:", "javascript:", "data:")):
+            return Action("info", "برای برنامه یا پوشه از بخش میانبرها استفاده کن.")
+        options = set(self.apps) | set(shortcuts)
+        for labels, _, aliases in SERVICES:
+            options.update(key(s) for s in (*labels, *aliases.split("|")))
+        close = difflib.get_close_matches(k, sorted(options - {k}), n=1, cutoff=0.77)
+        if close:
+            suggestion = self.resolve_exact_suggestion(close[0])
+            if suggestion:
+                return Action("suggest", close[0], name)
+        return Action("unknown", name)
+
+    def resolve_exact_suggestion(self, name):
+        # Only suggest known destinations. Never recursively run fuzzy matches.
+        if name in self.apps or name in self.memory.shortcuts():
+            return True
+        return any(url and name in [key(v) for v in (*labels, *a.split("|"))]
+                   for labels, url, a in SERVICES)
+
+    def plan(self, raw):
+        text = strip_request(raw)
+        if not text:
+            return Action("info", "یک دستور بنویس.")
+        prefs = self.memory.settings()
+        k = key(text)
+        direct = {
+            "status": ("وضعیت سیستم", "وضعیت سیستم چطوره", "مصرف رم", "system status"),
+            "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "volume up"),
+            "down": ("صدا رو کم کن", "صدا را کم کن", "volume down"),
+            "mute": ("قطع و وصل صدا", "تغییر وضعیت صدا", "toggle mute"),
+            "shutdown": ("سیستم رو خاموش کن", "کامپیوتر رو خاموش کن", "shutdown computer"),
+        }
+        for op, phrases in direct.items():
+            if k in phrases:
+                return Action(op, phrases[0])
+        close = re.fullmatch(r"(.+?)(?: رو| را)? ببند", k) or re.fullmatch(r"close (.+)", k)
+        if close:
+            app = self.resolve(close[1])
+            if app.kind not in ("exe", "link"):
+                return Action("info", "برای بستن، نام یک برنامهٔ اجرایی شناخته‌شده را بده.")
+            return Action("close", app.label, app.target)
+        if k in self.memory.routines():
+            return Action("routine", k)
+        if key(text) in ("سلام", "سلام جارویس", "hi", "hello"):
+            return Action("info", f"سلام {prefs['title'] or prefs['name']}، آماده‌ام.")
+        if key(text) in ("راهنما", "help"):
+            return Action("info", "مثلاً بنویس «یوتیوب رو باز کن» یا «آموزش پایتون رو سرچ کن».")
+        pair = teaching(text)
+        if pair:
+            return Action("teach", *pair)
+        if key(text) in self.memory.shortcuts() or key(text) in self.apps:
+            return self.resolve(text)
+        result = search_request(text, prefs["engine"])
+        if result:
+            return result
+        name = open_name(text)
+        if key(name) in ("برنامه قبلی", "همون برنامه قبلی", "قبلی", "دوباره", "again"):
+            return self.last or Action("info", "هنوز برنامه یا سایتی در این نشست باز نکردم.")
+        if key(name) in ("تب جدید", "یه تب جدید", "یک تب جدید", "new tab"):
+            return Action("web", "تب جست‌وجوی جدید", "https://" + urlsplit(ENGINES[prefs["engine"]][1]).netloc + "/")
+        return self.resolve(name)

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>برنامهٔ توسعهٔ جارویس | Jarvis Desktop</title>
+<style>
+*{box-sizing:border-box}body{background:#081422;color:#ecf6ff;font:15px/1.9 Tahoma,"Segoe UI",sans-serif;margin:0}
+main{max-width:1080px;padding:34px 28px;margin:auto}header,.actions,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{direction:ltr;letter-spacing:.22em;font-weight:700;color:#6ee5d9}.dot{height:31px;width:31px;background:radial-gradient(circle,#fff 0,#66ebde 14%,transparent 39%);border:1px solid #59c5cf;border-radius:50%;outline:1px dashed #438eda;outline-offset:4px}
+small,footer,.muted{color:#9cb2ca}h1{font-size:29px;margin:16px 0 4px}p{margin:6px 0}strong{color:#82e6dc}bdi{unicode-bidi:isolate}article{border:1px solid #244058;background:#102237;border-radius:16px;padding:18px 22px;margin:20px 0}
+progress{display:block;width:100%;height:10px;margin:14px 0 8px;accent-color:#64dbcb}
+button{background:#183149;color:#e7f3ff;font:inherit;border:1px solid #31516a;border-radius:9px;padding:5px 14px;cursor:pointer}
+button:hover{background:#25506a}button[aria-pressed=true]{color:#06191c;background:#68ded0}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}th,td{padding:15px 12px;vertical-align:top;border-bottom:1px solid #25374b}th{color:#9ab4ce;font-weight:400}th:first-child{width:21%}th:last-child{width:26%}td:first-child{font-size:16px;font-weight:700}td:last-child{color:#bdd1e2}
+small{font-weight:400;font-size:13px;display:block}td:first-child small{direction:ltr;text-align:right}tr.done td:first-child small{color:#67dfca}
+label{display:flex;align-items:baseline;gap:9px;cursor:pointer;padding:2px 0}input{accent-color:#6ce6d6;margin:0;flex-shrink:0;width:15px;height:15px}label:has(input:checked){color:#82e6dc}
+footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:700px){main{padding:22px 15px}thead{display:none}tr,td{display:block}td{border:0;padding:6px 3px}tr{border-bottom:1px solid #304158;padding:13px 0}h1{font-size:22px}}
+@media print{body,article{background:white;color:#141d2e}main{padding:0}article{border:1px solid #ccc}tr{break-inside:avoid}td,th{padding:7px 5px;font-size:11px}button,progress,#saved{display:none}body *{color:#152335!important}tr[hidden]{display:table-row}}
+</style>
+<main>
+<header><span class="muted">دستیار فارسی ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><span class="brand"><i class="dot"></i> JARVIS</span></header>
+<h1>برنامهٔ توسعهٔ جارویس</h1>
+<p class="muted">نسخهٔ فعلی <bdi>0.2.0</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
+<article>
+<div class="actions"><strong id="summary"></strong><div class="buttons"><button id="todo" aria-pressed="false">فقط کارهای باقی‌مانده</button><button onclick="window.print()">چاپ یا PDF</button></div></div>
+<progress id="bar" max="100" value="0"></progress>
+<small id="saved">وضعیت هر کار را با تیک کنارش تغییر بده. تغییرات در همین مرورگر و برای همین مسیر فایل ذخیره می‌شوند.</small>
+</article>
+<p><strong>قاعدهٔ ثابت پروژه</strong> &nbsp; جارویس هیچ درخواستی به Codex یا نشست ChatGPT نمی‌فرستد. باز کردن سایت با ارسال پیام فرق دارد. استفاده از سرویس آنلاین فقط با انتخاب صریح و اعتبار مستقل مجاز است.</p>
+<table><thead><tr><th>مرحله و نسخهٔ هدف</th><th>کارها</th><th>شرط پایان مرحله</th></tr></thead><tbody id="rows"></tbody></table>
+<footer>
+<p>پس از تأیید هر نسخه، سورس کامل را نگه دار و فقط پچ بعدی را اعمال کن. راهنمای آزمون ویندوز و بازیابی سورس در README.fa.md است.</p>
+<p>این جدول گزارش دستی پیشرفت است. تیک زدن برنامه را تغییر نمی‌دهد. برای نگهداری یک نسخه از وضعیت فعلی، از چاپ یا ذخیره به صورت PDF استفاده کن.</p>
+</footer>
+</main>
+<script>
+const plan=[
+["هسته و اجرای دستور","0.1.0",[
+"پروفایل شخصی و خطاب قابل تغییر «قربان» با حافظهٔ محلی SQLite",
+"پردازش دستور متنی فارسی، انگلیسی و چند الگوی فینگلیش بدون مدل",
+"شناسایی برنامه‌های Start و اضافه کردن مسیر برنامه یا پوشه به‌صورت دستی",
+"اولویت برنامه، سپس سایت شناخته‌شده و جست‌وجوی مقصد ناشناخته با تأیید",
+"جست‌وجوی مستقیم در یوتیوب یا وب و انتخاب مرورگر و موتور جست‌وجو",
+"یادگیری میانبر تک‌مرحله‌ای با تأیید، ویرایش و حذف",
+"پنجرهٔ فارسی، حلقهٔ شناور، حالت کنار ساعت و توقف انیمیشن در حالت آماده",
+"تست خودکار، ثبت نسخه، بررسی پچ و پشتیبان‌گیری سورس",
+"آزمون روی دستگاه واقعی طبق راهنمای ویندوز"
+],"بعد از بستن و باز کردن برنامه، «موزیک» مقصد ذخیره‌شده را باز کند و خطاب کاربر حفظ شود. اتصال مدل در کار نباشد."],
+["روال‌ها و کنترل ویندوز","0.2.x",[
+"فعال کردن پنجرهٔ باز به‌جای اجرای نمونهٔ تکراری و شناسایی تغییرات نصب",
+"ساخت روال چندمرحله‌ای با ترتیب، مکث، پیش‌نمایش و توقف فوری",
+"میانبر سراسری، کنترل صدا، وضعیت رم و پردازنده و فرمان‌های مجاز ویندوز",
+"ثبت نتیجهٔ هر گام، مدیریت مجوزها و تأیید جداگانهٔ بستن برنامه یا خاموشی",
+"اجرای اختیاری همراه ویندوز و جلوگیری از اجرای تکراری خود دستیار",
+"آزمون واقعی فوکوس، توقف، میانبرها، تغییر نصب و اجرای خودکار روی ویندوز"
+],"«برو سر کار» مرورگر، تلگرام و VS Code را به ترتیب فعال کند. لغو روال مانع اجرای گام بعدی شود."],
+["زمان‌بندی و حافظه","0.3.x",[
+"یادآوری یک‌باره و تکراری با زمان محلی و مدیریت خاموشی دستگاه",
+"ذخیرهٔ انتخابی تاریخچه، ترجیحات، وظایف و فرمان‌های قبلی",
+"مشاهده، اصلاح، فراموشی، تعیین زمان نگهداری و توقف ثبت",
+"پشتیبان‌گیری و بازیابی حافظه و مهاجرت امن ساختار پایگاه داده",
+"پیشنهاد عادت‌های پرتکرار فقط با اجازه و بدون اجرای خودکار"
+],"«ساعت ۸ یادم بنداز» ابهام صبح یا شب را رفع کند. یادآور پس از راه‌اندازی مجدد باقی بماند."],
+["مکالمهٔ صوتی محلی","0.4.x",[
+"کلید فشاری برای صحبت و انتخاب ورودی و خروجی صدا",
+"آزمون Faster-Whisper روی CPU برای فارسی و انگلیسی و اصلاح نام‌های خاص",
+"مقایسهٔ صدای ویندوز و Piper برای زبان‌های موجود، انتخاب سرعت، صدا و لحن",
+"فعال‌سازی اختیاری با نام دستیار، کنترل حساسیت، قطع میکروفن و جلوگیری از شنیدن صدای خودش",
+"موج صدای سبک و نمایش وضعیت شنیدن و صحبت کردن، بدون نگهداری پیش‌فرض صدا"
+],"فرمان صوتی آفلاین «ماشین حساب رو باز کن» کار کند. با قطع میکروفن هیچ صوتی دریافت نشود."],
+["مدل محلی و درک زبان","0.5.x",[
+"اتصال به Ollama و LM Studio روی همین دستگاه و انتخاب مدل",
+"آزمون Qwen3 4B کم‌حجم و یک مدل سبک‌تر روی پردازندهٔ لپ‌تاپ",
+"اولویت قوانین و حافظه، سپس تفسیر درخواست مبهم توسط مدل محلی",
+"تبدیل نتیجه به عملیات محدود و قابل تأیید، بدون اجرای کد پیشنهادی مدل",
+"خلاصه‌سازی اختیاری، بازیابی اطلاعات مرتبط و ثبت دستور یادگرفته‌شده با اجازه",
+"آزادسازی حافظهٔ مدل غیرفعال و غیرفعال کردن همهٔ مدل‌ها با یک گزینه"
+],"با خاموش بودن مدل هم همهٔ دستورات مرحلهٔ اول کار کنند. تغییر مدل، نام، ترجیحات و روال‌ها را پاک نکند."],
+["ارائه‌دهندگان آنلاین","0.6.x",[
+"انتخاب مدل برای هر نوع کار و اتصال اختیاری به API مستقل OpenAI، Claude و Gemini",
+"افزودن DeepSeek، Grok، Groq، Mistral، OpenRouter و نشانی سازگار دلخواه",
+"صدای آنلاین اختیاری مانند ElevenLabs و نمایش دادهٔ ارسالی پیش از اولین استفاده",
+"نگهداری کلیدها در Windows Credential Manager و پاک‌سازی اطلاعات حساس از گزارش‌ها",
+"برآورد هزینه، سقف روزانه و ماهانه و توقف در صورت نامشخص بودن اعتبار یا هزینه",
+"اولویت مدل‌های مجاز، حالت محلی و منع اتصال به Codex و حساب ChatGPT حتی هنگام خطا"
+],"قطع سرویس یا اتمام اعتبار فقط به مقصد مجاز بعدی یا توقف منجر شود. متن خصوصی بدون اجازه از رایانه خارج نشود."],
+["بینایی و خودکارسازی","0.7.x",[
+"انتخاب پنجره یا ناحیه، پیش‌نمایش عکس و مجوز دوربین فقط در صورت درخواست",
+"تحلیل تصویر و تشخیص متن محلی یا مدل بینایی انتخابی با مجوز",
+"کنترل محدود موس، صفحه‌کلید، فایل‌ها و مرورگر با Playwright و ابزارهای ویندوز",
+"اتصال اختیاری و محدود به ایمیل، پیام‌ها و ابزارهای کدنویسی",
+"تأیید مقصد و محتوا قبل از ارسال، حذف، خرید یا تغییر حساس و توقف اضطراری"
+],"یک خطای انتخابی روی صفحه توضیح داده شود. متن داخل صفحه نتواند مجوز انجام کار صادر کند."],
+["شخصیت و ظاهر","0.8.x",[
+"تنظیم نام دستیار، نحوهٔ خطاب، زبان، رسمیت، شوخ‌طبعی و خوشامدگویی",
+"حالت دسکتاپ، داشبورد، حالت مخفی، ثبت جای حلقه، اندازه، رنگ و شفافیت",
+"نمایش متمایز شنیدن، فکر کردن، صحبت، اجرای کار، خطا، آفلاین و خواب",
+"حالت بازی و باتری، توقف رندر در پس‌زمینه و مقایسهٔ مصرف منابع"
+],"جابه‌جایی بین نمایشگرها و تغییر مقیاس باعث گم شدن حلقه نشود. در حالت مخفی انیمیشن متوقف بماند."],
+["افزونه‌ها و آزمون نهایی","0.9.x",[
+"تعریف افزونه با فهرست دستورات، نسخه و مجوز و امکان غیرفعال‌سازی",
+"آزمون مجوزها، حالت آفلاین، خطا، پچ‌ها، پشتیبان و بازیابی نسخه",
+"سنجش سرعت و مصرف CPU، RAM و باتری در حالت بیکار، صدا و مدل فعال",
+"هدف آزمایشی برای هسته و رابط بدون مدل و صوت، میانگین CPU کمتر از ۱٪ و رم حداکثر ۲۵۰ مگابایت"
+],"اعداد واقعی روی لپ‌تاپ آزمایشی ثبت شوند. ناسازگاری افزونه یا خرابی یک سرویس مانع اجرای دستورهای ساده نشود."],
+["انتشار ویندوز","1.0.0",[
+"ساخت Jarvis.exe و بستهٔ نصب ویندوز همراه فهرست مجوز وابستگی‌ها",
+"آزمون نصب تمیز، به‌روزرسانی و بازگشت روی ویندوز ۶۴ بیتی",
+"راهنمای فارسی، گزارش تغییرات و حذف برنامه با امکان حفظ حافظه"
+],"اجرای نسخهٔ بسته‌بندی‌شده بدون نصب دستی پایتون روی دستگاه آزمایشی تأیید شود."]
+];
+const num=n=>n.toLocaleString("fa-IR"), el=id=>document.getElementById(id), store="JarvisDesktop-plan-1";
+let state={},filter=false;
+function warning(){el('saved').textContent='ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
+try{
+ let old=Object.keys(localStorage).filter(k=>/^Jarvis.+-plan-1$/.test(k)&&k!==store);
+ state=JSON.parse(localStorage.getItem(store)||(old.length===1&&localStorage.getItem(old[0]))||"{}");
+}catch{warning()}
+function render(){
+ let count=0,total=0;el("rows").replaceChildren();
+ plan.forEach(([title,ver,tasks,goal],i)=>{
+ const tr=document.createElement("tr"),head=tr.insertCell(),work=tr.insertCell(),end=tr.insertCell();
+ head.textContent=num(i+1)+" · "+title;end.textContent=goal;
+ let done=0;
+ tasks.forEach((text,j)=>{
+  const id=i+"."+j,box=document.createElement("input"),label=document.createElement("label");
+  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5));total++;
+  if(box.checked){count++;done++;if(filter)return}
+  box.onchange=()=>{state[id]=box.checked;try{localStorage.setItem(store,JSON.stringify(state))}catch{warning()}render()};
+  label.append(box,document.createTextNode(text));work.append(label);
+ });
+ const tag=document.createElement("small");tag.textContent="v"+ver+"   ·   "+num(done)+" / "+num(tasks.length);head.append(tag);
+ if(done===tasks.length){tr.classList.add("done");if(filter)return}
+ el("rows").append(tr);
+ });
+ el("summary").textContent=num(count)+" کار از "+num(total)+" کار انجام شده";
+ el("bar").value=100*count/total;
+}
+el('todo').onclick=()=>{filter=!filter;el('todo').setAttribute("aria-pressed",String(filter));render()};
+render();
+</script></html>
