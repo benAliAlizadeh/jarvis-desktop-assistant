@@ -1,51 +1,34 @@
-# Release and publication checklist
+# Updating a Git checkout
 
-## First public snapshot
+Use the same checkout for running Jarvis and publishing changes. The app keeps each Windows user's profile and models under `%LOCALAPPDATA%\JarvisDesktop`. Git ignores the local environments and downloaded patches.
 
-For a private installation, upgrade in place before publishing. Keep the original patch private. A diff can contain removed lines from older versions. Never push the original development history or your working folder wholesale.
+## Apply a release patch
 
-1. Exit the assistant and run Start.bat once after patching. Close the program, then run Export-Public.bat. It validates RELEASE.json and writes a sibling directory named Jarvis-Public-0.5.1 for this release. Existing directories are never overwritten.
-2. Inspect the new folder, including hidden files. It contains only the manifest-listed files plus the manifest. Neither Git history nor untracked files are copied. Check the contents yourself before publishing. Verify that its parent is outside any existing repository.
-3. Open PowerShell **inside the new folder**. Review the author name and email that will be visible in commits. Set your desired public identity or GitHub's private email before the first commit.
+1. Review `git status --short` and save your own source changes first. Close Jarvis, including the tray icon. Place a trusted patch beside **Apply-Patch.bat**. Run **Start.bat** once before the first update to set up Python.
+2. Apply the patch and wait for the success message. The updater verifies both releases and saves the previous source files in the profile's backups folder. It preserves the repository and local profile.
+3. Run **Start.bat**, test the change and review the diff in your usual Git client. Stage the updated project files, including `RELEASE.json`. The patch already includes the new manifest.
 
 ~~~powershell
-git init -b main
-git add --all
+.\Apply-Patch.bat .\Jarvis-0.5.1-to-0.5.2.patch
+~~~
+
+## Check the staged changes
+
+The last command is an optional read-only comparison. Run it after staging and before committing.
+
+~~~powershell
 git status --short
 git diff --cached --stat
-git config user.name
-git config user.email
+.\.venv\Scripts\python.exe tools\update.py --check-commit
 ~~~
 
-4. After review, make the first commit locally. Create an empty GitHub repository without generated files when ready. Add the remote using its actual URL and push only this branch.
+The check verifies the working files against `RELEASE.json`, compares the tracked file list and reports unstaged differences or tracked files covered by the project's ignore rules. Untracked files are outside the commit. Review the content of the diff yourself, especially new files, screenshots and configuration. This check cannot identify personal information embedded in an allowed file or inspect earlier commits.
 
-~~~powershell
-git commit -m "Release Jarvis Desktop 0.5.1"
-~~~
+Commit the changes and push to your existing remote as usual. No export step or second working folder is needed. If you maintain your own changes beyond a supplied patch, see [Contributing](../CONTRIBUTING.md) for the manifest workflow.
 
-The export tool never initializes a repository, creates a remote or pushes code. Do not include the old patch in a public release. A snapshot of the new version can be the public starting point. Decide on licensing before inviting reuse.
+## Installations without a Git checkout
 
-## Suggested repository listing
-
-**Name**
-jarvis-desktop-assistant
-
-**About**
-Windows desktop assistant for English and Persian with offline voice commands, Faster-Whisper, Piper, app shortcuts, routines and local reminders. Built with Python and PySide6.
-
-**Topics**
-jarvis, reminders, productivity, bilingual, persian, farsi, windows, desktop-assistant, app-launcher, python, pyside6, qt6, desktop-automation, keyboard-shortcuts, offline-first, rtl, sqlite, voice-assistant, faster-whisper, text-to-speech
-
-Add these in the repository About settings. Metadata is not applied by pushing files. Pick the topics that fit the release. Keep voice environments, models and recordings out of the repository. Review [upstream terms](VOICE.md) before distributing voice assets. Pin a short demo or a screenshot without private data, test the Windows workflow, and describe real changes in each release.
-
-[GitHub topics](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics) · [GitHub repository search](https://docs.github.com/en/search-github/searching-on-github/searching-for-repositories)
-
-## Applying future patches
-
-Start from an unchanged tree. Close Jarvis and use Apply-Patch.bat. No Git repository is required, only Git for Windows. The updater validates the base, applies the patch in a temporary directory, checks the result and creates a source backup under the current profile's backups folder before installing the result. This is integrity checking, not a signature. Trust the patch source before applying. Back up the database separately before upgrading.
-
-For a Git checkout you can use the same updater after Start.bat has created the local environment. Review git status and git diff before staging any release. Re-run Start.bat after changes to requirements. If you use the public directory as your working copy for later updates, run Start.bat there first. Avoid publishing individual patches containing private history.
-
+An extracted source ZIP supports the same updater with Git for Windows installed. Use `python tools/update.py --verify` to check the release on disk. A source backup excludes the profile database. Keep database backups separately and review the [voice model terms](VOICE.md) before distributing any optional weights.
 
 ## Voice upgrade in 0.4.0
 

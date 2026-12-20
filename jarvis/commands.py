@@ -123,15 +123,42 @@ def identity(text, prefs):
     return ""
 
 
+def spoken_words(text):
+    return " ".join(re.sub(r"[،,.!؟?؛:]+", " ", key(text)).split())
+
+
+FA_CHECK_IN = r"(?:خوبی|خوب هستی|چطوری|حالت چطوره|حالت خوبه|چه خبر)"
+
+
+def introduction(text):
+    """Match complete requests only. Keep speech variants out of command parsing."""
+    words = spoken_words(text)
+    # Whisper can split خودتو or transcribe the object marker as شو.
+    fa = re.fullmatch(
+        rf"(?:(سلام|درود) )?(?:جارویس )?(?:({FA_CHECK_IN}) )?(?:لطفا |میشه )?"
+        r"(?:خودت(?: ?(?:رو|را|و|شو))? (?:(?:به فارسی|به من|در یک جمله|کوتاه) ){0,2}"
+        r"معرفی (?:کن|میکنی|می کنی)|(?:تو )?(?:کی هستی|کیستی|کی ?ای|کیی|اسمت چیه|اسمت چیست)"
+        r"|اسم تو چیه|چه کارهایی میتونی انجام بدی|چه کارهایی میکنی|چه کمکی میکنی)", words)
+    if fa:
+        if "در یک جمله" in words or "کوتاه" in words:
+            return "من جارویس هستم، دستیار ویندوزت برای اجرای برنامه‌ها و تنظیم یادآورها."
+        hello = "سلام، خوبم، ممنون! " if fa[2] else "سلام! " if fa[1] else ""
+        return hello + "من جارویس هستم، دستیار ویندوزت. می‌تونم برنامه‌ها رو باز کنم و برات یادآور بذارم."
+    if re.fullmatch(r"(?:(?:hi|hello|hey) )?(?:jarvis )?(?:how are you )?(?:please )?"
+                    r"(?:introduce yourself|who are you|what(?:'s| is) your name|what can you do)", words):
+        return "I'm Jarvis, your Windows assistant. I can open apps, take notes and set reminders."
+    return ""
+
+
 def greeting(text, prefs):
     """Match the whole utterance, keeping questions after a greeting intact."""
-    s = " ".join(re.sub(r"[،,.!؟?]+", " ", key(text)).split())
+    s = spoken_words(text)
     title = prefs['title'] or prefs['name'] or ("دوست من" if re.search("[آ-ی]", s) else "friend")
     if s in ("سلام", "سلام جارویس", "درود", "درود جارویس"):
         return f"سلام {title}، آماده‌ام."
     if s in ("hi", "hello", "hey", "hello jarvis"):
         return f"Hello, {title}. Ready."
-    if re.fullmatch(r"(?:(?:سلام|درود) (?:جارویس )?)?(?:خوبی|چطوری|حالت چطوره|حالت خوبه|چه خبر)(?: جارویس)?", s):
+    if re.fullmatch(rf"(?:(?:سلام|درود) (?:جارویس )?)?{FA_CHECK_IN}(?: جارویس)?", s):
         return f"سلام {title}، خوبم، ممنون! تو چطوری؟"
     if re.fullmatch(r"(?:(?:hi|hey|hello) (?:jarvis )?)?how are you(?: doing)?", s):
         return "I'm doing well, thanks! How are you?"
@@ -280,6 +307,9 @@ class Planner:
             return Action("close", app.label, app.target)
         if k in self.memory.routines():
             return Action("routine", k)
+        about = introduction(text)
+        if about and k not in self.memory.shortcuts() and k not in self.apps:
+            return Action("about", about)
         who = identity(text, prefs)
         if who and k not in self.memory.shortcuts() and k not in self.apps:
             return Action("info", who)

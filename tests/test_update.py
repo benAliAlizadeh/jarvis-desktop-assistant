@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from tools.update import update, verify, write_manifest
+from tools.update import check_commit, tracked_files, update, verify, write_manifest
 
 
 @unittest.skipUnless(shutil.which("git"), "requires Git for integration testing")
@@ -60,3 +60,37 @@ class Update(unittest.TestCase):
         with self.assertRaises(ValueError):
             update(self.src, self.patch, self.backup)
         self.assertEqual(verify(self.src)[0], "0.1.0")
+
+    def test_commit_check_matches_index_and_preserves_local_files(self):
+        root = self.dev
+        shutil.copyfile(Path(__file__).resolve().parents[1] / ".gitignore", root / ".gitignore")
+        names = ["VERSION", "a.bat", "new.py", ".gitignore"]
+        write_manifest(root, names)
+        for local in (".env", "backup.sqlite3", "voice-models/audio.bin", ".venv-voice/pyvenv.cfg",
+                      "recordings/sample.wav", "transcripts/test.txt", "test.patch", "token.json"):
+            path = root / local
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"local")
+        self.git("add", "--all")
+        self.assertEqual(tracked_files(root), set(names) | {"RELEASE.json"})
+        self.assertEqual(check_commit(root), "0.2.0")
+        self.assertEqual((root / ".env").read_bytes(), b"local")
+        self.git("add", "-f", ".env")
+        with self.assertRaisesRegex(ValueError, "gitignore"):
+            check_commit(root)
+        self.assertIn(b".env", self.git("ls-files"))
+
+    def test_commit_check_finds_extra_files_and_older_staged_content(self):
+        self.git("add", "--all")
+        self.assertEqual(check_commit(self.dev), "0.2.0")
+        path = self.dev / "new.py"
+        original = path.read_bytes()
+        path.write_bytes(b"# temporary local edit\n")
+        self.git("add", "new.py")
+        path.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "index differs"):
+            check_commit(self.dev)
+        (self.dev / "scratch.txt").write_bytes(b"local")
+        self.git("add", "--all")
+        with self.assertRaisesRegex(ValueError, "scratch.txt"):
+            check_commit(self.dev)

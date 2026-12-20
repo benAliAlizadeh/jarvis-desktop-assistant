@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QStackedWidget, QTex
 
 from . import voice_config
 from .chat import DEFAULT_MODEL, MAX_TURNS, chat_body, local_name
-from .commands import greeting, identity, open_name, strip_request
+from .commands import greeting, identity, introduction, open_name, strip_request
 from .language import current, tr
 from .ollama import Ollama
 from .widgets import button, label, row
@@ -209,6 +209,10 @@ class Chat:
         if not text or self.active or self.question or not self.chat_enabled or self.demo:
             return
         request = strip_request(text)
+        about = introduction(request)
+        if about:
+            self.show_introduction(text, about)
+            return
         prefs = self.memory.settings()
         hello = identity(request, prefs) or greeting(request, prefs)
         if hello:
@@ -223,8 +227,14 @@ class Chat:
                                      "برای اجرای فرمان Enter بزن. برای گفت‌وگو بدون اجرا، «فقط بپرس» را بزن."))
             self.entry.setFocus()
             return
-        self.retry_text = ""
         self.question = text
+        self.begin_turn(text)
+        self.ai_notice(tr("Answering locally…", "در حال پاسخ روی همین دستگاه…"))
+        self.ai.start("chat", self.model, chat_body(self.model, text, self.turns, current()))
+        self.update_controls()
+
+    def begin_turn(self, text):
+        self.retry_text = ""
         if self.op == "speak":
             self.abort_job()
             self.set_phase("idle")
@@ -237,9 +247,18 @@ class Chat:
         self.append_piece(text + "\n\n")
         self.append_piece(tr("Jarvis", "جارویس") + "   ", "#73e4dc")
         self.dialogue.verticalScrollBar().setValue(self.dialogue.verticalScrollBar().maximum())
-        self.ai_notice(tr("Answering locally…", "در حال پاسخ روی همین دستگاه…"))
-        self.ai.start("chat", self.model, chat_body(self.model, text, self.turns, current()))
+
+    def show_introduction(self, text, answer):
+        """Keep the response visible in chat without sending a local exchange to Ollama."""
+        if not self.chat_enabled:
+            self.entry.clear()
+            self.say(answer)
+            return
+        self.begin_turn(text)
+        self.append_piece(answer)
         self.update_controls()
+        self.voice_reply(answer, chat=True)
+        self.maybe_resume()
 
     def chat_finished(self, op, answer, limited):
         self.ready_message()

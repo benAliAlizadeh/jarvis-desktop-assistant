@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 — Local introductions and Git checks
+
+- Jarvis answers common self-introduction requests in Persian and English without waiting for a model. It recognizes greetings combined with an introduction, including common speech variations. More specific questions still reach local chat when enabled.
+- An introduction appears in the conversation when chat is enabled. The voice reader can speak it. The local exchange stays out of the model history.
+- Updated the Persian conversation prompt to reduce repetition of sample replies.
+- Expanded the ignore rules for local files. An optional `python tools/update.py --check-commit` compares staged files with the verified release in the current checkout. The release builder reports tracked files covered by project ignore rules.
+
+نسخهٔ ۰٫۵٫۲ درخواست‌های معمول معرفی جارویس را مستقیم پاسخ می‌دهد. می‌توانی همان پوشهٔ به‌روز‌شده را در گیت بررسی و کامیت کنی.
+
 ## 0.5.1 — Push-to-talk and local profiles
 
 - F8 and Record show audio startup stages. Windows checks for Finish without a blocking stdin read. The selected input can retry at its native rate and in stereo. Manual startup times out after 15 seconds.

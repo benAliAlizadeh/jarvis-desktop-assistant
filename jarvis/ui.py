@@ -658,6 +658,9 @@ class Window(QWidget, Organizer, Voice, Chat):
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "about":
+            self.show_introduction(self.entry.text().strip(), action.label)
+            return
         if self.worker and self.worker.isRunning() and action.kind in ("web", "unknown", "suggest", "teach"):
             self.say(tr("Still scanning. Press Enter again after indexing finishes.", "هنوز دارم برنامه‌ها رو پیدا می‌کنم. بعد از پایان اسکن دوباره Enter بزن."))
             return

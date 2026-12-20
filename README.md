@@ -6,14 +6,14 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.5.1 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.5.2 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. A model reply is always plain text.
 
 ## Quick start
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/) with pip. The Python launcher is optional. Use Python 3.12 x64 for the recommended setup.
-2. Clone **jarvis-desktop-assistant** or extract the repository ZIP into a writable directory.
+2. Clone [jarvis-desktop-assistant](https://github.com/benAliAlizadeh/jarvis-desktop-assistant) or extract the repository ZIP into a writable directory.
 3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
 
@@ -50,7 +50,7 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 
 Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. Select **Read replies in Persian for this session** for spoken Persian. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
 
-The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings are answered directly. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
+The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
 
 ## Try a command
 
@@ -58,6 +58,7 @@ Both command languages work regardless of interface language. The parser accepts
 
 | English | فارسی | Result |
 |---|---|---|
+| Introduce yourself | سلام، خوبی؟ خودتو معرفی کن | Get a local introduction |
 | Open YouTube | یوتیوب رو باز کن | Try the recognized app, then the website |
 | Search YouTube for Python | توی یوتیوب پایتون پیدا کن | Search within YouTube |
 | When I say music, open Spotify | هر وقت گفتم موزیک، اسپاتیفای رو باز کن | Save an alias after review |
@@ -112,17 +113,19 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.5.0
+## Upgrade from 0.5.1
 
-Exit Jarvis first. From a clean 0.5.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.5.1 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.5.0-to-0.5.1.patch
-git apply Jarvis-0.5.0-to-0.5.1.patch
+git apply --check Jarvis-0.5.1-to-0.5.2.patch
+git apply Jarvis-0.5.1-to-0.5.2.patch
 .\Start.bat
 ~~~
 
 Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. The profile schema is unchanged. If a voice download was interrupted, repeat **Setup-Voice.bat** with the same choices before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
+
+**Using Git?** You can commit the patched checkout directly. After staging the changes, optionally run `python tools/update.py --check-commit` to compare the staged files with the release.
 
 [Changelog](CHANGELOG.md) · [Roadmap](Jarvis-Plan.html) · [Contributing](CONTRIBUTING.md) · [Windows tests](docs/TESTING.md) · [Security](SECURITY.md)
 

@@ -1,10 +1,10 @@
 # Local Ollama setup for Windows
 
-## Local AI in Jarvis 0.5.1
+## Local AI in Jarvis 0.5.2
 
 If the Instruct model already works in PowerShell, go straight to **Local AI** in Jarvis. Turn on **Enable local conversations**. The choice is saved immediately. **Refresh models** rechecks Ollama and preloads the selected model. Choose an installed text model in the list. The default is qwen3:4b-instruct. The qwen3:4b thinking model can spend much more time generating a reply. Changing models clears the chat and preserves reminders, preferences and shortcuts.
 
-- **Assistant** checks regular commands before chat. Try “Hello, how are you?” for a built-in response. Type “Why is the sky blue?” and press Enter for a streamed model reply. Ask “What about sunset?” as a follow-up. For a recognized launch command, **Ask AI** leaves the text in place. Press Enter to run it, or click **Ask anyway** to discuss it without running it. Greetings still stay local. Model output is never dispatched, searched or executed.
+- **Assistant** checks regular commands before chat. Try “Hello, how are you?” for a built-in response. Type “Why is the sky blue?” and press Enter for a streamed model reply. Ask “What about sunset?” as a follow-up. For a recognized launch command, **Ask AI** leaves the text in place. Press Enter to run it, or click **Ask anyway** to discuss it without running it. Greetings and simple introductions stay local. Try “Introduce yourself” or “سلام، خوبی؟ خودتو معرفی کن”. The introduction appears in chat without adding a turn to the next model request. Model output is never dispatched, searched or executed.
 - **Stop** or Esc cancels generation. Retry is available after an error or cancellation. A failed chat never automatically falls back to a browser. Use **Conversation** to return to chat after a local command. **New chat**, model changes, disabling chat and quitting clear the conversation in Jarvis. Hiding the window keeps the session alive.
 - **Read replies in Persian for this session** selects Persian Piper and enables spoken replies. For a different engine see [Voice](VOICE.md). After F8 or wake detection, review your question and press Enter. Wake mode waits during chat and playback. Only a completed reply is read. Speech skips fenced code and links and is limited to 1,800 characters. Text remains available without audio.
 - Chat starts off. When enabled, Jarvis preloads the chosen model with an empty request at startup. A 30-minute idle period is requested on preload and each chat. Ollama may release it sooner under memory pressure. Disabling chat cancels the request without forcing a shared model to unload. Use the stop command below if other clients do not need the model.
@@ -53,11 +53,11 @@ ollama stop qwen3:4b-instruct
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-## هوش محلی در نسخهٔ ۰٫۵٫۱
+## هوش محلی در نسخهٔ ۰٫۵٫۲
 
 اگر مدل Instruct را از قبل داری، مستقیم به «هوش محلی» برو. «فعال کردن گفت‌وگوی محلی» را روشن کن. گزینهٔ پیش‌فرض qwen3:4b-instruct است. مدل qwen3:4b برای فکر کردن زمان بیشتری صرف می‌کند. مدل را می‌توانی از فهرست مدل‌های نصب‌شده عوض کنی. انتخابت همان لحظه ذخیره می‌شود.
 
-- در «دستیار» عبارت «سلام، خوبی؟» را بنویس. این جواب محلی و فوری است. برای امتحان مدل بپرس «فرق حافظه و فضای ذخیره‌سازی چیه؟» و سپس «یه مثال بزن». پیش از پاسخ، فرمان‌ها و میانبرهای شناخته‌شده بررسی می‌شوند. برای باز کردن برنامه Enter یا «اجرا» را بزن. اگر دستور باز کردن شناسایی شده باشد، «از هوش بپرس» متن را نگه می‌دارد تا با «فقط بپرس» آن را بدون اجرا به گفت‌وگو بفرستی. پاسخ مدل هرگز به‌عنوان دستور اجرا نمی‌شود.
+- در «دستیار» عبارت «سلام، خوبی؟» را بنویس. پاسخ احوال‌پرسی و درخواست‌های معمول معرفی مانند «سلام، خوبی؟ خودتو معرفی کن» مستقیم در جارویس ساخته می‌شود. معرفی در گفت‌وگو دیده می‌شود و وارد سابقهٔ ارسالی به مدل نمی‌شود. برای امتحان مدل بپرس «فرق حافظه و فضای ذخیره‌سازی چیه؟» و سپس «یه مثال بزن». پیش از پاسخ، فرمان‌ها و میانبرهای شناخته‌شده بررسی می‌شوند. برای باز کردن برنامه Enter یا «اجرا» را بزن. اگر دستور باز کردن شناسایی شده باشد، «از هوش بپرس» متن را نگه می‌دارد تا با «فقط بپرس» آن را بدون اجرا به گفت‌وگو بفرستی. پاسخ مدل هرگز به‌عنوان دستور اجرا نمی‌شود.
 - با Esc یا «توقف» تولید پاسخ را متوقف کن. پس از قطع ارتباط «تلاش دوباره» را بزن. متن چت خودکار به جست‌وجوی وب فرستاده نمی‌شود. بعد از اجرای یک فرمان با «گفت‌وگو» به پیام‌ها برگرد.
 - برای پخش پاسخ فارسی، «خواندن پاسخ‌ها با صدای فارسی در این نشست» را روشن کن. این گزینه موتور صدای فارسی را انتخاب می‌کند. در بخش صدا می‌توانی خروجی و سرعت را تغییر بدهی. گفتار و بیدارباش با خروج خاموش می‌شوند. متن پرسش صوتی را بررسی کن و Enter بزن. بیدارباش تا پایان پاسخ و گفتار مکث می‌کند. فقط پاسخ تکمیل‌شده خوانده می‌شود. برای گفتار تا ۱۸۰۰ نویسهٔ متن در نظر گرفته شده و نشانی‌های وب و بخش‌های کد حصاردار حذف می‌شوند.
 - وقتی هوش محلی روشن است، جارویس در شروع کار، مدل را با یک درخواست خالی آماده می‌کند. با هر درخواست، زمان نگهداری مدل در حافظه دوباره ۳۰ دقیقه می‌شود. اگر حافظه کم باشد ممکن است Ollama مدل را زودتر آزاد کند. خاموش کردن چت مدل مورد استفادهٔ برنامه‌های دیگر را به اجبار نمی‌بندد.

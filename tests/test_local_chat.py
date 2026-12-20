@@ -91,6 +91,32 @@ class Policy(unittest.TestCase):
         db.save_routine("مرسی", ["open youtube"])
         self.assertEqual(p.plan("مرسی").kind, "routine")
 
+    def test_introductions_are_complete_requests_only(self):
+        db = Memory(":memory:")
+        self.addCleanup(db.close)
+        db.save(name="نام آزمایشی")
+        p = Planner(db)
+        for phrase in ("سلام خوب هستی خودت شو معرفی کن", "جارویس، خودتو معرفی کن.",
+                       "خودت را به فارسی معرفی کن", "سلام، خوبی؟ خودت رو معرفی کن",
+                       "تو کی‌ای؟", "اسمت چیه؟", "چه کمکی می‌کنی؟"):
+            response = p.plan(phrase)
+            self.assertEqual(response.kind, "about", phrase)
+            self.assertIn("من جارویس هستم", response.label)
+            self.assertNotIn("نام آزمایشی", response.label)
+            self.assertLessEqual(len(response.label), 105)
+            self.assertFalse(quick_action(phrase, p))
+        self.assertIn("خوبم", p.plan("سلام خوب هستی؟").label)
+        self.assertIn("نام آزمایشی", p.plan("اسم من چیه؟").label)
+        self.assertIn("I'm Jarvis", p.plan("Hello, introduce yourself!").label)
+        self.assertEqual(p.plan("خودت را در یک جمله به فارسی معرفی کن").label.count("."), 1)
+        for phrase in ("خودتو معرفی کن و درباره باران توضیح بده", "سلام، خوبی؟ چرا دریا آبیه؟",
+                       "خودت رو به انگلیسی معرفی کن", "Who are you talking about?"):
+            self.assertEqual(p.plan(phrase).kind, "unknown", phrase)
+        db.put("خودتو معرفی کن", "alias", "youtube")
+        self.assertEqual(p.plan("خودتو معرفی کن").kind, "web")
+        db.save_routine("اسمت چیه", ["open gmail"])
+        self.assertEqual(p.plan("اسمت چیه").kind, "routine")
+
     def test_restore_preserves_local_ai_choices(self):
         d = self.enterContext(tempfile.TemporaryDirectory())
         db = Memory(Path(d) / "profile.db")
@@ -389,6 +415,37 @@ class LocalChat(unittest.TestCase):
         w.submit()
         self.wait(lambda: not w.question)
         self.assertEqual(self.srv.calls[-1][1]["messages"][-1]["content"], "چرا آسمان آبی است")
+
+    def test_spoken_intro_and_ask_ai_do_not_call_model(self):
+        w = self.w
+        self.send("خودتو معرفی کن")
+        self.assertIn("من جارویس هستم", w.answer.text())
+        self.assertFalse(w.entry.text())
+        self.assertFalse(self.srv.calls)
+        self.enable()
+        w.v_auto.setChecked(True)
+        w.persian_speech.click()
+        text = "سلام خوب هستی خودت شو معرفی کن"
+        with patch.object(w, "launch_audio") as speak, patch.object(w, "dispatch") as dispatch:
+            w.transcript(text)
+            self.assertEqual(w.phase, "review")
+            self.assertEqual(w.entry.text(), text)
+            speak.assert_not_called()
+            w.entry.returnPressed.emit()
+            answer = "سلام، خوبم، ممنون! من جارویس هستم، دستیار ویندوزت."
+            self.assertIn(answer, w.dialogue.toPlainText())
+            self.assertEqual(w.cards.currentWidget(), w.dialogue)
+            self.assertEqual(speak.call_count, 1)
+            self.assertIn(answer, speak.call_args.args[0]["text"])
+            self.assertFalse(w.entry.text())
+            w.entry.setText("اسمت چیه؟")
+            w.ask_button.click()
+            self.assertEqual(w.dialogue.toPlainText().count("من جارویس هستم"), 2)
+            dispatch.assert_not_called()
+            self.assertFalse(w.turns or w.question)
+            self.assertEqual(len(self.srv.calls), 2)  # Inventory and warm-up only.
+            w.clear_chat()
+            self.assertFalse(w.dialogue.toPlainText())
 
     def test_broken_stream_never_opens_web_or_speaks(self):
         self.enable()

@@ -54,6 +54,31 @@ def write_manifest(root, names):
     (root / MANIFEST).write_text(data + "\n", encoding="utf-8", newline="\n")
 
 
+def tracked_files(root):
+    """Use the project's rules, independent of the developer's global excludes."""
+    def names(*args):
+        result = subprocess.check_output(["git", "ls-files", "-z", *args, "--", "."], cwd=root)
+        return set(result.decode("utf-8").split("\0")) - {""}
+
+    ignored = names("--cached", "--ignored", "--exclude-per-directory=.gitignore")
+    if ignored:
+        raise ValueError("Tracked local files match .gitignore. Review: " + ", ".join(sorted(ignored)))
+    return names("--cached")
+
+
+def check_commit(root):
+    """Compare the staged project with the verified release without modifying Git."""
+    version, expected = verify(root)
+    tracked = tracked_files(root)
+    if tracked != expected:
+        raise ValueError("Staged file list differs from RELEASE.json. Review: " +
+                         ", ".join(sorted(tracked ^ expected)))
+    changed = subprocess.run(["git", "diff", "--no-ext-diff", "--quiet", "--", "."], cwd=root)
+    if changed.returncode:
+        raise ValueError("The index differs from the verified project. Review git status and git diff.")
+    return version
+
+
 def update(root, patch, backup_dir):
     git = shutil.which("git")
     if not git:
@@ -126,9 +151,11 @@ def main():
     if sys.argv[1:] == ["--verify"]:
         print("Verified:", verify(ROOT)[0])
         return
+    if sys.argv[1:] == ["--check-commit"]:
+        print("Staged project matches release", check_commit(ROOT))
+        return
     if sys.argv[1:] == ["--release"]:
-        names = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
-        write_manifest(ROOT, [n for n in names if n])
+        write_manifest(ROOT, tracked_files(ROOT))
         return
     filename = sys.argv[1] if len(sys.argv) > 1 else ""
     if not filename:
