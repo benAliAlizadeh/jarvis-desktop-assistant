@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QStackedWidget, QTex
 
 from . import voice_config
 from .chat import DEFAULT_MODEL, MAX_TURNS, chat_body, local_name
-from .commands import greeting, strip_request
+from .commands import greeting, identity, open_name, strip_request
 from .language import current, tr
 from .ollama import Ollama
 from .widgets import button, label, row
@@ -89,16 +89,16 @@ class Chat:
             "پاسخ مدل فرمانی اجرا نمی‌کند. برای سؤال دربارهٔ یک فرمان بدون اجرا، «از هوش بپرس» را بزن."), "tiny")
         note.setWordWrap(True)
         page.addWidget(note)
-        self.amir = QCheckBox(tr("Read replies with Amir for this session", "خواندن پاسخ‌ها با صدای امیر در این نشست"))
-        self.amir.setEnabled(self.audio_ready and voice_config.installed("fa"))
-        self.amir.clicked.connect(self.toggle_amir)
-        self.v_engine.currentIndexChanged.connect(self.sync_amir)
-        self.v_replies.toggled.connect(self.sync_amir)
-        self.sync_amir()
-        page.addWidget(self.amir)
-        if not self.amir.isEnabled():
-            page.addWidget(label(tr("Install Persian Piper using Setup-Voice.bat to enable Amir.",
-                                    "برای صدای امیر، Piper فارسی را با Setup-Voice.bat نصب کن."), "tiny"))
+        self.persian_speech = QCheckBox(tr("Read replies in Persian for this session", "خواندن پاسخ‌ها با صدای فارسی در این نشست"))
+        self.persian_speech.setEnabled(self.audio_ready and voice_config.installed("fa"))
+        self.persian_speech.clicked.connect(self.toggle_persian_speech)
+        self.v_engine.currentIndexChanged.connect(self.sync_persian_speech)
+        self.v_replies.toggled.connect(self.sync_persian_speech)
+        self.sync_persian_speech()
+        page.addWidget(self.persian_speech)
+        if not self.persian_speech.isEnabled():
+            page.addWidget(label(tr("Install Persian Piper with Setup-Voice.bat to enable speech.",
+                                    "برای خواندن پاسخ‌ها، Piper فارسی را با Setup-Voice.bat نصب کن."), "tiny"))
         page.addStretch()
         page.addLayout(row(button(tr("Open assistant", "رفتن به دستیار"), lambda: self.go(0), "primary"),
                            None, button(tr("Voice settings", "تنظیمات صدا"), lambda: self.go(6))))
@@ -109,7 +109,7 @@ class Chat:
             self.ai_notice(tr("Disabled in demo mode.", "در حالت نمایشی غیرفعال است.") if self.demo
                            else tr("Off. Your local commands are available.", "خاموش است. فرمان‌های محلی فعال‌اند."))
 
-    def toggle_amir(self, checked):
+    def toggle_persian_speech(self, checked):
         if checked:
             self.v_engine.setCurrentIndex(self.v_engine.findData("fa"))
         self.v_replies.setChecked(checked)
@@ -119,8 +119,8 @@ class Chat:
             self.maybe_resume()
         self.set_phase(self.phase)
 
-    def sync_amir(self, *_):
-        self.amir.setChecked(self.v_engine.currentData() == "fa" and self.v_replies.isChecked())
+    def sync_persian_speech(self, *_):
+        self.persian_speech.setChecked(self.v_engine.currentData() == "fa" and self.v_replies.isChecked())
 
     def ai_notice(self, text, error=False):
         self.ai_state.setText(text)
@@ -198,14 +198,30 @@ class Chat:
         if follow:
             bar.setValue(bar.maximum())
 
+    def reset_ask_button(self, *_):
+        if getattr(self, "ask_confirm", False):
+            self.ai_badge.setText(self.ai_state.text())
+        self.ask_confirm = False
+        self.ask_button.setText(tr("Ask AI", "از هوش بپرس"))
+
     def ask_model(self):
         text = self.entry.text().strip()
         if not text or self.active or self.question or not self.chat_enabled or self.demo:
             return
-        hello = greeting(strip_request(text), self.memory.settings())
+        request = strip_request(text)
+        prefs = self.memory.settings()
+        hello = identity(request, prefs) or greeting(request, prefs)
         if hello:
             self.entry.clear()
             self.say(hello)
+            return
+        if (not self.ask_confirm and open_name(request) != request and
+                self.planner.plan(text).kind in ("exe", "link", "store", "folder", "web")):
+            self.ask_confirm = True
+            self.ask_button.setText(tr("Ask anyway", "فقط بپرس"))
+            self.ai_badge.setText(tr("Press Enter to run this command, or Ask anyway for chat only.",
+                                     "برای اجرای فرمان Enter بزن. برای گفت‌وگو بدون اجرا، «فقط بپرس» را بزن."))
+            self.entry.setFocus()
             return
         self.retry_text = ""
         self.question = text
@@ -261,6 +277,7 @@ class Chat:
 
     def clear_chat(self):
         self.ai.cancel()
+        self.reset_ask_button()
         self.question = self.retry_text = ""
         self.turns.clear()
         self.dialogue.clear()

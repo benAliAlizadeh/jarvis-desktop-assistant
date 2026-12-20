@@ -35,6 +35,9 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 | Action | Expected result |
 |---|---|
 | Start with no voice environment | Text commands work. Record opens setup information. No microphone use. |
+| Microphone test | Refresh inputs, pick one and run Test mic. Check live levels, then the three-second result. Verify the command bar is unchanged and no transcript, file or chat request appears. Repeat with muted and unplugged inputs. |
+| Push-to-talk startup | Release F8 immediately. Verify cancellation before Listening. Hold until Listening and check levels. Verify Finish, focus loss, the 12-second cap and cancellation. Try a native-rate stereo input and a missing saved device. A blocked manual startup must time out after 15 seconds. |
+| New local profile | Leave the title blank. Save a test name and check both greetings and “اسم من چیه؟” without Ollama. Check the name is absent from an exported release. |
 | Install and disconnect from the network | Select a microphone and an installed model. Press F8 in the main window. Wait for Listening and speak a short command. Release F8 and check the transcript before Enter. |
 | Try English and Persian | Try “Open Calculator” and “ماشین حساب رو باز کن” separately. Test a name correction. Document recognition mistakes without uploading audio. |
 | Test a speaker | Choose the output and play a Windows voice. Try each installed Piper voice. Check both a slow and a fast rate. |
@@ -51,10 +54,10 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.4.3 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.5.0 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. Test “سلام، خوبی؟” with Ollama stopped. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
-4. Select Amir. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and voice permissions reset when exiting. Test a failed request and confirm no web search opens.
-5. Verify the same chat with internet disconnected and Ollama running. Confirm “Open YouTube” submitted with Ask AI does not launch a browser. Turn off Local AI and confirm commands still work.
+4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and voice permissions reset when exiting. Test a failed request and confirm no web search opens.
+5. Verify the same chat with internet disconnected and Ollama running. Confirm “Open YouTube” with Ask AI keeps the command and offers Ask anyway. Confirm neither click launches a browser. Test “ماشین‌حساب رو باز کن.” with Enter. Turn off Local AI and confirm commands still work.
 
 The automated suite uses an HTTP fixture bound to a random loopback port. It cannot measure the installed model's speed, Windows audio or microphone quality.

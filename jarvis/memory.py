@@ -11,7 +11,7 @@ from .chat import DEFAULT_MODEL
 
 DEFAULTS = {"language": "en", "history": "no", "habits": "no", "retention": "30",
             "ai_enabled": "no", "ai_model": DEFAULT_MODEL,
-            "name": "دوست من", "title": "قربان", "browser": "chrome",
+            "name": "", "title": "", "browser": "chrome",
             "engine": "google", "motion": "yes", "confirm": "no", "controls": "no", "hotkeys": "no"}
 
 
@@ -88,8 +88,7 @@ class Memory(Profile):
 
     def settings(self):
         saved = dict(self.db.execute("SELECT key,value FROM prefs"))
-        english = {"name": "friend", "title": "Sir"} if saved.get("language") == "en" else {}
-        return {**DEFAULTS, **english, **saved}
+        return {**DEFAULTS, **saved}
 
     def save(self, **values):
         with self.db:

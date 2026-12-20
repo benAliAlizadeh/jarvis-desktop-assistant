@@ -1,13 +1,22 @@
 # Changelog
 
+## 0.5.1 — Push-to-talk and local profiles
+
+- F8 and Record show audio startup stages. Windows checks for Finish without a blocking stdin read. The selected input can retry at its native rate and in stereo. Manual startup times out after 15 seconds.
+- **Voice → Microphone → Test mic** checks three seconds of input without Whisper or Ollama. Early release, missing signal, low input and an unclear transcript have separate messages.
+- New profiles start with optional name and title fields. The Persian speech option uses a language label. Saved profiles and voice downloads are unchanged.
+- Enter recognizes more Persian spellings of Calculator and Notepad. For a recognized launch command, Ask AI offers a choice between Enter to run and Ask anyway to discuss.
+
+نسخهٔ ۰٫۵٫۱ به بخش صدا تست میکروفن و گزارش مرحلهٔ اتصال را اضافه می‌کند. در تنظیمات می‌توانی نام و نحوهٔ خطاب را برای پروفایل خودت تعیین کنی. برای اجرای فرمان در صفحهٔ دستیار Enter بزن.
+
 ## 0.5.0 — Local Ollama conversations
 
 - Enable **Local AI** to select an installed model. Jarvis defaults to qwen3:4b-instruct, preloads it on startup when enabled and asks Ollama for 30 minutes of idle retention.
 - Text streams into a scrollable conversation with stop, retry and new chat. Follow-ups reuse recent complete exchanges in memory. The Persian prompt requests brief, natural answers. Common greetings are handled without a model.
 - Local commands keep their existing permissions. Chat uses only loopback. Replies cannot launch programs or trigger web searches. The diagnostic recognizes the Instruct tag.
-- Persian Piper (Amir) can read complete answers for this session. The wake listener waits for generation and playback. Existing installations, databases and models are reused.
+- Persian Piper can read complete answers for this session. The wake listener waits for generation and playback. Existing installations, databases and models are reused.
 
-نسخهٔ ۰٫۵٫۰ گفت‌وگوی محلی با Ollama، پاسخ تدریجی، احوالپرسی فوری و خواندن پاسخ‌ها با صدای امیر را اضافه می‌کند. در «هوش محلی» گفت‌وگو را روشن کن. انتخاب پیش‌فرض qwen3:4b-instruct است. به نصب دوبارهٔ مدل‌ها نیازی نیست.
+نسخهٔ ۰٫۵٫۰ گفت‌وگوی محلی با Ollama، پاسخ تدریجی، احوالپرسی فوری و خواندن پاسخ‌ها با صدای فارسی را اضافه می‌کند. در «هوش محلی» گفت‌وگو را روشن کن. انتخاب پیش‌فرض qwen3:4b-instruct است. به نصب دوبارهٔ مدل‌ها نیازی نیست.
 
 ## 0.4.3 — Resume Ollama on unstable connections
 

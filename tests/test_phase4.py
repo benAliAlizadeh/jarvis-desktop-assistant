@@ -2,8 +2,10 @@
 import hashlib
 import io
 import os
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -47,7 +49,8 @@ class Policy(unittest.TestCase):
             cfg.correct("a", "a => a a\n" * 24)
 
     def test_limited_actions(self):
-        for text in ("hello", "سلام", "وضعیت سیستم", "open youtube", "ماشین حساب رو باز کن", "Open Notepad"):
+        for text in ("hello", "سلام", "وضعیت سیستم", "open youtube", "ماشین حساب رو باز کن",
+                     "ماشین‌حساب را باز کن.", "Open Notepad"):
             self.assertTrue(cfg.quick_action(text, self.planner), text)
         for text in ("open chrome", "صدا رو کم کن", "یادآورها", "search for news", "shutdown computer",
                      "close Calculator", "open https://www.youtube.com/", "again", "open youtub"):
@@ -69,6 +72,31 @@ class Policy(unittest.TestCase):
         for bad in (items + items, []):
             with self.assertRaises(ValueError):
                 worker.pick(bad, "headphones")
+
+    def test_windows_monitor_polls_then_stops_without_blocking_read(self):
+        import ctypes
+        kernel = Mock()
+        calls = []
+
+        def peek(handle, buf, size, read, available, left):
+            calls.append(handle.value)
+            ctypes.cast(available, ctypes.POINTER(ctypes.c_ulong))[0] = int(len(calls) == 2)
+            return True
+
+        kernel.PeekNamedPipe.side_effect = peek
+        msvcrt = Mock()
+        msvcrt.get_osfhandle.return_value = 123
+        stop = threading.Event()
+        with patch.object(worker, "os") as platform, patch.object(sys, "stdin"), \
+                patch.dict(sys.modules, {"msvcrt": msvcrt}), \
+                patch.object(ctypes, "windll", create=True) as dll:
+            dll.kernel32 = kernel
+            platform.name = "nt"
+            worker.monitor(stop)
+            platform.read.assert_not_called()
+            platform._exit.assert_not_called()
+        self.assertEqual(calls, [123, 123])
+        self.assertTrue(stop.is_set())
 
     @patch("jarvis.voice_worker.send")
     @patch("jarvis.voice_worker.sapi")
@@ -155,6 +183,18 @@ class Capture(unittest.TestCase):
         self.assertEqual(events[0], "listening")
         self.assertEqual(worker.resample(np.arange(3840), 1280).shape, (1280,))
 
+    def test_probe_classifies_silent_weak_and_audible_input(self):
+        for level, signal in [(0, "silent"), (80, "weak"), (400, "ok")]:
+            stream = Mock()
+            stream.read.return_value = (np.full(worker.BLOCK, level, dtype=np.int16).tobytes(), False)
+            outputs = []
+            result = worker.collect(stream, worker.BLOCK, threading.Event(), probe=True,
+                                    emit=lambda kind, **kw: outputs.append((kind, kw)))
+            self.assertIsNone(result)
+            self.assertEqual(stream.read.call_count, worker.TEST_BLOCKS)
+            self.assertEqual(outputs[0], ("testing", {}))
+            self.assertEqual(outputs[-1], ("tested", {"signal": signal}))
+
 
 class VoiceUI(unittest.TestCase):
     @classmethod
@@ -237,7 +277,100 @@ class VoiceUI(unittest.TestCase):
             w.set_phase("listening")
             self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyRelease, Qt.Key_F8, Qt.NoModifier))
             w.audio.write.assert_called_once_with(b"1")
+            self.assertEqual(w.phase, "finishing")
+            w.partial = b""
+            w.audio.readAllStandardOutput.return_value = b'{"event":"decoding"}\r\n'
+            w.drain(w.audio)
             self.assertEqual(w.phase, "decoding")
+            self.assertEqual(w.deadline.interval(), 90000)
+
+    def test_early_release_and_timeout_are_not_silence(self):
+        w = self.w
+        w.audio, w.op, w.partial = Mock(), "listen", b""
+        w.set_phase("loading")
+        w.finish_recording()
+        self.assertEqual(w.phase, "cancelled")
+        w.audio = mic = Mock()
+        w.op = "listen"
+        w.set_phase("loading")
+        mic.readAllStandardOutput.return_value = b'{"event":"stage","step":"open"}\n'
+        w.drain(mic)
+        self.assertEqual(w.audio_step, "open")
+        w.deadline.start(15000)
+        w.show_time_left()
+        self.assertIn("15", w.voice_status.text())
+        w.voice_timeout()
+        mic.kill.assert_called_once()
+        self.assertEqual(w.phase, "error")
+        self.assertRegex(w.voice_status.text(), "Windows|ویندوز")
+        self.assertFalse(w.startup_clock.isActive())
+        self.assertIsNone(w.audio)
+        self.assertTrue(w.rec.isEnabled())
+
+    @unittest.skipIf(np is None, "Optional worker integration test requires NumPy")
+    def test_real_process_mic_probe_press_repeat_release_and_review(self):
+        # Only the hardware and the model are simulated. Exercise both real Qt pipes.
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        Path(tmp, "sounddevice.py").write_text("""
+import time
+class PortAudioError(Exception):
+    pass
+def query_devices(ident, kind):
+    return {"default_samplerate": 48000, "max_input_channels": 2}
+class RawInputStream:
+    def __init__(self, device, channels, dtype, samplerate, blocksize):
+        if samplerate != 48000 or channels != 2:
+            raise PortAudioError("Unsupported mode")
+        self.running = False
+    def start(self):
+        self.running = True
+    def read(self, size):
+        assert self.running and size == 3840
+        time.sleep(.02)
+        return bytes([0, 4, 0, 2]) * size, False
+    def close(self):
+        self.running = False
+""", encoding="utf-8")
+        Path(tmp, "faster_whisper.py").write_text("""
+from types import SimpleNamespace
+class WhisperModel:
+    def __init__(self, *args, **kw):
+        pass
+    def transcribe(self, data, **kw):
+        assert 3*1280 <= len(data) < 150*1280
+        assert abs(data[0] - 768/32768) < 0.0001
+        return [SimpleNamespace(text="ماشین حساب رو باز کن.", no_speech_prob=0.01)], None
+""", encoding="utf-8")
+        self.enterContext(patch.dict(os.environ, {"PYTHONPATH": tmp}))
+        self.enterContext(patch.object(cfg, "PYTHON", Path(sys.executable)))
+        self.enterContext(patch.object(cfg, "installed", return_value=True))
+        w = self.w
+        self.enterContext(patch.object(w, "isActiveWindow", return_value=True))
+        w.voice_info()
+
+        def wait(condition):
+            end = time.monotonic() + 10
+            while not condition() and w.phase != "error" and time.monotonic() < end:
+                self.app.processEvents()
+                time.sleep(.005)
+            self.assertTrue(condition(), (w.phase, w.voice_status.toolTip()))
+
+        w.mic_test.click()
+        self.assertEqual(w.deadline.interval(), 15000)
+        wait(lambda: w.phase == "testing")
+        wait(lambda: w.phase == "tested")
+        self.assertFalse(w.entry.text())
+        self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyPress, Qt.Key_F8, Qt.NoModifier))
+        wait(lambda: w.phase == "listening" and sum(x > 0 for x in w.wave.samples) >= 4)
+        mic = w.audio
+        self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyRelease, Qt.Key_F8, Qt.NoModifier, "", True))
+        self.assertIs(w.audio, mic)
+        self.assertEqual(w.phase, "listening")
+        self.app.sendEvent(w.entry, QKeyEvent(QEvent.KeyRelease, Qt.Key_F8, Qt.NoModifier))
+        wait(lambda: w.phase == "review")
+        self.assertEqual(w.entry.text(), "ماشین حساب رو باز کن")
+        self.assertIsNone(w.audio)
+        self.assertFalse(w.deadline.isActive())
 
     @patch("jarvis.voice_ui.ask", return_value=False)
     def test_permission_denied(self, ask):

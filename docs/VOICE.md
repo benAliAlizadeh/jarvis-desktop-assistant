@@ -22,7 +22,7 @@ Choices 4 and 5 ask separately about non-commercial use of the pretrained wake m
 
 ## Try a local command
 
-1. Run **Start.bat**. In **Voice → Microphone**, click **Refresh devices** and choose your mic, language and installed model. Pick a fixed language for short phrases. Click **Save preferences**.
+1. Run **Start.bat**. In **Voice → Microphone**, click **Refresh devices** and choose your mic, language and installed model. Pick a fixed language for short phrases. Click **Test mic · 3 s** and speak. Look for a moving level meter and an input level result. This checks the microphone alone and discards the samples. Click **Save preferences**.
 2. Open **Assistant** with an empty command bar. Hold **F8** while the main window has focus. Wait for **Listening**, say “Open Calculator”, then release. Alternatively click **Record**, speak and click **Finish**. Capture ends after at most 12 seconds.
 3. Edit the transcript if needed. Press **Enter** to run the command or clear the field to discard it. A command typed during recognition takes priority.
 4. Under **Voice → Speech**, select a Windows voice or an installed Piper voice, the appropriate output and speed. Click **Test voice**. Enable spoken replies for this session if wanted. Replies use the interface language, so match the voice to that language.
@@ -47,6 +47,10 @@ Compatible `.part` files under `%LOCALAPPDATA%\JarvisDesktop\voice-models` can r
 If the server cannot resume, the installer prints a manual download URL, exact destination and digest for the pending file. After setup exits, save the complete file at that destination without the `.part` suffix, then rerun setup to verify. A failed optional download does not stop the remaining groups. **Ready to use** lists the groups that passed the local load check. A fully successful run also prints **Ready. Start Jarvis**.
 
 ## Troubleshooting
+
+- Manual startup is limited to 15 seconds. A timeout indicates which step failed. Releasing F8 during startup cancels the attempt. Use **Record** and **Finish** to rule out keyboard or focus problems.
+- **No input signal** means the selected device delivered silence. Check mute and try a specific mic in **Voice**. If the level is low, adjust it in Windows. If audio was received but the transcript was unclear, check the selected Whisper language and model.
+- The optional name and form of address come from **Settings**. The Piper voice names below are upstream model identifiers only. They are independent of your profile.
 
 - If you only want text, skip setup. If setup cannot find Python, check `.\.venv\Scripts\python.exe --version` from the project folder. If necessary, install 64-bit Python 3.12 and reopen PowerShell. Run setup again after an interrupted download. Partial files may resume when the server supports ranges.
 - If a device is missing, check Windows microphone access for desktop apps. Reconnect it, refresh the list and reselect the input or output. Try **System default** if a device name is duplicated. Select a Persian Piper voice if Windows lacks a suitable installed SAPI voice.
@@ -76,7 +80,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 اگر دانلود قطع شد، فقط یک پنجرهٔ **Setup-Voice.bat** باز کن و همان گزینه‌ها را انتخاب کن. پوشهٔ `%LOCALAPPDATA%\JarvisDesktop\voice-models` و فایل‌های `.part` را پاک نکن. ابتدا مدل تشخیص گفتار، بعد صدای فارسی، بیدارباش و صدای انگلیسی بررسی می‌شوند. پس از شش تلاش بی‌نتیجه برای یک فایل، نصب‌کننده آدرس دانلود دستی، مسیر ذخیره و مقدار SHA-256 را می‌نویسد. بعد از بسته شدن نصب‌کننده فایل کامل را با نام اصلی در مسیر اعلام‌شده ذخیره کن و نصب را دوباره اجرا کن. فهرست **Ready to use** بخش‌هایی را نشان می‌دهد که آزمون بارگذاری را گذرانده‌اند.
 
-۱. **Start.bat** را اجرا کن. در **صدا ← میکروفن** روی «بررسی دستگاه‌ها» بزن، میکروفن، زبان فارسی و مدل نصب‌شده را انتخاب کن و «ذخیره تنظیمات» را بزن.
+۱. **Start.bat** را اجرا کن. در **صدا ← میکروفن** روی «بررسی دستگاه‌ها» بزن، میکروفن، زبان فارسی و مدل نصب‌شده را انتخاب کن. «تست میکروفن» را بزن و سه ثانیه حرف بزن. این تست فقط سطح صدا را بررسی می‌کند و نمونه‌ها را دور می‌ریزد. سپس «ذخیره تنظیمات» را بزن.
 
 ۲. در صفحهٔ دستیار با کادر خالی، **F8** را نگه دار. صبر کن «در حال شنیدن» را ببینی، بگو «ماشین حساب رو باز کن» و کلید را رها کن. دکمه‌های «ضبط» و «پایان» هم همین کار را می‌کنند. هر فرمان حداکثر ۱۲ ثانیه است. پس از بازبینی و اصلاح متن **Enter** بزن یا متن را پاک کن.
 
@@ -89,5 +93,9 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 ۵. «اجرای سریع» جداگانه و اختیاری است. فقط برای سلام، وضعیت سیستم، نسخهٔ وب یوتیوب و نسخه‌های شناسایی‌شدهٔ ماشین‌حساب و نوت‌پد ویندوز عمل می‌کند. تأییدهای معمول برنامه پابرجا هستند. صدای دیگران هم می‌تواند به اشتباه فرمان بدهد. برای دقت بیشتر اجرای سریع را خاموش بگذار.
 
 در هر بار اجرای برنامه، میکروفن، اجرای سریع و خواندن جواب‌ها خاموش‌اند. صدا در حافظهٔ موقت پردازش می‌شود و جارویس فایل ضبط‌شده یا گزارش متن گفتار نمی‌سازد. نام دستگاه‌ها و اصلاحات ذخیره‌شده در پروفایل و پشتیبان آن می‌مانند. اگر فرمانی اجرا کنی، یادآور، یادداشت، درخواست مرورگر یا تاریخچهٔ اختیاری آن تابع تنظیمات قبلی است.
+
+اگر کلید را قبل از شروع شنیدن رها کنی، ضبط لغو می‌شود. برای بررسی بدون کلید، یک بار «ضبط» را بزن و بعد از صحبت «پایان» را انتخاب کن. اگر میکروفن در ۱۵ ثانیه آماده نشد، پیام همان مرحله را بررسی کن. اگر سیگنالی نرسید ورودی دیگری را امتحان کن. برای صدای ضعیف، سطح میکروفن ویندوز را بالا ببر. اگر صدا رسید ولی متن تشخیص داده نشد، زبان و مدل تشخیص گفتار را بررسی کن.
+
+نام‌های فنی مدل‌های Piper در فهرست منابع، شناسهٔ صدای مصنوعی هستند. نام و نحوهٔ خطاب کاربر را در «تنظیمات» وارد کن.
 
 اگر صدایی دریافت نشد دسترسی میکروفن برنامه‌های دسکتاپ ویندوز را بررسی کن. «پیش‌فرض سیستم» را امتحان کن. برای حذف کامل بخش صوتی پس از بستن برنامه فقط پوشهٔ `.venv-voice` پروژه و `%LOCALAPPDATA%\JarvisDesktop\voice-models` را پاک کن. فایل بانک اطلاعاتی را نگه دار.

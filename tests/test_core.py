@@ -17,10 +17,16 @@ class Core(unittest.TestCase):
         self.plan = self.router.plan
 
     def test_identity(self):
-        self.assertEqual(self.mem.settings()["name"], "دوست من")
-        self.assertIn("قربان", self.plan("سلام").label)
-        self.mem.save(title="")
+        self.assertEqual(self.mem.settings()["name"], "")
+        self.assertEqual(self.mem.settings()["title"], "")
         self.assertIn("دوست من", self.plan("سلام").label)
+        self.assertIn("تنظیمات", self.plan("اسمم چیه؟").label)
+        self.mem.save(name="نام آزمایشی")
+        self.assertIn("نام آزمایشی", self.plan("سلام").label)
+        self.mem.save(title="دوست عزیز")
+        self.assertIn("دوست عزیز", self.plan("سلام").label)
+        self.assertIn("نام آزمایشی", self.plan("اسم من چیه؟").label)
+        self.assertIn("نام آزمایشی", self.plan("What is my name?").label)
 
     def test_persistence(self):
         with tempfile.TemporaryDirectory() as d:

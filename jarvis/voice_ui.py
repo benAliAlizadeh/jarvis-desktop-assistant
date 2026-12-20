@@ -14,6 +14,19 @@ from .language import current, tr
 from .widgets import ask, button, combo, label, row
 
 
+def sound_hint(step):
+    return {
+        "start": tr("Check the voice installation with Setup-Voice.bat.", "نصب صدا را با Setup-Voice.bat بررسی کن."),
+        "driver": tr("Check the audio driver and reconnect your mic.", "اتصال میکروفن و درایور صدا را بررسی کن."),
+        "input": tr("Refresh devices and select an available microphone.", "«بررسی دستگاه‌ها» را بزن و یک میکروفن در دسترس انتخاب کن."),
+        "open": tr("Check desktop microphone access in Windows or try a different input.",
+                   "مجوز میکروفن برای برنامه‌های دسکتاپ ویندوز را بررسی کن یا ورودی دیگری را امتحان کن."),
+        "wake": tr("Check the wake model with Setup-Voice.bat.", "مدل بیدارباش را با Setup-Voice.bat بررسی کن."),
+        "stream": tr("Mic stopped responding. Try another input in Voice.", "میکروفن پاسخ نداد. در بخش صدا ورودی دیگری را امتحان کن."),
+        "decode": tr("Check your Whisper model and language.", "مدل و زبان تشخیص گفتار را بررسی کن."),
+    }.get(step, tr("Check the audio device and Setup-Voice.bat.", "دستگاه صدا و نصب Setup-Voice.bat را بررسی کن."))
+
+
 class Wave(QWidget):
     def __init__(self):
         super().__init__()
@@ -65,6 +78,7 @@ class Voice:
         self.audio = None
         self.op = ""
         self.phase = ""
+        self.audio_step = ""
         self.closing_audio = False
         self.key_held = False
         self.pending_voice = ""
@@ -72,6 +86,8 @@ class Voice:
         self.later_wake.timeout.connect(self.resume_wake)
         self.deadline = QTimer(self, singleShot=True, interval=90000)
         self.deadline.timeout.connect(self.voice_timeout)
+        self.startup_clock = QTimer(self, interval=1000)
+        self.startup_clock.timeout.connect(self.show_time_left)
         self.voice_prefs = self.memory.settings()
         self.v_devices = {"inputs": [], "outputs": [], "voices": [], "sapi_outputs": []}
         page = self.page()
@@ -103,7 +119,12 @@ class Voice:
         self.v_threshold.setSuffix(" %")
         self.v_threshold.setValue(self.number("voice_threshold", 55))
         form = QFormLayout()
-        form.addRow(tr("Input", "ورودی"), self.v_mic)
+        self.mic_test = button(tr("Test mic · 3 s", "تست میکروفن · ۳ ثانیه"), self.test_mic)
+        self.mic_test.setToolTip(tr("Check levels only. No transcription or saved audio.",
+                                    "فقط بررسی سطح ورودی، بدون ذخیرهٔ صدا یا تبدیل به متن."))
+        inputs = row(self.v_mic, self.mic_test)
+        inputs.setStretch(0, 1)
+        form.addRow(tr("Input", "ورودی"), inputs)
         form.addRow(tr("Recognition", "تشخیص گفتار"), self.v_lang)
         form.addRow(tr("CPU model", "مدل پردازنده"), self.v_model)
         form.addRow(tr("Wake threshold", "آستانهٔ بیدارباش"), self.v_threshold)
@@ -118,8 +139,8 @@ class Voice:
         inp.addWidget(tip)
         inp.addStretch()
         out = tab(tr("Speech", "پاسخ صوتی"))
-        self.v_engine = combo([("sapi", "Windows SAPI"), ("fa", "Piper • فارسی (Amir)"),
-                               ("en", "Piper • English (Lessac)")])
+        self.v_engine = combo([("sapi", "Windows SAPI"), ("fa", "Piper • فارسی"),
+                               ("en", "Piper • English")])
         option(self.v_engine, self.voice_prefs.get("voice_engine", current() if config.installed(current()) else "sapi"))
         self.v_speaker = device_box()
         self.v_output = device_box()
@@ -189,12 +210,13 @@ class Voice:
         else:
             hint = ready + tr("   •   Run Setup-Voice.bat to add more.", "   •   نصب بیشتر با Setup-Voice.bat")
         self.sound_info.setText(hint)
-        for field in (self.v_test, self.refresh_sound, self.v_replies, self.v_auto):
+        for field in (self.v_test, self.mic_test, self.refresh_sound, self.v_replies, self.v_auto):
             field.setEnabled(self.audio_ready)
         self.v_wake.setEnabled(self.audio_ready and config.installed("wake"))
 
     def populate(self):
-        choices(self.v_mic, self.v_devices["inputs"], self.v_mic.currentData() or self.voice_prefs.get("voice_mic"))
+        mic = self.v_mic.currentData() if self.v_mic.count() else self.voice_prefs.get("voice_mic")
+        choices(self.v_mic, self.v_devices["inputs"], mic)
         choices(self.v_speaker, self.v_devices["voices"], self.v_speaker.currentData() or self.voice_prefs.get("voice_speaker"))
         self.engine_changed()
 
@@ -222,11 +244,29 @@ class Voice:
             self.abort_job()
             self.maybe_resume()
 
+    def show_time_left(self):
+        if self.phase != "loading" or not self.deadline.isActive():
+            self.startup_clock.stop()
+            return
+        left = min(self.deadline.interval(), self.deadline.remainingTime())
+        seconds = max(1, (left + 999) // 1000)
+        self.voice_status.setText(self.startup_text + tr(f"   •   Timeout in {seconds} s",
+                                                         f"   •   مهلت اتصال {seconds} ثانیه"))
+
     def set_phase(self, phase, details=""):
         self.phase = phase
         captions = {
             "idle": tr("Mic off   •   Hold F8 or click Record", "میکروفن خاموش   •   F8 را نگه دار یا ضبط را بزن"),
-            "loading": tr("Starting voice… Wait for Listening.", "در حال آماده‌سازی… منتظر «در حال شنیدن» باش."),
+            "loading": tr("Starting voice…", "راه‌اندازی گفتار…"),
+            "cancelled": tr("Released before the mic was ready. Hold F8 until Listening or click Record.",
+                            "کلید زود رها شد. تا «در حال شنیدن» صبر کن یا دکمهٔ ضبط را بزن."),
+            "testing": tr("Mic test   •   Speak for 3 seconds", "تست میکروفن   •   ۳ ثانیه صحبت کن"),
+            "tested": tr("Mic off   •   Input level OK", "میکروفن خاموش   •   سطح ورودی مناسب است"),
+            "short": tr("Too short. Speak after Listening appears.", "ضبط خیلی کوتاه بود. بعد از «در حال شنیدن» صحبت کن."),
+            "silent": tr("No input signal. Check mute and your selected mic.", "سیگنالی نرسید. قطع نبودن صدا و ورودی انتخاب‌شده را بررسی کن."),
+            "weak": tr("Low input level. Move closer or raise the mic level.", "صدای ورودی ضعیف است. نزدیک‌تر صحبت کن یا سطح میکروفن را بالا ببر."),
+            "unclear": tr("Audio received. Check recognition language and repeat.", "صدا دریافت شد. زبان تشخیص گفتار را بررسی کن و دوباره بگو."),
+            "finishing": tr("Finishing recording…", "پایان ضبط…"),
             "devices": tr("Checking sound devices…", "بررسی دستگاه‌های صوتی…"),
             "armed": tr("Mic on   •   Say “Hey Jarvis”, pause, then speak.", "میکروفن روشن   •   بگو «هی جارویس»، مکث کن و فرمان بده."),
             "listening": tr("Listening   •   Speak now (12 s max)", "در حال شنیدن   •   صحبت کن (حداکثر ۱۲ ثانیه)"),
@@ -237,11 +277,27 @@ class Voice:
             "error": tr("Voice unavailable", "خطای صدا"),
         }
         title = captions.get(phase, phase)
+        if phase == "loading":
+            title = {
+                "driver": tr("Loading audio driver…", "راه‌اندازی درایور صدا…"),
+                "input": tr("Checking selected mic…", "بررسی میکروفن انتخاب‌شده…"),
+                "open": tr("Opening microphone…", "اتصال به میکروفن…"),
+                "wake": tr("Loading wake detector…", "بارگیری مدل بیدارباش…"),
+            }.get(self.audio_step, title)
         self.voice_status.setText(title + (" • " + details[:135] if details else ""))
+        if phase == "loading":
+            self.startup_text = title
+            self.startup_clock.start()
+        else:
+            self.startup_clock.stop()
         self.voice_status.setToolTip(details)
-        self.rec.setText(tr("Finish", "پایان") if phase == "listening" else tr("Record", "ضبط"))
+        cancelling = phase == "loading" and self.op == "listen"
+        self.rec.setText(tr("Cancel", "لغو") if cancelling else
+                         tr("Finish", "پایان") if phase == "listening" else tr("Record", "ضبط"))
+        self.rec.setEnabled(not self.audio or cancelling or phase in ("armed", "listening"))
+        self.mic_test.setEnabled(self.audio_ready and (not self.audio or phase == "armed"))
         self.mute.setVisible(bool(self.audio or self.v_wake.isChecked() or self.v_replies.isChecked()))
-        if phase != "listening":
+        if phase not in ("listening", "testing"):
             self.wave.push(None)
         for orb in (self.orb, self.mini):
             orb.audio_state = phase
@@ -254,6 +310,17 @@ class Voice:
         if self.audio:
             self.mute_audio()
         self.launch_audio({"op": "devices"})
+
+    def test_mic(self):
+        if self.question:
+            self.v_note.setText(tr("Press Esc to stop the response first.", "ابتدا با Esc پاسخ را متوقف کن."))
+            return
+        if not self.audio_ready or (self.audio and self.phase != "armed"):
+            return
+        self.v_note.clear()
+        if self.audio:
+            self.abort_job()
+        self.launch_audio(dict(op="probe", mic=self.v_mic.currentData()))
 
     def toggle_handsfree(self, enabled):
         if enabled and not ask(self, tr("Quick actions", "اجرای سریع"),
@@ -313,7 +380,11 @@ class Voice:
         return False
 
     def click_record(self):
-        if self.phase == "listening":
+        if self.phase == "loading" and self.op == "listen":
+            self.abort_job()
+            self.set_phase("idle")
+            self.maybe_resume()
+        elif self.phase == "listening":
             self.finish_recording()
         else:
             self.start_listen(False)
@@ -344,11 +415,12 @@ class Voice:
 
     def finish_recording(self):
         if self.audio and self.op in ("listen", "wake") and self.phase == "listening":
+            self.deadline.start(5000)
+            self.set_phase("finishing")
             self.audio.write(b"1")
-            self.set_phase("decoding")
         elif self.audio and self.op == "listen" and self.phase == "loading":
             self.abort_job()
-            self.set_phase("silence")
+            self.set_phase("cancelled")
             self.maybe_resume()
 
     def test_voice(self):
@@ -384,6 +456,7 @@ class Voice:
         worker = QProcess(self)
         self.audio = worker
         self.op = job["op"]
+        self.audio_step = "start" if self.op in ("listen", "probe", "wake") else ""
         self.partial = b""
         self.final_event = None
         worker.setWorkingDirectory(str(ROOT))
@@ -392,9 +465,10 @@ class Voice:
         worker.finished.connect(lambda code, status: self.job_finished(worker, code))
         worker.errorOccurred.connect(lambda problem: self.job_error(worker, problem))
         self.set_phase({"speak": "speaking", "devices": "devices"}.get(self.op, "loading"))
-        self.deadline.start()
+        self.deadline.start({"listen": 15000, "probe": 15000, "wake": 30000, "devices": 15000}.get(self.op, 90000))
+        payload = (json.dumps(job) + "\n").encode("ascii")
+        worker.started.connect(lambda: worker.write(payload) if self.audio is worker else None)
         worker.start(str(config.PYTHON), ["-u", "-X", "utf8", "-m", "jarvis.voice_worker"])
-        worker.write((json.dumps(job) + "\n").encode("ascii"))
 
     def job_error(self, worker, problem):
         if self.audio is worker and problem == QProcess.FailedToStart:
@@ -414,18 +488,26 @@ class Voice:
             if not isinstance(data, dict):
                 continue
             event = data.get("event")
-            if event == "level" and self.phase == "listening":
+            if event == "stage" and self.phase == "loading":
+                self.audio_step = data.get("step")
+                self.set_phase("loading")
+            elif event == "level" and self.phase in ("listening", "testing"):
                 if self.isVisible():
                     self.wave.push(data.get("value", 0))
-            elif event in ("armed", "listening", "decoding", "speaking"):
+            elif event in ("armed", "listening", "testing", "decoding", "speaking"):
                 if event == "armed":
+                    self.audio_step = "stream"
                     self.deadline.stop()
+                elif event in ("listening", "testing"):
+                    self.audio_step = "stream"
+                    self.deadline.start(6500 if event == "testing" else 15500)
                 else:
-                    self.deadline.start()
+                    self.audio_step = "decode" if event == "decoding" else ""
+                    self.deadline.start(90000)
                 if event == "listening" and self.op == "wake":
                     self.show_main()
                 self.set_phase(event)
-            elif event in ("result", "spoken", "error", "silence", "devices"):
+            elif event in ("result", "spoken", "error", "silence", "devices", "tested"):
                 self.final_event = data
 
     def job_finished(self, worker, code):
@@ -434,12 +516,15 @@ class Voice:
         self.drain(worker)
         self.deadline.stop()
         self.audio = None
+        self.op = ""
         worker.deleteLater()
         data = self.final_event or {}
         kind = data.get("event")
         if code or kind == "error" or not kind:
             self.v_wake.setChecked(False)
-            self.set_phase("error", data.get("reason", tr("Check Setup-Voice.bat and devices.", "نصب و دستگاه صدا را بررسی کن.")))
+            self.set_phase("error", sound_hint(data.get("step", self.audio_step)))
+            if data.get("reason"):
+                self.voice_status.setToolTip(data["reason"])
             return
         if kind == "devices":
             self.v_devices = data
@@ -447,8 +532,11 @@ class Voice:
             self.v_note.setText(tr("Devices refreshed.", "دستگاه‌ها بررسی شدند."))
         if kind == "result":
             self.transcript(data["text"])
+        elif kind in ("tested", "silence"):
+            signal = data.get("signal")
+            self.set_phase(signal if signal in ("short", "weak", "silent", "unclear") else kind)
         else:
-            self.set_phase("silence" if kind == "silence" else "idle")
+            self.set_phase("idle")
         self.maybe_resume()
 
     def transcript(self, raw):
@@ -473,6 +561,7 @@ class Voice:
 
     def abort_job(self):
         self.deadline.stop()
+        self.startup_clock.stop()
         self.later_wake.stop()
         self.key_held = False
         worker, self.audio = self.audio, None
@@ -490,8 +579,11 @@ class Voice:
         self.set_phase("idle")
 
     def voice_timeout(self):
-        self.mute_audio()
-        self.set_phase("error", tr("Audio timed out.", "زمان پردازش صدا تمام شد."))
+        if not self.audio:
+            return
+        self.v_wake.setChecked(False)
+        self.abort_job()
+        self.set_phase("error", tr("Timed out. ", "مهلت تمام شد. ") + sound_hint(self.audio_step))
 
     def close_voice(self):
         self.closing_audio = True

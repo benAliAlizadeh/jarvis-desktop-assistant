@@ -26,8 +26,8 @@ SERVICES = (
     (("Digikala",), "https://www.digikala.com/", "دیجی کالا|دیجیکالا"),
     (("Google Chrome", "Chrome"), "", "کروم|گوگل کروم|مرورگر|korom"),
     (("Visual Studio Code", "VS Code"), "", "vscode|وی اس کد"),
-    (("Calculator",), "", "ماشین حساب"),
-    (("Notepad",), "", "نوت پد|دفترچه یادداشت"),
+    (("Calculator",), "", "ماشین حساب|ماشینحساب"),
+    (("Notepad",), "", "نوت پد|نوتپد|دفترچه یادداشت"),
 )
 TRANSLATE = str.maketrans("يكى", "یکی")
 
@@ -104,16 +104,29 @@ def strip_request(text):
 
 
 def open_name(text):
-    m = re.fullmatch(rf"(.+?){OBJ}\s+{OPEN}", text, re.I)
+    m = re.fullmatch(rf"(.+?){OBJ}\s+{OPEN}[.。]*", text, re.I)
     if m:
         return m[1]
     return re.sub(r"^(?:open|launch|start|باز کن|برو توی?|برو به|برو)\s+", "", text, flags=re.I)
 
 
+def identity(text, prefs):
+    """Answer name questions from this profile only, without adding to chat context."""
+    s = key(text).rstrip(".")
+    name = prefs["name"]
+    if name in ("friend", "دوست من"):  # Older versions saved these placeholders.
+        name = ""
+    if s in ("اسم من چیه", "اسمم چیه", "اسم من چیست", "من کیم", "من کی هستم"):
+        return f"اسمت {name} است." if name else "هنوز اسمت رو نمی‌دونم. در تنظیمات، «اسم من» رو وارد کن."
+    if s in ("what is my name", "what's my name", "who am i"):
+        return f"Your name is {name}." if name else "Set your name in Settings under My name."
+    return ""
+
+
 def greeting(text, prefs):
     """Match the whole utterance, keeping questions after a greeting intact."""
     s = " ".join(re.sub(r"[،,.!؟?]+", " ", key(text)).split())
-    title = prefs['title'] or prefs['name']
+    title = prefs['title'] or prefs['name'] or ("دوست من" if re.search("[آ-ی]", s) else "friend")
     if s in ("سلام", "سلام جارویس", "درود", "درود جارویس"):
         return f"سلام {title}، آماده‌ام."
     if s in ("hi", "hello", "hey", "hello jarvis"):
@@ -267,6 +280,9 @@ class Planner:
             return Action("close", app.label, app.target)
         if k in self.memory.routines():
             return Action("routine", k)
+        who = identity(text, prefs)
+        if who and k not in self.memory.shortcuts() and k not in self.apps:
+            return Action("info", who)
         hello = greeting(text, prefs)
         if hello and (k in ("سلام", "سلام جارویس", "hi", "hello") or
                       (k not in self.memory.shortcuts() and k not in self.apps)):

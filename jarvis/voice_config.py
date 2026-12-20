@@ -57,9 +57,9 @@ def quick_action(text, planner):
         return action.kind == "web" and action.target == "https://www.youtube.com/"
     from .windows import WIN
     from pathlib import PureWindowsPath
-    if target in ("calculator", "ماشین حساب"):
+    if target in ("calculator", "ماشین حساب", "ماشینحساب"):
         exe, appid = "calc.exe", "microsoft.windowscalculator_8wekyb3d8bbwe!app"
-    elif target in ("notepad", "نوت پد"):
+    elif target in ("notepad", "نوت پد", "نوتپد"):
         exe, appid = "notepad.exe", "microsoft.windowsnotepad_8wekyb3d8bbwe!app"
     else:
         return False

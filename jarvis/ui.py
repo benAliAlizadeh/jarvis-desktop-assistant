@@ -149,10 +149,16 @@ class Window(QWidget, Organizer, Voice, Chat):
         self.entry.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute)
         self.entry.returnPressed.connect(self.submit)
         run = button(tr("Run", "اجرا"), self.submit, "primary")
+        run.setToolTip(tr("Enter runs commands first, then asks the local model if enabled.",
+                          "Enter اول فرمان را بررسی می‌کند و سؤال‌ها را به هوش محلیِ فعال می‌فرستد."))
         run.setMinimumSize(92, 32)
         self.rec = button(tr("Record", "ضبط"), self.click_record)
         self.rec.setMinimumHeight(32)
         self.ask_button = button(tr("Ask AI", "از هوش بپرس"), self.ask_model)
+        self.ask_button.setToolTip(tr("Conversation only. Use Run to open an app.",
+                                      "فقط گفت‌وگو. برای باز کردن برنامه، «اجرا» را بزن."))
+        self.entry.textChanged.connect(self.reset_ask_button)
+        self.reset_ask_button()
         page.addLayout(row(self.entry, self.rec, self.ask_button, run))
         self.samples = QWidget()
         sample_box = QVBoxLayout(self.samples)
@@ -472,7 +478,7 @@ class Window(QWidget, Organizer, Voice, Chat):
         prefs = self.memory.settings()
         self.lang = combo([("en", "English"), ("fa", "فارسی")])
         self.lang.setCurrentIndex(self.lang.findData(current()))
-        self.name = line(tr("Name", "نام"))
+        self.name = line(tr("Optional • saved in this local profile", "اختیاری، فقط در پروفایل این کاربر"))
         self.title = line(tr("Leave blank to use your name", "اگر خالی باشه با اسمت صدات می‌کنم"))
         for field, code in [(self.name, "name"), (self.title, "title")]:
             field.setMaxLength(30)
@@ -502,11 +508,12 @@ class Window(QWidget, Organizer, Voice, Chat):
 
     def apply_prefs(self):
         prefs = self.memory.settings()
-        self.greeting.setText(tr("Hello, ", "سلام ") + (prefs["title"] or prefs["name"]) + "!")
+        name = prefs["title"] or prefs["name"] or tr("friend", "دوست من")
+        self.greeting.setText(tr("Hello, ", "سلام ") + name + "!")
         self.orb.motion = self.mini.motion = prefs["motion"] == "yes"
 
     def save_prefs(self):
-        self.memory.save(language=self.lang.currentData(), name=self.name.text().strip() or tr("friend", "دوست من"), title=self.title.text().strip(),
+        self.memory.save(language=self.lang.currentData(), name=self.name.text().strip(), title=self.title.text().strip(),
                          browser=self.browser.currentData(), engine=self.engine.currentData(),
                          motion="yes" if self.motion.isChecked() else "no",
                          confirm="yes" if self.confirm.isChecked() else "no")

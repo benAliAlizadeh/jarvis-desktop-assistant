@@ -223,10 +223,10 @@ class LocalChat(unittest.TestCase):
         self.assertTrue(other.chat_enabled)
         self.assertFalse(other.v_replies.isChecked())
 
-    def test_stream_display_history_amir_and_clear(self):
+    def test_stream_display_history_persian_speech_and_clear(self):
         self.enable()
         w = self.w
-        w.amir.click()
+        w.persian_speech.click()
         self.assertTrue(w.v_replies.isChecked())
         self.assertEqual(w.v_engine.currentData(), "fa")
         w.v_wake.setChecked(True)
@@ -252,7 +252,7 @@ class LocalChat(unittest.TestCase):
             self.assertEqual(play.call_args.args[0]["text"], "سلام رفیق!")
             self.assertEqual(play.call_args.args[0]["engine"], "fa")
             w.mute_audio()
-            self.assertFalse(w.amir.isChecked())
+            self.assertFalse(w.persian_speech.isChecked())
             self.send("بیشتر بگو")
             self.wait(lambda: not w.question)
             messages = self.srv.calls[-1][1]["messages"]
@@ -273,9 +273,36 @@ class LocalChat(unittest.TestCase):
             self.srv.release.set()
             self.w.example("Open YouTube")
             self.w.ask_button.click()
+            self.assertEqual(len(self.srv.calls), 2)
+            self.assertEqual(self.w.entry.text(), "Open YouTube")
+            self.assertIn("Enter", self.w.ai_badge.text())
+            self.w.ask_button.click()
             self.wait(lambda: not self.w.question)
             self.assertEqual(launch.call_count, 1)
             self.assertEqual(self.srv.calls[-1][1]["messages"][-1]["content"], "Open YouTube")
+
+    def test_local_profile_and_calculator_during_chat(self):
+        from jarvis.commands import Action
+        self.enterContext(patch("jarvis.ui.desktop.focus", return_value=False))
+        self.enable()
+        w = self.w
+        self.db.save(name="نام آزمایشی")
+        w.entry.setText("اسمم چیه؟")
+        w.ask_button.click()
+        self.assertIn("نام آزمایشی", w.answer.text())
+        self.assertFalse(w.turns)
+        w.planner.apps["calculator"] = Action("exe", "Calculator", "calc.exe")
+        with patch.object(w, "dispatch", side_effect=lambda act, browser: act) as launch:
+            w.entry.setText("ماشین حساب رو باز کن")
+            w.ask_button.click()
+            launch.assert_not_called()
+            self.assertIn("Enter", w.ai_badge.text())
+            w.entry.returnPressed.emit()
+            self.assertEqual(launch.call_count, 1)
+            self.assertEqual(launch.call_args.args[0].target, "calc.exe")
+            self.send("ماشین‌حساب رو باز کن.")
+            self.assertEqual(launch.call_count, 2)
+            self.assertEqual(len(self.srv.calls), 2)
 
     def test_stop_and_late_data(self):
         self.enable()
@@ -337,7 +364,7 @@ class LocalChat(unittest.TestCase):
         self.enable()
         w = self.w
         with patch.object(w, "launch_audio") as play:
-            w.amir.click()
+            w.persian_speech.click()
             self.send()
             self.wait(lambda: "سلام " in w.dialogue.toPlainText())
             w.ai.timeout()

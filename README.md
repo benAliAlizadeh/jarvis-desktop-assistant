@@ -6,7 +6,7 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.5.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.5.1 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. A model reply is always plain text.
 
@@ -16,6 +16,8 @@ The text parser runs offline without an account, subscription or AI model. Searc
 2. Clone **jarvis-desktop-assistant** or extract the repository ZIP into a writable directory.
 3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
+
+In **Settings**, enter your preferred name and leave **Address me as** empty to use it. Both fields are optional and stay in the local profile. Ask “What is my name?” to check it. The voice label identifies the speech language.
 
 For a simulated run from PowerShell without a persistent profile, use the following commands. If Python 3.12 is on PATH and the launcher is unavailable, replace `py -3.12` with `python`.
 
@@ -33,7 +35,7 @@ py -3.12 main.py --plan "open youtube"
 
 ## Local voice
 
-Exit Jarvis and run **Setup-Voice.bat** once with Python 3.12 x64. Pick **1** then **1** for the smallest download, or **2** then **2** for Persian speech with Whisper Small and Piper. Start Jarvis, open **Voice** and select an installed model and language. On **Assistant**, hold **F8**, wait for **Listening**, speak and release. Review the text and press **Enter**.
+Exit Jarvis and run **Setup-Voice.bat** once with Python 3.12 x64. Pick **1** then **1** for the smallest download, or **2** then **2** for Persian speech with Whisper Small and Piper. Start Jarvis, open **Voice** and select an installed model and language. Select **Refresh devices**, choose your microphone, then click **Test mic · 3 s** and speak. Save your preferences. On **Assistant**, hold **F8**, wait for **Listening**, speak and release. Review the text and press **Enter**.
 
 The microphone starts off. Recording, spoken replies and wake detection use a separate local worker. Open the [voice guide](docs/VOICE.md) for model sizes, wake word terms, device selection and name corrections.
 
@@ -46,9 +48,9 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 
 ## Chat on this PC
 
-Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. Select **Read replies with Amir for this session** for spoken Persian. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
+Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. Select **Read replies in Persian for this session** for spoken Persian. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
 
-The regular command box still runs recognized commands first. Click **Ask AI** to send a question about a command without running it. Greetings are answered directly. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
+The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings are answered directly. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
 
 ## Try a command
 
@@ -110,13 +112,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.4.3
+## Upgrade from 0.5.0
 
-Exit Jarvis first. From a clean 0.4.3 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.5.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.4.3-to-0.5.0.patch
-git apply Jarvis-0.4.3-to-0.5.0.patch
+git apply --check Jarvis-0.5.0-to-0.5.1.patch
+git apply Jarvis-0.5.0-to-0.5.1.patch
 .\Start.bat
 ~~~
 

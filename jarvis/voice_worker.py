@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+from contextlib import ExitStack
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
                   OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -14,10 +15,38 @@ from .voice_config import MODELS, PIPER
 RATE = 16000
 BLOCK = 1280  # openWakeWord uses 80 ms windows.
 MAX_BLOCKS = 150
+TEST_BLOCKS = 38
+MIN_RMS = 180
 
 
 def send(event, **fields):
-    print(json.dumps(dict(event=event, **fields)), flush=True)
+    sys.stdout.write(json.dumps(dict(event=event, **fields)) + "\n")
+    sys.stdout.flush()
+
+
+def monitor(stop):
+    """The UI sends one byte on Finish. A broken pipe cancels the whole task."""
+    try:
+        if os.name == "nt":
+            # Never hold a blocking CRT read on stdin while audio DLLs initialize.
+            # QProcess writes the stop byte only after the listening handshake.
+            import ctypes
+            import msvcrt
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+            available = ctypes.c_ulong()
+            peek = ctypes.windll.kernel32.PeekNamedPipe
+            while not stop.wait(0.04):
+                if not peek(handle, None, 0, None, ctypes.byref(available), None):
+                    os._exit(0)
+                if available.value:
+                    stop.set()
+        elif os.read(sys.stdin.fileno(), 1):
+            stop.set()
+        else:
+            os._exit(0)
+    except Exception:
+        # Do not leave an unmonitored microphone after a control pipe failure.
+        os._exit(1)
 
 
 def devices(sd, direction):
@@ -96,17 +125,24 @@ def recognize(audio, language, folder=MODELS, model_name="base"):
     return " ".join(seg.text.strip() for seg in segments if seg.no_speech_prob < 0.75).strip()
 
 
-def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send):
+def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False):
     import numpy as np
     frames = []
+    count = 0
     heard = 0
     quiet = 0
     above = 0
+    peak = 0
     triggered = detector is not None
-    emit("armed" if triggered else "listening")
-    while not stopped.is_set() and len(frames) < MAX_BLOCKS:
+    emit("testing" if probe else "armed" if triggered else "listening")
+    while not stopped.is_set() and count < (TEST_BLOCKS if probe else MAX_BLOCKS):
         data, overflow = stream.read(block)
-        pcm = resample(np.frombuffer(data, dtype=np.int16), BLOCK)
+        pcm = np.frombuffer(data, dtype=np.int16)
+        if len(pcm) != block * channels:
+            raise OSError("Incomplete microphone input")
+        if channels > 1:
+            pcm = pcm.reshape(-1, channels).mean(axis=1).astype(np.int16)
+        pcm = resample(pcm, BLOCK)
         if detector is not None:
             score = max(detector.predict(pcm).values(), default=0)
             above = above + 1 if score >= threshold else 0
@@ -114,10 +150,13 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send):
                 detector = None
                 emit("listening")
             continue
-        frames.append(pcm.copy())
+        count += 1
+        if not probe:
+            frames.append(pcm.copy())
         rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2)))
         emit("level", value=min(100, int(rms / 32)))
-        if rms >= 180:
+        peak = max(peak, rms)
+        if rms >= MIN_RMS:
             quiet = 0
             heard += 1
         else:
@@ -125,35 +164,64 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send):
         if triggered and ((heard >= 2 and quiet >= 14) or (heard < 2 and len(frames) >= 65)):
             break
     emit("level", value=0)
+    if probe:
+        emit("tested", signal="ok" if heard >= 2 else "weak" if peak else "silent")
+        return None
     if len(frames) < 3 or heard < 2:
+        emit("silence", signal="short" if len(frames) < 3 else "weak" if peak else "silent")
         return None
     return np.concatenate(frames)
 
 
+def open_input(sd, stack, ident, info):
+    """Some drivers accept a settings check but fail when opening or starting."""
+    native = round(info["default_samplerate"]) or RATE
+    modes = [(RATE, 1), (native, 1)]
+    if info["max_input_channels"] >= 2:
+        modes.append((native, 2))
+    for rate, channels in dict.fromkeys(modes):
+        block = round(BLOCK * rate / RATE)
+        try:
+            stream = sd.RawInputStream(device=ident, channels=channels, dtype="int16",
+                                       samplerate=rate, blocksize=block)
+            # Register cleanup before start, including when the driver rejects start().
+            stack.callback(stream.close)
+            stream.start()
+            return stream, block, channels
+        except sd.PortAudioError as exc:
+            stack.close()
+            last = exc
+    raise last
+
+
 def capture(job, stopped):
+    send("stage", step="driver")
     import sounddevice as sd
-    detector = wake_model() if job["op"] == "wake" else None
-    ident = pick(devices(sd, "input"), job.get("mic"))
-    rate = RATE
+    import numpy  # Finish importing before opening a live input stream.
+    detector = None
+    if job["op"] == "wake":
+        send("stage", step="wake")
+        detector = wake_model()
+    send("stage", step="input")
     try:
-        sd.check_input_settings(device=ident, channels=1, dtype="int16", samplerate=RATE)
-    except sd.PortAudioError:
-        rate = int(sd.query_devices(ident, "input")["default_samplerate"])
-    block = round(BLOCK * rate / RATE)
-    if stopped.is_set():
-        send("silence")
+        ident = pick(devices(sd, "input"), job["mic"]) if job.get("mic") else None
+        info = sd.query_devices(ident, "input")
+    except (ValueError, sd.PortAudioError):
+        send("error", step="input")
         return
-    with sd.RawInputStream(device=ident, channels=1, dtype="int16", samplerate=rate, blocksize=block) as stream:
-        audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100)
+    send("stage", step="open")
+    with ExitStack() as stack:
+        stream, block, channels = open_input(sd, stack, ident, info)
+        audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100,
+                        emit=send, channels=channels, probe=job["op"] == "probe")
     if audio is None:
-        send("silence")
         return
     send("decoding")
     result = recognize(audio, job["lang"], model_name=job["model"])
     if result:
         send("result", text=result[:500])
     else:
-        send("silence")
+        send("silence", signal="unclear")
 
 
 def synthesize(text, language, speed, folder=MODELS):
@@ -226,16 +294,9 @@ def main():
     op = job["op"]
     if op == "devices":
         enumerate_devices()
-    elif op in ("listen", "wake"):
+    elif op in ("listen", "wake", "probe"):
         stop = threading.Event()
-
-        def control():
-            # EOF means the UI went away. Do not leave a detached mic running.
-            if not os.read(sys.stdin.fileno(), 1):
-                os._exit(0)
-            stop.set()
-
-        threading.Thread(target=control, daemon=True).start()
+        threading.Thread(target=monitor, args=(stop,), daemon=True).start()
         capture(job, stop)
     elif op == "speak":
         speak(job)
