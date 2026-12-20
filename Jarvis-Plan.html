@@ -21,7 +21,7 @@ footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap
 <main>
 <header><span class="muted">دستیار دوزبانهٔ ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><button id="lang">English</button><span class="brand"><i class="dot"></i> JARVIS</span></header>
 <h1>برنامهٔ توسعهٔ جارویس</h1>
-<p class="muted">نسخهٔ <bdi>0.5.4</bdi> انتخاب سرویس محلی و ابزار مقایسهٔ مدل‌ها را اضافه می‌کند. آزمون واقعی پردازنده هنوز باقی است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
+<p class="muted">نسخهٔ <bdi>0.6.0</bdi> هوش آنلاین اختیاری و بازبینی هر ارسال را اضافه می‌کند. تیک‌های پیش‌فرض نشان‌دهندهٔ پیاده‌سازی‌اند. تست دستگاه واقعی و سرویس‌های زنده هنوز باقی است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
 <article>
 <div class="actions"><strong id="summary"></strong><div class="buttons"><button id="todo" aria-pressed="false">فقط کارهای باقی‌مانده</button><button onclick="window.print()">چاپ یا PDF</button></div></div>
 <progress id="bar" max="100" value="0"></progress>
@@ -197,7 +197,7 @@ let state={},filter=false;
 const selectors=["header .muted","h1","main>p.muted","#todo","button[onclick]","#saved","main>p:not(.muted)","th:first-child","th:nth-child(2)","th:last-child","footer p:first-child","footer p:last-child"];
 const places=selectors.map(x=>document.querySelector(x));
 const originals=places.map(x=>x.textContent);
-const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Version 0.5.4 adds a local provider picker and a CPU comparison tool. The hardware test remains open. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
+const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Version 0.6.0 adds optional online requests with review. Default checks track implementation. Hardware and live provider checks are still open. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
 function warning(){failed=true;el('saved').textContent=!fa?"Local storage unavailable. Print to keep a copy.":'ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
 try{
  let old=Object.keys(localStorage).filter(k=>/^Jarvis.+-plan-1$/.test(k)&&k!==store);
@@ -217,7 +217,7 @@ function render(){
  let done=0;
  tasks.forEach((text,j)=>{
   const id=i+"."+j,box=document.createElement("input"),label=document.createElement("label");
-  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5)||(i===2&&j<6)||(i===3&&j<5)||(i===4&&(j===0||(j>=2&&j<=5))));total++;
+  box.type="checkbox";box.checked=state[id]??((i===0&&j<8)||(i===1&&j<5)||(i===2&&j<6)||(i===3&&j<5)||(i===4&&(j===0||(j>=2&&j<=5)))||(i===5&&j<6));total++;
   if(box.checked){count++;done++;if(filter)return}
   box.onchange=()=>{state[id]=box.checked;try{localStorage.setItem(store,JSON.stringify(state))}catch{warning()}render()};
   label.append(box,document.createTextNode(text));work.append(label);

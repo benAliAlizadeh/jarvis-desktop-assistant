@@ -2,7 +2,7 @@
 
 Use a trusted source for the program, dependencies and patches. A manifest can detect mismatches but cannot authenticate its author. Run with ordinary user permissions. Review what each executable or Start menu shortcut does before launching it.
 
-Profiles and routine contents are private, local and unencrypted. Do not put secrets in commands. The browser can use existing accounts, remember queries and connect to websites. The Ollama check uses the local HTTP endpoint only. The program does not use an AI account.
+Profiles and routine contents are private, local and unencrypted. Do not put secrets in commands. The browser can use existing accounts, remember queries and connect to websites. The Ollama check uses the local HTTP endpoint only. Offline commands and local chat do not need an online AI account.
 
 For a sensitive issue, use GitHub private vulnerability reporting when enabled or request a private reporting channel without posting details. Do not post credentials, databases, private patches, full window titles, dumps, local paths or unredacted screenshots.
 
@@ -17,3 +17,9 @@ Local AI is off until enabled. Jarvis connects directly to 127.0.0.1 on port 114
 The local model receives the language instruction, submitted question and bounded recent turns. It receives no automatic dump of profile data, audio or launch history. Jarvis keeps conversation text in memory only. Chat replies are displayed as plain text. They never run as commands. **Ask with note** sends one selected note only after approval. The reply may quote it. The default voice mode reads replies to confirmed voice input and can be turned off. The setting persists. Audio replies can be overheard. Review a voice transcript before sending. Use **Ask AI** to discuss a command without triggering the regular command handler.
 
 **Suggest action** uses a separate classification request for unknown text. Jarvis accepts one identifier from a fixed list. The model supplies no command arguments, URLs or executable paths. Review the local destination and confirm before execution. A saved shortcut can run on later uses of its phrase under the usual launch settings. Save only trusted destinations.
+
+## Optional online requests
+
+The separate [Online AI window](docs/ONLINE.md) starts with permission off. Check the exact HTTPS destination, model and request body before each send. Only use dedicated API keys and trusted providers. Jarvis never uses a browser session for inference. A custom endpoint receives the key you assign to it and may forward data. No automatic fallback runs when a service fails. Remote answers cannot authorize actions.
+
+Windows Credential Manager holds saved keys for the current user. Other programs with user access may read them. Jarvis keeps prompts and results out of its SQLite databases and hides raw provider errors. Never include secrets in model IDs or URLs. The separate online.sqlite3 contains unencrypted settings, available credit and reservations. Profile restore does not reset them. Provider retention and actual charges are independent of local storage and estimates. Protect your account with provider-side restrictions.

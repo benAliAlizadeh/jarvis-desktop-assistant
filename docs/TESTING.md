@@ -54,7 +54,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.5.3 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.5.4 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
 4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
@@ -70,3 +70,10 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 12. With LM Link disabled, run LM Studio locally. Enable the session token if required. Check a streamed reply, an approved note, voice output and model unload. Switch services while an answer is pending. Confirm no late text arrives, history clears, both model preferences survive a restart, the token is forgotten and offline commands still work.
 
 The automated suite uses an HTTP fixture bound to a random loopback port. It cannot measure the installed model's speed, Windows audio or microphone quality.
+
+## Online AI in 0.6.0
+
+1. Open a disposable profile with local chat off. Confirm a local greeting works. Open Online AI and confirm sending is disabled. Use draft, close, reopen and verify empty fields, permission off and the original command bar unchanged.
+2. Use the offline test suite for provider payloads, redirects, credit, failures, cancellations, approval changes, fallback, vault calls and audio. Test Windows Credential Manager separately with a disposable key. Remove the key before removing the last model. Keep secrets out of issue reports.
+3. For an optional live test with a restricted account, use a short non-sensitive message. Check the preview and cancel it. Verify zero reservation. Only send if the request and cost are acceptable. Check the resulting plain text, reservation and provider dashboard. A failed primary request must never call the backup without fresh approval.
+4. On Windows, check online speech only with an authorized test voice. Verify default output, Stop, Replay without rebilling and closing during playback. Leave the window closed for local microphone, wake and Piper tests. Verify that no new key, profile, recording or ledger file appears in Git.

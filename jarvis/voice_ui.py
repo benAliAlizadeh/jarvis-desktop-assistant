@@ -659,6 +659,8 @@ class Voice:
         self.op = ""
 
     def mute_audio(self):
+        if getattr(self, "online_dialog", None) is not None:
+            self.online_dialog.stop()
         self.v_wake.setChecked(False)
         self.v_auto.setChecked(False)
         self.abort_job()

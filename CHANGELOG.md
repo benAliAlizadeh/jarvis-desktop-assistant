@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Optional online requests
+
+- Added a separate, permission-gated window for questions, summaries, rewriting, translation and ElevenLabs speech. Local commands and conversations keep their existing behavior.
+- Added per-task primary and backup model choices for eight text services and compatible HTTPS endpoints. Every request has its own preview and approval. Keys use Windows Credential Manager.
+- Added manual rates, daily credit confirmation, local spending limits and persistent estimates. Failed attempts keep their reservation. See the [online guide](docs/ONLINE.md) for setup and limitations.
+
+نسخهٔ ۰٫۶٫۰ پنجرهٔ جداگانهٔ «هوش آنلاین» را برای کارهای متنی و خواندن متن اضافه می‌کند. ارسال در ابتدا خاموش است. هر ارسال و هر جایگزین به تأیید جدا نیاز دارد. کلیدها در ویندوز ذخیره می‌شوند. تعرفه و اعتبار دستی‌اند و سقف هزینه برآوردی است.
+
 ## 0.5.4 — Local model choice and CPU comparison
 
 - Added LM Studio on loopback with an explicit model picker, streamed conversation, structured suggestions, unload and optional session token. Each provider remembers its own model. Changing providers clears the chat and cancels pending requests.

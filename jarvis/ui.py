@@ -77,7 +77,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         layout.addWidget(self.stop_button)
         QShortcut(QKeySequence("Escape"), self, activated=self.stop_current)
         self.status = label(tr("Ready", "آماده"), "tiny")
-        layout.addLayout(row(self.status, None, label(tr("Local commands   •   No cloud AI", "پردازش محلی   •   بدون هوش ابری"), "tiny"),
+        layout.addLayout(row(self.status, None, label(tr("Local mode   •   Online AI is separate", "پردازش محلی   •   هوش آنلاین جداگانه است"), "tiny"),
                              None, label("v" + VERSION, "tiny")))
         self.mini = Orb(88, True)
         self.mini.setToolTip(tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
@@ -181,8 +181,43 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                            button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None,
                            self.suggest_btn, self.note_btn, self.summary_btn))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
-        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, None,
+        self.online_dialog = None
+        self.online_btn = button(tr("Online AI", "هوش آنلاین"), self.open_online)
+        self.online_btn.setEnabled(not self.demo)
+        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.online_btn, None,
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
+
+    def open_online(self):
+        if self.demo or self.online_dialog is not None:
+            return
+        if (self.active or self.question or
+                (self.audio and (self.op != "wake" or self.phase not in ("armed", "loading")))):
+            self.status.setText(tr("Finish the current task first.", "ابتدا کار فعلی را تمام کن."))
+            return
+        import sqlite3
+        from .cloud_api import Blocked
+        from .cloud_budget import Budget
+        from .cloud_ui import CloudDialog
+        if self.op == "wake":
+            self.abort_job()
+            self.set_phase("idle")
+        self.later_wake.stop()
+        budget = None
+        try:
+            path = self.memory.path.with_name("online.sqlite3") if self.memory.path else ":memory:"
+            budget = Budget(path)
+            self.online_dialog = CloudDialog(self, budget)
+            self.online_dialog.exec()
+        except (sqlite3.Error, OSError, ValueError, TypeError, Blocked):
+            self.status.setText(tr("Cannot open online settings.", "تنظیمات آنلاین در دسترس نیست."))
+        finally:
+            if self.online_dialog is not None:
+                self.online_dialog.shutdown()
+                self.online_dialog.deleteLater()
+                self.online_dialog = None
+            if budget is not None:
+                budget.close()
+            self.maybe_resume()
 
     def open_book(self, tab):
         self.go(5)
@@ -782,6 +817,8 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.hide()
 
     def closeEvent(self, event):
+        if self.online_dialog is not None:
+            self.online_dialog.reject()
         self.ai.cancel()
         self.services["studio"].set_token("")
         self.close_voice()

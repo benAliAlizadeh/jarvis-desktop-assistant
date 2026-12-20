@@ -1,6 +1,6 @@
 # Local model servers for Windows
 
-## Local AI in Jarvis 0.5.4
+## Local AI in Jarvis 0.6.0
 
 If the Instruct model already works in PowerShell, go straight to **Local AI** in Jarvis. Turn on **Enable local conversations**. The choice is saved immediately. **Refresh models** rechecks Ollama and preloads the selected model. Choose an installed text model in the list. The default is qwen3:4b-instruct. The qwen3:4b thinking model can spend much more time generating a reply. Changing models clears the chat and preserves reminders, preferences and shortcuts.
 
@@ -16,6 +16,8 @@ If the Instruct model already works in PowerShell, go straight to **Local AI** i
 ## Compare on CPU
 
 Open **Local AI**, enable conversations and choose Ollama. Use **Compare on CPU** to select an installed model or a pair. For an optional smaller model, run `ollama pull qwen3:1.7b` in PowerShell and refresh. [The model page](https://ollama.com/library/qwen3:1.7b) lists the download. Jarvis never pulls models itself.
+
+If a new PowerShell window cannot find Ollama after installation in its default per-user folder, run `& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" list`. Replace `list` with `pull qwen3:1.7b` only if needed. This uses the installed executable directly and leaves PATH unchanged.
 
 - Each model receives an empty warm-up request and then two separate fixed Persian questions about a greeting and the sky. No history, notes or voice recordings are included. The test uses a 4096-token context, temperature zero, seed 42, a 192-token output limit and a two-minute idle request. The [Qwen3 short-answer hint](https://huggingface.co/Qwen/Qwen3-1.7B) is also used for recognized hybrid Ollama tags in normal chat. A model can ignore it.
 - **First text** measures wall time until visible text. **Total** covers the full question, including its inventory check. These times exclude the separate warm-up and speech. Generation speed uses Ollama's [output token count and evaluation duration](https://docs.ollama.com/api/usage). A dash indicates missing timing data.
@@ -71,7 +73,7 @@ ollama stop qwen3:4b-instruct
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-## هوش محلی در نسخهٔ ۰٫۵٫۴
+## هوش محلی در نسخهٔ ۰٫۶٫۰
 
 اگر مدل Instruct را از قبل داری، مستقیم به «هوش محلی» برو. «فعال کردن گفت‌وگوی محلی» را روشن کن. گزینهٔ پیش‌فرض qwen3:4b-instruct است. مدل qwen3:4b برای فکر کردن زمان بیشتری صرف می‌کند. مدل را می‌توانی از فهرست مدل‌های نصب‌شده عوض کنی. انتخابت همان لحظه ذخیره می‌شود.
 
@@ -87,6 +89,8 @@ ollama stop qwen3:4b-instruct
 ## مقایسه روی CPU
 
 در «هوش محلی» سرویس Ollama را انتخاب کن و «مقایسه روی CPU» را بزن. می‌توانی یک مدل را به‌تنهایی آزمایش کنی. برای مقایسه با مدل کوچک‌تر، در صورت تمایل دستور `ollama pull qwen3:1.7b` را در پاورشل اجرا کن و «تازه‌سازی» را بزن. دانلود مدل اختیاری است.
+
+اگر پاورشل جدید دستور ollama را نمی‌شناسد و نصب در پوشهٔ پیش‌فرض کاربر است، دستور `& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" list` را اجرا کن. فقط در صورت نیاز به دانلود، به‌جای `list` عبارت `pull qwen3:1.7b` را بگذار. این روش PATH را تغییر نمی‌دهد.
 
 - هر مدل جداگانه آماده می‌شود و دو سؤال فارسی یکسان می‌گیرد. گفت‌وگو، یادداشت‌ها و فایل صوتی ارسال نمی‌شوند. حداکثر خروجی هر پرسش ۱۹۲ توکن است. برای مدل‌های ترکیبی شناخته‌شدهٔ Qwen3 در Ollama از راهنمای `/no_think` در آزمون و چت استفاده می‌شود. ممکن است مدل آن را نادیده بگیرد.
 - «اولین متن» زمان رسیدن اولین بخش قابل مشاهده و «کل» زمان پاسخ کامل با بررسی فهرست مدل‌هاست. آماده‌سازی اولیه و پخش صدا جدا هستند. سرعت تولید از آمار Ollama محاسبه می‌شود. خط تیره یعنی آمار کافی وجود ندارد.
