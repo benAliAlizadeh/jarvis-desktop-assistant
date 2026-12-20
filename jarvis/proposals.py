@@ -57,7 +57,7 @@ class Proposals:
             self.offer(action.label, text, self.voice_turn)
         elif action.kind != "unknown":
             self.ai_notice(tr("Recognized command. Use Run.", "فرمان شناخته شد. برای اجرای آن «اجرا» را بزن."))
-        else:
+        elif self.has_model():
             self.dismiss_proposal()
             self.stop_playback()
             self.question, self.chat_voice = text, self.voice_turn

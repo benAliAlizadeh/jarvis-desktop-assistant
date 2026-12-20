@@ -6,9 +6,9 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.5.3 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.5.4 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
-The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
+The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
 ## Quick start
 
@@ -16,6 +16,8 @@ The text parser runs offline without an account, subscription or AI model. Searc
 2. Clone [jarvis-desktop-assistant](https://github.com/benAliAlizadeh/jarvis-desktop-assistant) or extract the repository ZIP into a writable directory.
 3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
+
+From the project directory in PowerShell, run `.\Start.bat`. It starts a separate window and returns to the prompt. If no window appears, check the tray and exit any existing copy. Run `.\Start.bat --debug` to see startup errors in the terminal. Review any output for private paths before sharing it.
 
 In **Settings**, enter your preferred name and leave **Address me as** empty to use it. Both fields are optional and stay in the local profile. Ask “What is my name?” to check it. The voice label identifies the speech language.
 
@@ -52,9 +54,17 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 
 Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. For all replies in Persian, select **Read all replies with Persian Piper** if the voice is installed. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
 
-The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and requests a 30-minute idle period. Change it under **Keep loaded** or choose **Unload model**. Microphone permissions reset on exit.
+The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The Ollama model loads in the background at startup when enabled and requests a 30-minute idle period. Change it under **Keep loaded** or choose **Unload model**. Microphone permissions reset on exit.
 
 Try “I want to code” or “It's too loud”. Jarvis shows the proposed action first. Review the target before confirming. Use **Suggest action** on other ambiguous text to ask the local model for a suggestion. **Save as shortcut** offers a separate confirmation for installed apps. **Summarize** uses recent exchanges. **Ask with note** lets you select and approve one note for one question. [Setup, privacy and checks](docs/OLLAMA.md)
+
+### Compare local models
+
+In **Local AI**, select **Ollama → Compare on CPU**. Run a single installed model or choose two different models. The test uses two fixed Persian questions. Inspect the answers, first visible text time, total time, generation speed and memory reported by Ollama. The active chat model stays selected.
+
+For **LM Studio**, disable LM Link for on-device processing, start the local server on port 1234 and select a downloaded model under **Local AI**. Each provider remembers its model. Switching clears the conversation. See [local services and CPU tests](docs/OLLAMA.md#compare-on-cpu).
+
+![Local AI settings and CPU comparison button](docs/local-ai.png)
 
 ## Try a command
 
@@ -117,13 +127,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.5.2
+## Upgrade from 0.5.3
 
-Exit Jarvis first. From a clean 0.5.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.5.3 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.5.2-to-0.5.3.patch
-git apply Jarvis-0.5.2-to-0.5.3.patch
+git apply --check Jarvis-0.5.3-to-0.5.4.patch
+git apply Jarvis-0.5.3-to-0.5.4.patch
 .\Start.bat
 ~~~
 

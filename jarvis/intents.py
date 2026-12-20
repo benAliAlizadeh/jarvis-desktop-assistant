@@ -53,7 +53,10 @@ def parse_intent(raw):
             or data.get("tool_calls") or not isinstance(msg, dict) or msg.get("role") != "assistant"
             or msg.get("tool_calls") or is_remote(msg)):
         raise ValueError("Incomplete suggestion")
-    text = msg.get("content")
+    return intent_value(msg.get("content"))
+
+
+def intent_value(text):
     if not isinstance(text, str) or len(text) > 128:
         raise ValueError("Invalid suggestion")
 

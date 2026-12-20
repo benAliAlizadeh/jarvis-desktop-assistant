@@ -1,6 +1,6 @@
-# Local Ollama setup for Windows
+# Local model servers for Windows
 
-## Local AI in Jarvis 0.5.3
+## Local AI in Jarvis 0.5.4
 
 If the Instruct model already works in PowerShell, go straight to **Local AI** in Jarvis. Turn on **Enable local conversations**. The choice is saved immediately. **Refresh models** rechecks Ollama and preloads the selected model. Choose an installed text model in the list. The default is qwen3:4b-instruct. The qwen3:4b thinking model can spend much more time generating a reply. Changing models clears the chat and preserves reminders, preferences and shortcuts.
 
@@ -10,8 +10,24 @@ If the Instruct model already works in PowerShell, go straight to **Local AI** i
 - Try “I need to do some math” with Enter. Jarvis offers a local preview even when chat is off. **Suggest action** tries local rules first. For unrecognized input it asks the selected local model to classify the current message, without chat history. Only one recognized identifier can reach review. Jarvis supplies the destination from installed apps or its built-in actions and prompts for missing details. Use **Cancel** or edit the input to discard a proposal. Saved shortcuts need their own approval and follow normal shortcut rules on future use.
 - **Summarize** uses the most recent complete exchanges that fit the chat budget. **Ask with note** ranks notes locally by shared words. Review the question and one selected note before a single local request. These special replies appear on screen but do not become context for future questions. Start a new chat to clear them.
 - Local chat starts disabled. When enabled, Jarvis preloads the chosen model with an empty request at startup. The idle time requested on subsequent requests is 5, 15, 30 (default) or 60 minutes. Ollama can release the model earlier. **Unload model** explicitly requests immediate release and may affect other local apps. A new question reloads the model. Turning off chat cancels requests and preserves the shared server's idle policy.
-- The chat client uses only 127.0.0.1 on port 11434, no proxies, redirects, cloud tags, automatic downloads or external tools. Use a trusted local Ollama installation. The assistant sends the current message, a short language instruction and up to four previous complete pairs within a character budget. There is no automatic access to notes, files, reminders or launch history. Jarvis keeps chat text out of the database. Use the local-only Ollama setting below for server-wide policy.
+- The Ollama client uses only 127.0.0.1 on port 11434, no proxies, redirects, cloud tags, automatic downloads or external tools. Use a trusted local Ollama installation. The assistant sends the current message, a short language instruction and up to four previous complete pairs within a character budget. There is no automatic access to notes, files, reminders or launch history. Jarvis keeps chat text out of the database. Use the local-only Ollama setting below for server-wide policy.
 - No cloud credentials are needed. Web commands and first-time software and model downloads are separate. Demo mode disables chat. Stop Ollama to test offline commands, then reopen Ollama and select **Refresh models**. The Check-Ollama.bat utility lists supported example tags without loading a model or sending a prompt.
+
+## Compare on CPU
+
+Open **Local AI**, enable conversations and choose Ollama. Use **Compare on CPU** to select an installed model or a pair. For an optional smaller model, run `ollama pull qwen3:1.7b` in PowerShell and refresh. [The model page](https://ollama.com/library/qwen3:1.7b) lists the download. Jarvis never pulls models itself.
+
+- Each model receives an empty warm-up request and then two separate fixed Persian questions about a greeting and the sky. No history, notes or voice recordings are included. The test uses a 4096-token context, temperature zero, seed 42, a 192-token output limit and a two-minute idle request. The [Qwen3 short-answer hint](https://huggingface.co/Qwen/Qwen3-1.7B) is also used for recognized hybrid Ollama tags in normal chat. A model can ignore it.
+- **First text** measures wall time until visible text. **Total** covers the full question, including its inventory check. These times exclude the separate warm-up and speech. Generation speed uses Ollama's [output token count and evaluation duration](https://docs.ollama.com/api/usage). A dash indicates missing timing data.
+- The test requests CPU inference. Check the processor reported after each model's questions. Jarvis labels CPU only when the [running model entry](https://docs.ollama.com/api/ps) reports zero video memory. The displayed size describes the loaded model. Peak process memory is measured separately by the operating system. GPU or unknown results do not establish a CPU comparison. Loading and idle settings can affect other clients of this Ollama server.
+- Read both answers before choosing a model. An incomplete answer cannot establish quality. **Stop** cancels the remaining requests. **Copy results** places the report on your clipboard. The results are discarded when you close this window. Choose the model you prefer in Local AI.
+
+## LM Studio
+
+1. Use a trusted installation supporting the [v1 model inventory](https://lmstudio.ai/docs/developer/rest/list). Download a GGUF or MLX language model in LM Studio. Turn off [LM Link](https://lmstudio.ai/docs/developer/core/lmlink) for on-device work. A server listening locally can still delegate inference to another machine.
+2. Start the server in Developer on port 1234. In Jarvis choose **Local AI → LM Studio**, enable chat and refresh. Select a model explicitly. If the server requires [authentication](https://lmstudio.ai/docs/developer/core/authentication), enter a local API token under **Session token**. An empty value forgets it. It also clears when you change providers, disable chat or quit. Never paste it in chat or commit it.
+3. The model list refreshes without loading a second copy. With [just-in-time loading](https://lmstudio.ai/docs/developer/core/ttl-and-auto-evict) enabled, the first prompt can load a model. The idle duration is a request for such loads. For manual loading use LM Studio. If multiple instances exist, keep one before continuing. **Unload model** targets the one loaded instance and may affect other clients.
+4. Chat, voice replies, summaries and approved notes use the selected service. **Suggest action** requires [structured output](https://lmstudio.ai/docs/developer/openai-compat/structured-output). An unsupported reply cannot launch anything. Switching providers clears the current conversation. There is no automatic fallback.
 
 ## Recover an interrupted Windows installer
 
@@ -55,7 +71,7 @@ ollama stop qwen3:4b-instruct
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-## هوش محلی در نسخهٔ ۰٫۵٫۳
+## هوش محلی در نسخهٔ ۰٫۵٫۴
 
 اگر مدل Instruct را از قبل داری، مستقیم به «هوش محلی» برو. «فعال کردن گفت‌وگوی محلی» را روشن کن. گزینهٔ پیش‌فرض qwen3:4b-instruct است. مدل qwen3:4b برای فکر کردن زمان بیشتری صرف می‌کند. مدل را می‌توانی از فهرست مدل‌های نصب‌شده عوض کنی. انتخابت همان لحظه ذخیره می‌شود.
 
@@ -67,6 +83,25 @@ ollama stop qwen3:4b-instruct
 - با روشن بودن هوش محلی، جارویس در شروع کار مدل را با یک درخواست خالی آماده می‌کند. از درخواست بعدی، مدت نگهداری انتخابی ۵، ۱۵، ۳۰ یا ۶۰ دقیقه است. مقدار اولیه ۳۰ دقیقه است. اگر حافظه کم باشد ممکن است Ollama مدل را زودتر آزاد کند. «آزادسازی حافظهٔ مدل» ممکن است بر سایر برنامه‌ها اثر بگذارد. با سؤال بعدی مدل دوباره بارگیری می‌شود. خاموش کردن چت، زمان آزادسازی سرویس مشترک را تغییر نمی‌دهد.
 - فقط پیام فعلی، دستور کوتاه پاسخ‌گویی و حداکثر چهار پرسش و پاسخ کامل اخیر تا سقف طول تعیین‌شده وارد گفت‌وگو می‌شوند. جارویس مکالمه را در بانک اطلاعاتی ذخیره نمی‌کند. «گفت‌وگوی جدید»، تغییر مدل، خاموش کردن هوش محلی و خروج کامل، مکالمه را از جارویس پاک می‌کند. مخفی کردن پنجره کنار ساعت مکالمه را نگه می‌دارد.
 - مدل‌ها باید روی همین دستگاه نصب باشند. چت از پراکسی، تغییر مسیر، مدل‌های ابری و دانلود خودکار استفاده نمی‌کند. برای محدود کردن خود سرویس Ollama هم بخش ۴ را ببین. اگر سرویس در دسترس نبود، Ollama را باز کن و «بررسی مدل‌ها» را بزن. در این فاصله فرمان‌های بومی همچنان کار می‌کنند.
+
+## مقایسه روی CPU
+
+در «هوش محلی» سرویس Ollama را انتخاب کن و «مقایسه روی CPU» را بزن. می‌توانی یک مدل را به‌تنهایی آزمایش کنی. برای مقایسه با مدل کوچک‌تر، در صورت تمایل دستور `ollama pull qwen3:1.7b` را در پاورشل اجرا کن و «تازه‌سازی» را بزن. دانلود مدل اختیاری است.
+
+- هر مدل جداگانه آماده می‌شود و دو سؤال فارسی یکسان می‌گیرد. گفت‌وگو، یادداشت‌ها و فایل صوتی ارسال نمی‌شوند. حداکثر خروجی هر پرسش ۱۹۲ توکن است. برای مدل‌های ترکیبی شناخته‌شدهٔ Qwen3 در Ollama از راهنمای `/no_think` در آزمون و چت استفاده می‌شود. ممکن است مدل آن را نادیده بگیرد.
+- «اولین متن» زمان رسیدن اولین بخش قابل مشاهده و «کل» زمان پاسخ کامل با بررسی فهرست مدل‌هاست. آماده‌سازی اولیه و پخش صدا جدا هستند. سرعت تولید از آمار Ollama محاسبه می‌شود. خط تیره یعنی آمار کافی وجود ندارد.
+- وقتی سرویس مقدار حافظهٔ ویدئویی را صفر گزارش کند، برچسب CPU نمایش داده می‌شود. عدد حافظه اندازهٔ مدل بارگذاری‌شده است. اگر GPU یا پردازندهٔ نامشخص دیدی، نتیجه را آزمون قطعی پردازنده حساب نکن. بارگذاری ممکن است روی برنامه‌های دیگری که از Ollama استفاده می‌کنند اثر بگذارد.
+- متن هر دو جواب را هم بررسی کن. برای نگه داشتن گزارش قبل از بستن پنجره «کپی نتایج» را بزن. آزمون مدل پیش‌فرض را عوض نمی‌کند. انتخاب مدل با خودت است.
+
+## استفاده از LM Studio
+
+۱. برای اجرای پردازش روی همین رایانه، LM Link را خاموش کن. یک مدل زبانی را در LM Studio نصب کن و سرور محلی را در بخش Developer روی پورت ۱۲۳۴ روشن کن. نسخهٔ سرویس باید فهرست مدل‌ها را از مسیر `/api/v1/models` ارائه کند.
+
+۲. در بخش «هوش محلی» سرویس LM Studio را انتخاب کن، گفتگو را روشن کن و «بررسی مدل‌ها» را بزن. اگر احراز هویت فعال است، توکن محلی را در «توکن نشست» وارد کن. با ثبت مقدار خالی، تغییر سرویس، خاموش کردن گفتگو یا خروج از برنامه، توکن پاک می‌شود. توکن را داخل چت ننویس.
+
+۳. مدل را انتخاب کن. اگر بارگیری خودکار فعال باشد، اولین درخواست مدل را آماده می‌کند. زمان نگهداری برای این بارگیری درخواست می‌شود. در حالت دستی ابتدا مدل را در LM Studio باز کن. برای آزادسازی حافظه باید حداکثر یک نمونه از آن مدل فعال باشد.
+
+۴. انتخاب سرویس و مدل حفظ می‌شود. تغییر سرویس، متن گفت‌وگو را پاک می‌کند. هنگام خطا، پیام به سرویس دیگر منتقل نمی‌شود. «پیشنهاد فرمان» نیاز به پشتیبانی مدل از خروجی ساختاریافته دارد.
 
 ## ادامهٔ دانلود نصاب ویندوز
 

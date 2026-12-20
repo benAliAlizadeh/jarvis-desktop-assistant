@@ -85,6 +85,7 @@ class AnswerStream:
     """Incremental NDJSON, including split UTF-8 bytes and in-band think markers."""
     def __init__(self):
         self.buffer = b""
+        self.metrics = {}
         self.text = self.pending = ""
         self.thinking = self.done = self.truncated = False
 
@@ -134,6 +135,8 @@ class AnswerStream:
                 raise ValueError("Invalid content")
             part.encode("utf-8")
             self.done = item["done"]
+            if self.done:
+                self.metrics = {k: item.get(k) for k in ("eval_count", "eval_duration", "load_duration")}
             self.truncated = item.get("done_reason") == "length"
             self.text += self.visible(part, self.done)
             if len(self.text) > MAX_ANSWER:

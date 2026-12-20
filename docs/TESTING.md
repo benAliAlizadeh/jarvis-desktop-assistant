@@ -54,7 +54,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.5.2 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.5.3 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
 4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
@@ -64,5 +64,9 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 7. With chat off, try “می‌خوام یه حساب کتابی بکنم”. Cancel, edit the text and test a confirmed launch separately. Check that “فردا باید به بانک برم” opens an unsaved draft for tomorrow only after approval. With chat enabled, try an ambiguous request with **Suggest action** and check that no app opens before approval.
 8. Ask two questions, summarize, then try **Ask with note** with a disposable note. Cancel once and check that the input remains. Confirm once. Start a new chat and check that text and replay are cleared.
 9. Choose a 5-minute idle period and ask another question. Verify with `ollama ps`. When other clients are idle, try **Unload model**, check the process list again and ask a new question.
+
+10. On Windows, check that `.\Start.bat` opens a separate window. Quit fully. Check that `.\Start.bat --debug` keeps the console attached until exit.
+11. Compare qwen3:4b-instruct and qwen3:1.7b with Ollama if both are installed. Record first text, wall time, tokens per second, reported model size and CPU placement. Check the actual Persian answers for brevity, natural wording and factual accuracy. Repeat once with other applications idle. Stop a run and verify that the normal chat model and history are unchanged.
+12. With LM Link disabled, run LM Studio locally. Enable the session token if required. Check a streamed reply, an approved note, voice output and model unload. Switch services while an answer is pending. Confirm no late text arrives, history clears, both model preferences survive a restart, the token is forgotten and offline commands still work.
 
 The automated suite uses an HTTP fixture bound to a random loopback port. It cannot measure the installed model's speed, Windows audio or microphone quality.

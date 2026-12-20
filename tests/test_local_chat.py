@@ -159,15 +159,19 @@ class Policy(unittest.TestCase):
         d = self.enterContext(tempfile.TemporaryDirectory())
         db = Memory(Path(d) / "profile.db")
         self.addCleanup(db.close)
-        db.save(ai_enabled="yes", ai_model="other:4b", speech_mode="all", ai_keep="60m")
+        db.save(ai_enabled="yes", ai_model="other:4b", ai_provider="studio", lm_model="test",
+                speech_mode="all", ai_keep="60m")
         other = Path(d) / "old.db"
         db.backup(other)
-        db.save(ai_enabled="no", ai_model=DEFAULT_MODEL, speech_mode="off", ai_keep="15m")
+        db.save(ai_enabled="no", ai_model=DEFAULT_MODEL, ai_provider="ollama", lm_model="keep",
+                speech_mode="off", ai_keep="15m")
         db.restore(other)
         self.assertEqual(db.settings()["ai_enabled"], "no")
         self.assertEqual(db.settings()["ai_model"], DEFAULT_MODEL)
         self.assertEqual(db.settings()["speech_mode"], "off")
         self.assertEqual(db.settings()["ai_keep"], "15m")
+        self.assertEqual(db.settings()["ai_provider"], "ollama")
+        self.assertEqual(db.settings()["lm_model"], "keep")
 
     def test_voice_cleaning(self):
         self.assertEqual(spoken_answer("**خوبم** 😊 ~~~code~~~ https://example.org/"), "خوبم")

@@ -783,6 +783,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
 
     def closeEvent(self, event):
         self.ai.cancel()
+        self.services["studio"].set_token("")
         self.close_voice()
         self.due_timer.stop()
         self.prune_timer.stop()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.4 — Local model choice and CPU comparison
+
+- Added LM Studio on loopback with an explicit model picker, streamed conversation, structured suggestions, unload and optional session token. Each provider remembers its own model. Changing providers clears the chat and cancels pending requests.
+- Added an on-demand Ollama comparison with two fixed Persian questions, response times, throughput, reported model memory, processor placement and a copyable report. Real laptop measurements are still needed.
+- Added the Qwen3 hybrid short-answer hint and a foreground startup mode for PowerShell diagnostics.
+
+نسخهٔ ۰٫۵٫۴ انتخاب بین Ollama و LM Studio، مقایسهٔ مدل‌های نصب‌شده روی پردازنده و نمایش خطای شروع در پاورشل را اضافه می‌کند. نتیجهٔ واقعی آزمون به اجرای آن روی لپ‌تاپ بستگی دارد.
+
 ## 0.5.3 — Spoken replies and reviewed actions
 
 - The default speech mode reads replies to confirmed voice input. Change the mode, replay a reply or interrupt speech from the main window. The mode persists. Wake listening and quick actions still require opt-in each session. Piper can retry at the output device's native rate and in stereo.
