@@ -1,6 +1,17 @@
 # Local Ollama setup for Windows
 
-Ollama is optional. Jarvis 0.4.0 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+Ollama is optional. Jarvis 0.4.2 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+
+## Recover an interrupted Windows installer
+
+Use **Download-Ollama.bat** from your Jarvis project after the desktop environment exists. This optional helper targets the [official v0.40.25 Windows installer](https://github.com/ollama/ollama/releases/tag/v0.40.25). Its byte count and SHA-256 are pinned from [release metadata](https://api.github.com/repos/ollama/ollama/releases/tags/v0.40.25). For another version use the official Windows page.
+
+1. Stop the earlier installer download. Keep `%TEMP%\OllamaSetup.exe` intact. Avoid rerunning the original PowerShell installer while recovering it. Allow about 2.2 GB of free space on the local profile drive for a separate copy, plus space for installation.
+2. Run **Download-Ollama.bat**. A Jarvis partial takes priority. Otherwise the helper compares a sample of the original file against the pinned build, copies a matching candidate and requests the missing bytes. The original file stays untouched. A missing or different file prompts before starting a full download. Enter **N** to decline.
+3. Re-run the same helper after a network failure. If the original copy is corrupt and the completed file failed verification, run `Download-Ollama.bat --fresh` to skip importing the old temporary copy.
+4. After checking the full SHA-256 and the Windows Authenticode signature for Ollama Inc., the helper opens `%LOCALAPPDATA%\JarvisDesktop\downloads\ollama-0.40.25`. Run **OllamaSetup.exe** there. Never launch the partial or staging copy. If verification fails, check the clock and network and retry.
+
+## Install and check a local model
 
 1. Install the [native Windows app](https://ollama.com/download/windows). Start Ollama and open a new PowerShell window.
 2. Download one local model and test a prompt. For slower CPUs use qwen3:1.7b instead of qwen3:4b throughout.
@@ -21,7 +32,15 @@ ollama stop qwen3:4b
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-در نسخهٔ ۰٫۴٫۰ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+در نسخهٔ ۰٫۴٫۲ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+
+## ادامهٔ دانلود نصاب ویندوز
+
+اگر دانلود قبلی قطع شده، دستور نصب اینترنتی را دوباره اجرا نکن. فایل `%TEMP%\OllamaSetup.exe` را نگه دار. **Download-Ollama.bat** را در پوشهٔ جارویس اجرا کن. این ابزار برای نسخهٔ ۰٫۴۰٫۲۵ ساخته شده و برای کپی جداگانه حدود ۲٫۲ گیگابایت فضای خالی روی درایو پروفایل ویندوز لازم دارد. فضای نصب خود Ollama جداست.
+
+ابتدا فایل نیمه‌کارهٔ خود جارویس و بعد، در صورت نیاز، نمونه‌ای از فایل موقت قبلی بررسی می‌شود. ابزار از فایل سازگار کپی می‌گیرد و قسمت باقی‌مانده را دانلود می‌کند. اگر فایل موجود نباشد یا با نسخهٔ انتخابی فرق کند، پیش از شروع دانلود کامل اجازه می‌گیرد. برای انصراف **N** بزن. اگر ارتباط قطع شد همین ابزار را دوباره اجرا کن. اگر بررسی نهایی فایل ترکیبی به دلیل خرابی نسخهٔ قبلی ناموفق بود، با `Download-Ollama.bat --fresh` از کپی فایل موقت صرف‌نظر کن.
+
+پس از تأیید SHA-256 و امضای ناشر توسط ویندوز، پوشهٔ فایل نهایی باز می‌شود. فقط **OllamaSetup.exe** در همان پوشه را اجرا کن. فایل موقت یا داخل پوشهٔ staging را اجرا نکن. برای مدل‌های صوتی جارویس نصب Ollama ضروری نیست.
 
 ## ۱. نصب
 

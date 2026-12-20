@@ -38,6 +38,14 @@ Choices 4 and 5 ask separately about non-commercial use of the pretrained wake m
 - Quick actions are optional. They cover greetings, system status, the YouTube website and recognized Windows Calculator or Notepad targets. Normal launch confirmations still apply. Routines, local shortcuts, web searches, system changes and unrecognized targets require review. Anyone or any speaker within earshot could trigger a false match.
 - Jarvis keeps command audio in RAM and writes no recording or transcript log. Saved corrections and device names are part of the local SQLite profile and its backups. Commands you run can still create notes, reminders, browser requests or optional launch history. Spoken replies may be audible to other people.
 
+## Interrupted voice setup
+
+Run **Setup-Voice.bat** once at a time and repeat your previous choices. The installer checks the pinned packages and runs pip check. If those checks pass, pip skips the install step. Whisper runs first in the download queue, followed by the selected Persian voice, wake models and English voice.
+
+Compatible `.part` files under `%LOCALAPPDATA%\JarvisDesktop\voice-models` can resume from version 0.4.1. The downloader requests ranges of up to 8 MiB and keeps bytes received before a timeout. Repeated interruptions without progress trigger increasing delays, then a stop after six failed attempts. Once a model has the required length, it must pass SHA-256 verification. An invalid completed partial is discarded.
+
+If the server cannot resume, the installer prints a manual download URL, exact destination and digest for the pending file. After setup exits, save the complete file at that destination without the `.part` suffix, then rerun setup to verify. A failed optional download does not stop the remaining groups. **Ready to use** lists the groups that passed the local load check. A fully successful run also prints **Ready. Start Jarvis**.
+
 ## Troubleshooting
 
 - If you only want text, skip setup. If setup cannot find Python, check `.\.venv\Scripts\python.exe --version` from the project folder. If necessary, install 64-bit Python 3.12 and reopen PowerShell. Run setup again after an interrupted download. Partial files may resume when the server supports ranges.
@@ -65,6 +73,8 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 | ۵ | همهٔ امکانات |
 
 در انتخاب دوم **۱** مدل سبک Base و **۲** مدل Small است. برای شروع با فارسی Small را امتحان کن. انتخاب ۵ و سپس ۲ حدود ۶۱۶ مگابایت مدل دانلود می‌کند. حجم بسته‌های پایتون جداست. در گزینه‌های ۴ و ۵ فقط در صورت استفادهٔ غیرتجاری و پذیرش شرایط مدل بیدارباش، **y** بزن. با Enter از این دانلود می‌گذری. اگر دانلود قطع شد دوباره نصب را اجرا کن. فایل‌های کامل پس از بررسی دوباره استفاده می‌شوند.
+
+اگر دانلود قطع شد، فقط یک پنجرهٔ **Setup-Voice.bat** باز کن و همان گزینه‌ها را انتخاب کن. پوشهٔ `%LOCALAPPDATA%\JarvisDesktop\voice-models` و فایل‌های `.part` را پاک نکن. ابتدا مدل تشخیص گفتار، بعد صدای فارسی، بیدارباش و صدای انگلیسی بررسی می‌شوند. پس از شش تلاش بی‌نتیجه برای یک فایل، نصب‌کننده آدرس دانلود دستی، مسیر ذخیره و مقدار SHA-256 را می‌نویسد. بعد از بسته شدن نصب‌کننده فایل کامل را با نام اصلی در مسیر اعلام‌شده ذخیره کن و نصب را دوباره اجرا کن. فهرست **Ready to use** بخش‌هایی را نشان می‌دهد که آزمون بارگذاری را گذرانده‌اند.
 
 ۱. **Start.bat** را اجرا کن. در **صدا ← میکروفن** روی «بررسی دستگاه‌ها» بزن، میکروفن، زبان فارسی و مدل نصب‌شده را انتخاب کن و «ذخیره تنظیمات» را بزن.
 

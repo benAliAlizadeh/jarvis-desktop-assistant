@@ -1,68 +1,75 @@
 """Optional, interactive Windows voice setup. Only this installer downloads models."""
-import hashlib
+from importlib import metadata
 import os
-from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
-import urllib.request
 
 from jarvis import ROOT
 from jarvis.voice_config import ASSETS, MODELS
 
-CHUNK = 256 * 1024
-
-
-def valid(path, spec):
-    if not path.is_file() or path.stat().st_size != spec["bytes"]:
-        return False
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest() == spec["sha256"]
+from .downloads import download, valid
 
 
 def get_asset(name, spec, folder=MODELS):
-    dest = folder / name
-    if valid(dest, spec):
-        print("Verified", name)
-        return
-    dest.parent.mkdir(exist_ok=True, parents=True)
-    partial = dest.with_name(dest.name + ".part")
     url = spec["url"]
     fallback = re.sub("/resolve/[0-9a-f]{40}/", "/resolve/main/", url)
-    for attempt in range(3):
-        try:
-            offset = partial.stat().st_size if partial.is_file() else 0
-            if offset >= spec["bytes"]:
-                partial.unlink()
-                offset = 0
-            req = urllib.request.Request(url if attempt == 0 else fallback)
-            if offset:
-                req.add_header("Range", f"bytes={offset}-")
-            with urllib.request.urlopen(req, timeout=60) as stream:
-                if stream.status == 206:
-                    if not stream.headers.get("Content-Range", "").startswith(f"bytes {offset}-"):
-                        partial.unlink(missing_ok=True)
-                        raise OSError("Unexpected download range")
-                else:
-                    offset = 0
-                with partial.open("ab" if offset else "wb") as out:
-                    while block := stream.read(CHUNK):
-                        offset += len(block)
-                        if offset > spec["bytes"]:
-                            raise OSError("Unexpected download size")
-                        out.write(block)
-                        print(f"\r{name}  {offset/spec['bytes']:.0%}  ", end="", flush=True)
-            if not valid(partial, spec):
-                if partial.stat().st_size >= spec["bytes"]:
-                    partial.unlink()
-                raise OSError("Incomplete file or checksum mismatch")
-            partial.replace(dest)
-            print("verified")
-            return
-        except OSError as exc:
-            print(f"\nDownload attempt {attempt + 1} failed for {name}: {exc}")
-    raise OSError("Could not verify download. Re-run setup to resume.")
+    sources = list(dict.fromkeys([url, fallback]))
+    download(folder / name, spec, sources, name)
+
+
+def packages_present(requirements):
+    try:
+        for spec in requirements:
+            item = spec.partition("#")[0].strip()
+            if item:
+                package, sep, version = item.partition("==")
+                if not sep or metadata.version(package) != version:
+                    return False
+    except metadata.PackageNotFoundError:
+        return False
+    return True
+
+
+def prepare_packages(packages):
+    specs = (ROOT / "requirements-voice.txt").read_text(encoding="utf-8").splitlines()
+    check = [sys.executable, "-m", "pip", "check"]
+    if packages_present(specs + packages[2:]) and subprocess.run(check).returncode == 0:
+        print("Voice packages already installed. Skipping pip downloads.")
+        return
+    subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+                    "--only-binary=:all:", "--timeout", "120", *packages], check=True)
+    subprocess.run(check, check=True)
+
+
+def prepare_models(groups):
+    ready = set()
+    pending = []
+    for group in ("small", "base", "fa", "wake", "en"):
+        if group not in groups:
+            continue
+        print(f"\nInstalling {group}...")
+        for name, spec in ASSETS.items():
+            if spec["group"] != group:
+                continue
+            try:
+                get_asset(name, spec)
+            except OSError as exc:
+                print(f"\n{name} pending. {exc}")
+                print("Manual download:", spec["url"])
+                print("Save the complete file as", MODELS / name)
+                print("Expected SHA-256:", spec["sha256"])
+                pending.append(name)
+                break
+        else:
+            ready.add(group)
+    if ready.intersection(("small", "base")):
+        subprocess.run([sys.executable, "-m", "jarvis.voice_worker", "--check", *sorted(ready)], check=True)
+        print("Ready to use:", ", ".join(sorted(ready)))
+    if pending:
+        raise RuntimeError("Some downloads remain unfinished. Re-run with the same choices. "
+                           "Verified files and partial downloads are reused. See docs/VOICE.md.")
 
 
 def main():
@@ -97,18 +104,15 @@ Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
             packages.append("openwakeword==0.6.0")
         else:
             print("Skipping wake detection.")
-    subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-                    "--only-binary=:all:", "--timeout", "90", *packages], check=True)
-    subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
-    for name, spec in ASSETS.items():
-        if spec["group"] in groups:
-            get_asset(name, spec)
-    subprocess.run([sys.executable, "-m", "jarvis.voice_worker", "--check", *sorted(groups)], check=True)
+    prepare_packages(packages)
+    prepare_models(groups)
     print("Ready. Start Jarvis, choose Voice and test your devices. Microphone and wake mode start off.")
 
 
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        sys.exit("Paused. Re-run setup to continue the download.")
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

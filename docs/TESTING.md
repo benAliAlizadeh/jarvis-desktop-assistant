@@ -41,3 +41,9 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 | Wake word | If installed, confirm wake mode and wait for amber. Say “Hey Jarvis”, pause for green, then give one command. Confirm silence during spoken output, then rearming after a short delay with an empty command bar. |
 | Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart to verify that voice permissions reset. |
 | Ambiguous requests | Try a web search and a routine name. Both should stay in the input field for review even with quick actions enabled. |
+
+## Interrupted downloads
+
+- Test recovery in a disposable Windows profile. Pause a voice model transfer and re-run setup with identical choices. Confirm an existing partial resumes, verified packages are reused and a wrong digest never reaches the final filename.
+- With the optional Ollama helper, check that an unrelated temporary file remains unchanged and a new download waits for consent. Cancel before transferring a large file unless wanted.
+- Confirm a compatible partial continues after an interruption. Verify that only the checked installer folder opens, and that refusing the Windows publisher check prevents that step.

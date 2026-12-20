@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 — Resume interrupted downloads
+
+- Voice setup checks previously installed packages and downloads the speech recognizer and Persian voice before other options. Unfinished optional features are reported separately.
+- The downloader validates byte ranges, retains partial progress after a disconnect and checks the complete SHA-256 before using a file.
+- Download-Ollama.bat can copy and continue a compatible Windows installer. It checks the pinned release digest and publisher before opening the folder. No installer is launched automatically.
+
+نسخهٔ ۰٫۴٫۲ امکان ادامهٔ دانلود مدل‌های صوتی و بازیابی نصاب سازگار Ollama را اضافه می‌کند. فایل اصلی نصاب دست‌نخورده می‌ماند و مدل انگلیسی پس از تشخیص گفتار و صدای فارسی دانلود می‌شود.
+
 ## 0.4.1 — Windows voice setup
 
 - Setup-Voice.bat can create its own environment when the py launcher is missing. It checks Python 3.12 x64 before creating the environment and preserves an existing voice installation.
