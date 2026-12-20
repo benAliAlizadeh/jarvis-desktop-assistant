@@ -1,6 +1,15 @@
 # Local Ollama setup for Windows
 
-Ollama is optional. Jarvis 0.4.3 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+## Local AI in Jarvis 0.5.0
+
+If the Instruct model already works in PowerShell, go straight to **Local AI** in Jarvis. Turn on **Enable local conversations**. The choice is saved immediately. **Refresh models** rechecks Ollama and preloads the selected model. Choose an installed text model in the list. The default is qwen3:4b-instruct. The qwen3:4b thinking model can spend much more time generating a reply. Changing models clears the chat and preserves reminders, preferences and shortcuts.
+
+- **Assistant** checks regular commands before chat. Try “Hello, how are you?” for a built-in response. Type “Why is the sky blue?” and press Enter for a streamed model reply. Ask “What about sunset?” as a follow-up. **Ask AI** treats the input as conversation even when it looks like a command. Greetings still stay local. Model output is never dispatched, searched or executed.
+- **Stop** or Esc cancels generation. Retry is available after an error or cancellation. A failed chat never automatically falls back to a browser. Use **Conversation** to return to chat after a local command. **New chat**, model changes, disabling chat and quitting clear the conversation in Jarvis. Hiding the window keeps the session alive.
+- **Read replies with Amir for this session** selects Persian Piper and enables spoken replies. For a different engine see [Voice](VOICE.md). After F8 or wake detection, review your question and press Enter. Wake mode waits during chat and playback. Only a completed reply is read. Speech skips fenced code and links and is limited to 1,800 characters. Text remains available without audio.
+- Chat starts off. When enabled, Jarvis preloads the chosen model with an empty request at startup. A 30-minute idle period is requested on preload and each chat. Ollama may release it sooner under memory pressure. Disabling chat cancels the request without forcing a shared model to unload. Use the stop command below if other clients do not need the model.
+- The chat client uses only 127.0.0.1 on port 11434, no proxies, redirects, cloud tags, automatic downloads or external tools. Use a trusted local Ollama installation. The assistant sends the current message, a short language instruction and up to four previous complete pairs within a character budget. There is no automatic access to notes, files, reminders or launch history. Jarvis keeps chat text out of the database. Use the local-only Ollama setting below for server-wide policy.
+- No cloud credentials are needed. Web commands and first-time software and model downloads are separate. Demo mode disables chat. Stop Ollama to test offline commands, then reopen Ollama and select **Refresh models**. The Check-Ollama.bat utility lists supported example tags without loading a model or sending a prompt.
 
 ## Recover an interrupted Windows installer
 
@@ -26,16 +35,16 @@ If the byte count stays fixed, try another connection and repeat the command. If
 ## Install and check a local model
 
 1. Install the [native Windows app](https://ollama.com/download/windows). Start Ollama and open a new PowerShell window.
-2. Download one local model and test a prompt. For slower CPUs use qwen3:1.7b instead of qwen3:4b throughout.
+2. Download one local model and test a prompt. For slower CPUs use qwen3:1.7b instead of qwen3:4b-instruct throughout.
 3. Run Check-Ollama.bat after the first Start.bat setup. A listed model is present. To check inference, use the run command below.
 
 ~~~powershell
 ollama --version
-ollama pull qwen3:4b
+ollama pull qwen3:4b-instruct
 ollama ls
-ollama run qwen3:4b "Say hello in one sentence."
+ollama run qwen3:4b-instruct "Say hello in one sentence."
 ollama ps
-ollama stop qwen3:4b
+ollama stop qwen3:4b-instruct
 ~~~
 
 [CLI reference](https://docs.ollama.com/cli) · [Local-only mode](https://docs.ollama.com/faq) · [Model inventory](https://docs.ollama.com/api/tags)
@@ -44,7 +53,16 @@ ollama stop qwen3:4b
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-در نسخهٔ ۰٫۴٫۳ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+## هوش محلی در نسخهٔ ۰٫۵٫۰
+
+اگر مدل Instruct را از قبل داری، مستقیم به «هوش محلی» برو. «فعال کردن گفت‌وگوی محلی» را روشن کن. گزینهٔ پیش‌فرض qwen3:4b-instruct است. مدل qwen3:4b برای فکر کردن زمان بیشتری صرف می‌کند. مدل را می‌توانی از فهرست مدل‌های نصب‌شده عوض کنی. انتخابت همان لحظه ذخیره می‌شود.
+
+- در «دستیار» عبارت «سلام، خوبی؟» را بنویس. این جواب محلی و فوری است. برای امتحان مدل بپرس «فرق حافظه و فضای ذخیره‌سازی چیه؟» و سپس «یه مثال بزن». پیش از پاسخ، فرمان‌ها و میانبرهای شناخته‌شده بررسی می‌شوند. برای سؤال دربارهٔ یک دستور بدون اجرای آن «از هوش بپرس» را بزن. پاسخ مدل هرگز به‌عنوان دستور اجرا نمی‌شود.
+- با Esc یا «توقف» تولید پاسخ را متوقف کن. پس از قطع ارتباط «تلاش دوباره» را بزن. متن چت خودکار به جست‌وجوی وب فرستاده نمی‌شود. بعد از اجرای یک فرمان با «گفت‌وگو» به پیام‌ها برگرد.
+- برای پخش پاسخ فارسی، «خواندن پاسخ‌ها با صدای امیر در این نشست» را روشن کن. این گزینه موتور صدای فارسی را انتخاب می‌کند. در بخش صدا می‌توانی خروجی و سرعت را تغییر بدهی. گفتار و بیدارباش با خروج خاموش می‌شوند. متن پرسش صوتی را بررسی کن و Enter بزن. بیدارباش تا پایان پاسخ و گفتار مکث می‌کند. فقط پاسخ تکمیل‌شده خوانده می‌شود. برای گفتار تا ۱۸۰۰ نویسهٔ متن در نظر گرفته شده و نشانی‌های وب و بخش‌های کد حصاردار حذف می‌شوند.
+- وقتی هوش محلی روشن است، جارویس در شروع کار، مدل را با یک درخواست خالی آماده می‌کند. با هر درخواست، زمان نگهداری مدل در حافظه دوباره ۳۰ دقیقه می‌شود. اگر حافظه کم باشد ممکن است Ollama مدل را زودتر آزاد کند. خاموش کردن چت مدل مورد استفادهٔ برنامه‌های دیگر را به اجبار نمی‌بندد.
+- فقط پیام فعلی، دستور کوتاه پاسخ‌گویی و حداکثر چهار پرسش و پاسخ کامل اخیر تا سقف طول تعیین‌شده وارد گفت‌وگو می‌شوند. جارویس مکالمه را در بانک اطلاعاتی ذخیره نمی‌کند. «گفت‌وگوی جدید»، تغییر مدل، خاموش کردن هوش محلی و خروج کامل، مکالمه را از جارویس پاک می‌کند. مخفی کردن پنجره کنار ساعت مکالمه را نگه می‌دارد.
+- مدل‌ها باید روی همین دستگاه نصب باشند. چت از پراکسی، تغییر مسیر، مدل‌های ابری و دانلود خودکار استفاده نمی‌کند. برای محدود کردن خود سرویس Ollama هم بخش ۴ را ببین. اگر سرویس در دسترس نبود، Ollama را باز کن و «بررسی مدل‌ها» را بزن. در این فاصله فرمان‌های بومی همچنان کار می‌کنند.
 
 ## ادامهٔ دانلود نصاب ویندوز
 
@@ -84,17 +102,17 @@ ollama --version
 
 | مدل محلی | حجم دانلود تقریبی | پیشنهاد |
 |---|---|---|
-| [qwen3:4b](https://ollama.com/library/qwen3:4b) | ۲٫۵ گیگابایت | نقطهٔ شروع برای بررسی کیفیت فارسی |
+| [qwen3:4b-instruct](https://ollama.com/library/qwen3:4b-instruct) | ۲٫۵ گیگابایت | نقطهٔ شروع برای بررسی کیفیت فارسی |
 | [qwen3:1.7b](https://ollama.com/library/qwen3:1.7b) | ۱٫۴ گیگابایت | اگر مدل اول روی پردازنده کند بود |
 
 این حجم مربوط به دانلود مدل است. فضای برنامه و حافظهٔ زمان اجرا جداست. مکان پیش‌فرض مدل‌ها در ویندوز زیر پوشهٔ کاربر است. فایل‌های مدل را داخل پروژه نگذار.
 
 ~~~powershell
-ollama pull qwen3:4b
+ollama pull qwen3:4b-instruct
 ollama ls
-ollama run qwen3:4b "به فارسی در یک جمله سلام کن."
+ollama run qwen3:4b-instruct "به فارسی در یک جمله سلام کن."
 ollama ps
-ollama stop qwen3:4b
+ollama stop qwen3:4b-instruct
 ~~~
 
 دستور آخر مدل را از حافظهٔ فعال خارج می‌کند و فایل دانلودشده را نگه می‌دارد. برای مدل سبک‌تر در تمام دستورها نام مدل را با qwen3:1.7b جایگزین کن. پس از دانلود، برای آزمون محلی می‌توانی اتصال اینترنت را قطع و دستور run را تکرار کنی.
@@ -108,7 +126,7 @@ http://127.0.0.1:11434/api/tags
 ~~~
 
 - listed یعنی نام مدل در فهرست دیده شد. برای ارزیابی سرعت و صحت مدل، دستور run را جداگانه اجرا کن.
-- not listed یعنی مدل مورد نظر هنوز با آن نام دیده نشده است. اگر یکی از دو مدل در فهرست بود کافی است.
+- not listed یعنی مدل مورد نظر هنوز با آن نام دیده نشده است. برای مدل پیش‌فرض، سطر qwen3:4b-instruct را بررسی کن.
 - Local Ollama not available یعنی برنامه پاسخ معتبر نگرفت. اجرای Ollama و پورت محلی را بررسی کن. در صورت تغییر نشانی سرویس، ابزار فعلی فقط پورت پیش‌فرض را می‌بیند.
 
 ## ۴. محدود کردن Ollama به مدل‌های محلی

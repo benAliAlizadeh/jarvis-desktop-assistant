@@ -48,3 +48,13 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 - With the optional Ollama helper, check that an unrelated temporary file remains unchanged and a new download waits for consent. Cancel before transferring a large file unless wanted.
 - Confirm a compatible partial continues after an interruption. Verify that only the checked installer folder opens, and that refusing the Windows publisher check prevents that step.
 - On a disposable profile, run `Download-Ollama.bat --resume` without a partial. Confirm no prompt or network transfer occurs. With a real partial, interrupt the connection and check that a seventh timeout or unexpected SSL EOF still permits recovery. Press Ctrl+C during a wait, restart the same command and verify the saved offset.
+
+## Local chat on Windows
+
+1. Check the upgrade with a disposable 0.4.3 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
+3. Test “سلام، خوبی؟” with Ollama stopped. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
+4. Select Amir. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and voice permissions reset when exiting. Test a failed request and confirm no web search opens.
+5. Verify the same chat with internet disconnected and Ollama running. Confirm “Open YouTube” submitted with Ask AI does not launch a browser. Turn off Local AI and confirm commands still work.
+
+The automated suite uses an HTTP fixture bound to a random loopback port. It cannot measure the installed model's speed, Windows audio or microphone quality.

@@ -2,7 +2,14 @@
 import http.client
 import json
 
-CANDIDATES = ("qwen3:4b", "qwen3:1.7b")
+if not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from jarvis.chat import DEFAULT_MODEL, inventory
+
+CANDIDATES = (DEFAULT_MODEL, "qwen3:4b", "qwen3:1.7b")
 
 
 def available():
@@ -13,10 +20,7 @@ def available():
         if reply.status != 200:
             raise ValueError("Unexpected local server response.")
         data = json.loads(reply.read(1024 * 1024))
-        if not isinstance(data, dict) or not isinstance(data.get("models"), list):
-            raise ValueError("Invalid model list.")
-        return {item.get("name") for item in data["models"] if isinstance(item, dict)
-                and isinstance(item.get("name"), str) and not item.get("remote_host")}
+        return set(inventory(data))
     finally:
         conn.close()
 
@@ -31,7 +35,7 @@ def main():
     for model in CANDIDATES:
         print(model, "listed" if model in models else "not listed")
     if models.isdisjoint(CANDIDATES):
-        print("Optional download: ollama pull qwen3:4b")
+        print("Optional download: ollama pull qwen3:4b-instruct")
         return 2
     print("Model listed. This check did not load a model or test inference.")
     return 0

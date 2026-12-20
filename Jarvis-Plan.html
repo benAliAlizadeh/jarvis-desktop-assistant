@@ -21,7 +21,7 @@ footer{margin:22px 0 10px;font-size:13px}.buttons{display:flex;gap:6px;flex-wrap
 <main>
 <header><span class="muted">دستیار دوزبانهٔ ویندوز &nbsp; / &nbsp; ویندوز ۶۴ بیتی</span><button id="lang">English</button><span class="brand"><i class="dot"></i> JARVIS</span></header>
 <h1>برنامهٔ توسعهٔ جارویس</h1>
-<p class="muted">نسخهٔ فعلی <bdi>0.4.3</bdi> است. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
+<p class="muted">نسخهٔ <bdi>0.5.0</bdi> گفت‌وگوی محلی با Ollama را اضافه می‌کند. هر مرحله می‌تواند چند پچ داشته باشد. شماره‌های آینده پیشنهادی‌اند.</p>
 <article>
 <div class="actions"><strong id="summary"></strong><div class="buttons"><button id="todo" aria-pressed="false">فقط کارهای باقی‌مانده</button><button onclick="window.print()">چاپ یا PDF</button></div></div>
 <progress id="bar" max="100" value="0"></progress>
@@ -197,7 +197,7 @@ let state={},filter=false;
 const selectors=["header .muted","h1","main>p.muted","#todo","button[onclick]","#saved","main>p:not(.muted)","th:first-child","th:nth-child(2)","th:last-child","footer p:first-child","footer p:last-child"];
 const places=selectors.map(x=>document.querySelector(x));
 const originals=places.map(x=>x.textContent);
-const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Current version 0.4.3. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
+const strings=["Desktop Assistant  /  Windows x64","Jarvis roadmap","Version 0.5.0 adds local Ollama chat. A stage can span several patches. Future versions are provisional.","Remaining only","Print or PDF","Check an item to update it in this browser at the current file location.","Jarvis sends no requests to Codex or your ChatGPT session. Online providers require explicit consent and independent credentials.","Stage and release","Tasks","Acceptance check","Keep the source and apply matching patches in order. See README.md for Windows checks and rollback.","This checklist is manual. Marking an item does not modify the application. Print the current view to keep a copy."];
 function warning(){failed=true;el('saved').textContent=!fa?"Local storage unavailable. Print to keep a copy.":'ذخیره در این مرورگر ممکن نیست. برای حفظ وضعیت، خروجی چاپی بگیر.'}
 try{
  let old=Object.keys(localStorage).filter(k=>/^Jarvis.+-plan-1$/.test(k)&&k!==store);

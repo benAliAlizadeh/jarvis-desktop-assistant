@@ -172,7 +172,7 @@ def synthesize(text, language, speed, folder=MODELS):
 
 
 def speak(job):
-    text = job["text"][:280]
+    text = job["text"][:1800 if job.get("chat") else 280]
     speed = max(0.7, min(1.4, float(job["speed"])))
     if job["engine"] == "sapi":
         voice = sapi()
@@ -222,7 +222,7 @@ def main():
     if "--check" in sys.argv:
         check(sys.argv[2:])
         return
-    job = json.loads(sys.stdin.buffer.readline(16384))
+    job = json.loads(sys.stdin.buffer.readline(32768))
     op = job["op"]
     if op == "devices":
         enumerate_devices()

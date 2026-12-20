@@ -286,11 +286,11 @@ class Voice:
         self.maybe_resume()
 
     def maybe_resume(self, *_):
-        if not self.closing_audio and self.v_wake.isChecked() and not self.entry.text().strip():
+        if not self.closing_audio and not self.question and self.v_wake.isChecked() and not self.entry.text().strip():
             self.later_wake.start()
 
     def resume_wake(self):
-        if self.closing_audio or not self.v_wake.isChecked() or self.audio or self.entry.text().strip():
+        if self.closing_audio or self.question or not self.v_wake.isChecked() or self.audio or self.entry.text().strip():
             return
         if QApplication.activeModalWidget() or self.active:
             self.later_wake.start()
@@ -319,6 +319,9 @@ class Voice:
             self.start_listen(False)
 
     def start_listen(self, wake):
+        if self.question:
+            self.ai_notice(tr("Press Esc before recording.", "قبل از ضبط، با Esc پاسخ را متوقف کن."))
+            return False
         if self.audio:
             if self.phase != "armed":
                 return False
@@ -353,7 +356,7 @@ class Voice:
         fa = engine == "fa" or (engine == "sapi" and current() == "fa")
         self.voice_reply("سلام. آماده هستم." if fa else "Hello. Jarvis is ready.", test=True)
 
-    def voice_reply(self, text, test=False):
+    def voice_reply(self, text, test=False, chat=False):
         if self.demo or self.closing_audio or not (test or self.v_replies.isChecked()):
             return
         if self.audio and self.phase not in ("armed", "speaking") and self.op != "wake":
@@ -366,7 +369,12 @@ class Voice:
             self.set_phase("error", tr("Install the selected Piper voice first.", "اول صدای انتخاب‌شده را نصب کن."))
             self.maybe_resume()
             return
-        self.launch_audio(dict(op="speak", text=text[:280], engine=engine, speed=self.v_speed.value()/100,
+        if chat:
+            text = config.spoken_answer(text)
+            if not text:
+                return
+        self.launch_audio(dict(op="speak", text=text if chat else text[:280], chat=chat,
+                               engine=engine, speed=self.v_speed.value()/100,
                                speaker=self.v_speaker.currentData(), output=self.v_output.currentData()))
 
     def launch_audio(self, job):

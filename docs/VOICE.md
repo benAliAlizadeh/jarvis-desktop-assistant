@@ -2,7 +2,7 @@
 
 [Main guide](../README.md) · [فارسی](#راهنمای-صدا)
 
-Voice is optional. The regular **Start.bat** installation continues to work on its own. The voice worker listens, transcribes or speaks in a separate process and exits after each task. Wake mode keeps a worker running while it waits for the phrase. The command parser still uses the same bilingual rules. No Ollama, ChatGPT or Codex connection is required or used for speech.
+Voice is optional. The regular **Start.bat** installation continues to work on its own. The voice worker listens, transcribes or speaks in a separate process and exits after each task. Wake mode keeps a worker running while it waits for the phrase. Speech recognition and synthesis run independently of Ollama. When [Local AI](OLLAMA.md) is enabled, pressing Enter on a reviewed conversational transcript sends that text to the local model. Spoken answers start after generation completes. Quick actions cannot send arbitrary questions.
 
 ## Install once
 
@@ -62,7 +62,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ## راهنمای صدا
 
-نصب صدا اختیاری است. جارویس را از کنار ساعت هم ببند و در پوشهٔ پروژه **Setup-Voice.bat** را اجرا کن. نصب به اینترنت و پایتون ۳٫۱۲ نسخهٔ ۶۴ بیتی نیاز دارد. نصب‌کننده محیط صوتی موجود را بررسی می‌کند. برای ساخت محیط صوتی ابتدا پایتون خود جارویس و مسیرهای معمول نصب ویندوز را بررسی می‌کند. وجود دستور py الزامی نیست. فرمان‌های صوتی پس از نصب روی پردازندهٔ خود سیستم به متن تبدیل می‌شوند. این بخش به Ollama یا حساب ChatGPT و Codex وصل نمی‌شود.
+نصب صدا اختیاری است. جارویس را از کنار ساعت هم ببند و در پوشهٔ پروژه **Setup-Voice.bat** را اجرا کن. نصب به اینترنت و پایتون ۳٫۱۲ نسخهٔ ۶۴ بیتی نیاز دارد. نصب‌کننده محیط صوتی موجود را بررسی می‌کند. برای ساخت محیط صوتی ابتدا پایتون خود جارویس و مسیرهای معمول نصب ویندوز را بررسی می‌کند. وجود دستور py الزامی نیست. فرمان‌های صوتی پس از نصب روی پردازندهٔ خود سیستم به متن تبدیل می‌شوند. برای تشخیص و پخش صدا نیازی به Ollama نیست. وقتی هوش محلی روشن است، متن سؤال صوتی پس از بررسی و زدن Enter به مدل روی همین دستگاه می‌رسد. تا پایان تولید پاسخ و پخش صدا، بیدارباش منتظر می‌ماند.
 
 | انتخاب اول | قابلیت |
 |---|---|

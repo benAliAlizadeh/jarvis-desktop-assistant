@@ -40,4 +40,9 @@ QCalendarWidget QWidget { background: #102238; color: #e8effa; }
 QCalendarWidget QAbstractItemView { selection-background-color: #1d6974; }
 QPushButton#alert { background: #104046; color: #98fff2; border-color: #387775; }
 QSpinBox { background: #091424; border: 1px solid #2d475f; border-radius: 8px; padding: 6px 12px; }
-QPushButton#nav { padding-left: 9px; padding-right: 9px; }
+QPushButton#nav { padding-left: 6px; padding-right: 6px; }
+QLabel#aiState { color: #7ce6d7; font-size: 13px; font-weight: 600; }
+QTextEdit#dialogue {
+    background-color: #101f33; border: 1px solid #284762; border-radius: 14px;
+    font-size: 16px; padding: 10px 14px; selection-background-color: #28516b;
+}

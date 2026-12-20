@@ -9,3 +9,9 @@ For a sensitive issue, use GitHub private vulnerability reporting when enabled o
 Notes, reminders, settings, shortcuts, saved routines, optional launch names and SQLite snapshots may contain personal information. The notification summary shows a count. Keep profile files outside Git. Deleting activity in the app does not erase earlier backups. Only restore trusted files.
 
 The [optional voice worker](docs/VOICE.md) processes command audio in memory. Wake mode keeps the mic active in the tray until muted, paused or closed. A voice match does not establish identity. Quick actions and spoken replies can affect or disclose information to people nearby. Use transcript review in shared rooms. Keep model files, device names, voice corrections and recordings private. Verify the source of any model you install.
+
+## Local conversations
+
+Local AI is off until enabled. Jarvis connects directly to 127.0.0.1 port 11434 and does not follow redirects or system proxies. It checks the local inventory before model loads and questions, excludes known remote entries and never requests a model download. Use a trusted Ollama service on that port. Its configuration and logs are outside Jarvis. For an additional server-side control see [local-only mode](docs/OLLAMA.md).
+
+The local model receives the language instruction, submitted question and bounded recent turns. It receives no automatic dump of profile data, audio or launch history. Jarvis keeps conversation text in memory only. Model output is shown as plain text and never passed to an action, shell, browser or speech recognizer. Audio replies can be overheard. Review a voice transcript before sending. Use **Ask AI** to discuss a command without triggering the regular command handler.

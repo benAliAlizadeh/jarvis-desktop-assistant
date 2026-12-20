@@ -6,9 +6,9 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.4.3 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.5.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
-The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. Free-form LLM routing is still on the roadmap. The optional [Ollama inventory check](docs/OLLAMA.md) is separate from the assistant.
+The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. A model reply is always plain text.
 
 ## Quick start
 
@@ -44,6 +44,12 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 - **Voice** — Run **Setup-Voice.bat** again with your previous choices. It checks installed packages, resumes compatible partial files and verifies each model. [Troubleshooting](docs/VOICE.md)
 - **Ollama for Windows** — Run **Download-Ollama.bat** separately if you want to recover a compatible Windows installer. For repeated disconnections, use `.\Download-Ollama.bat --resume` with an existing Jarvis download. The tool checks the file and opens its folder. Ollama is optional for this release. [Details and pinned version](docs/OLLAMA.md)
 
+## Chat on this PC
+
+Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. Select **Read replies with Amir for this session** for spoken Persian. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
+
+The regular command box still runs recognized commands first. Click **Ask AI** to send a question about a command without running it. Greetings are answered directly. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
+
 ## Try a command
 
 Both command languages work regardless of interface language. The parser accepts supported phrases and a few Finglish patterns.
@@ -59,7 +65,7 @@ Both command languages work regardless of interface language. The parser accepts
 | Remind me daily at 09:00 to read | هر روز ساعت ۹ صبح یادم بنداز کتاب بخونم | Draft a recurring reminder |
 | Show reminders | یادآورها | Open the inbox |
 
-Unknown targets require approval before a web search. You can choose Chrome with system fallback or the Windows default browser and select Google, Bing or DuckDuckGo.
+With local chat enabled, unmatched conversation goes to the model. Unrecognized launch targets still require approval before a web search. You can choose Chrome with system fallback or the Windows default browser and select Google, Bing or DuckDuckGo.
 
 ## Reminders
 
@@ -104,13 +110,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.4.2
+## Upgrade from 0.4.3
 
-Exit Jarvis first. From a clean 0.4.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.4.3 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.4.2-to-0.4.3.patch
-git apply Jarvis-0.4.2-to-0.4.3.patch
+git apply --check Jarvis-0.4.3-to-0.5.0.patch
+git apply Jarvis-0.4.3-to-0.5.0.patch
 .\Start.bat
 ~~~
 

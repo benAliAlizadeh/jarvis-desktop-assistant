@@ -43,12 +43,12 @@ def correct(text, rules):
 
 def quick_action(text, planner):
     """Allow only exact built-in commands, never a custom alias, routine, URL or search."""
-    from .commands import key, strip_request, open_name
+    from .commands import key, strip_request, open_name, greeting
     request = strip_request(text)
     if key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines():
         return False
     action = planner.plan(text)
-    if action.kind == "status" or (action.kind == "info" and key(request) in ("hello", "hi", "سلام")):
+    if action.kind == "status" or (action.kind == "info" and greeting(request, planner.memory.settings())):
         return True
     target = key(open_name(request))
     if target in planner.memory.shortcuts():
@@ -66,3 +66,15 @@ def quick_action(text, planner):
     # A Start menu shortcut may share the same display name as a Windows app.
     return ((action.kind == "exe" and PureWindowsPath(action.target) == PureWindowsPath(WIN, "System32", exe))
             or (action.kind == "store" and action.target.casefold() == appid))
+
+
+def spoken_answer(text):
+    """Read prose only. Keep code and long web addresses out of synthesized speech."""
+    prose = re.sub(r"~~~.*?(?:~~~|$)", " ", text, flags=re.S)
+    prose = re.sub(r"\x60{3}.*?(?:\x60{3}|$)", " ", prose, flags=re.S)
+    prose = re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", prose)
+    prose = re.sub(r"https?://\S+|[*#\x60_]+|[\U0001f000-\U0001faff]", " ", prose)
+    prose = " ".join(prose.split())
+    if len(prose) > 1800:
+        prose = prose[:1799].rsplit(" ", 1)[0] + "…"
+    return prose

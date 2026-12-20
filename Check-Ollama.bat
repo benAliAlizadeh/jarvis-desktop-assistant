@@ -6,7 +6,7 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" -X utf8 "tools\check_ollama.py"
+".venv\Scripts\python.exe" -X utf8 -m tools.check_ollama
 set "result=%ERRORLEVEL%"
 pause
 exit /b %result%

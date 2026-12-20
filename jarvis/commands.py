@@ -110,6 +110,29 @@ def open_name(text):
     return re.sub(r"^(?:open|launch|start|باز کن|برو توی?|برو به|برو)\s+", "", text, flags=re.I)
 
 
+def greeting(text, prefs):
+    """Match the whole utterance, keeping questions after a greeting intact."""
+    s = " ".join(re.sub(r"[،,.!؟?]+", " ", key(text)).split())
+    title = prefs['title'] or prefs['name']
+    if s in ("سلام", "سلام جارویس", "درود", "درود جارویس"):
+        return f"سلام {title}، آماده‌ام."
+    if s in ("hi", "hello", "hey", "hello jarvis"):
+        return f"Hello, {title}. Ready."
+    if re.fullmatch(r"(?:(?:سلام|درود) (?:جارویس )?)?(?:خوبی|چطوری|حالت چطوره|حالت خوبه|چه خبر)(?: جارویس)?", s):
+        return f"سلام {title}، خوبم، ممنون! تو چطوری؟"
+    if re.fullmatch(r"(?:(?:hi|hey|hello) (?:jarvis )?)?how are you(?: doing)?", s):
+        return "I'm doing well, thanks! How are you?"
+    if s in ("صبح بخیر", "صبح به خیر", "عصر بخیر", "شب بخیر", "وقت بخیر"):
+        return f"{s} {title}!"
+    if s in ("ممنون", "مرسی", "متشکرم", "خیلی ممنون", "دستت درد نکنه"):
+        return "خواهش می‌کنم!"
+    if s in ("خداحافظ", "خدانگهدار", "فعلا"):
+        return "خداحافظ، روز خوبی داشته باشی!"
+    if s in ("thanks", "thank you"):
+        return "You're welcome!"
+    return ""
+
+
 def teaching(text):
     english = re.fullmatch(r"when i say (.+?)[,،]?\s+(?:open|launch) (.+)", text, re.I)
     if english:
@@ -244,8 +267,10 @@ class Planner:
             return Action("close", app.label, app.target)
         if k in self.memory.routines():
             return Action("routine", k)
-        if key(text) in ("سلام", "سلام جارویس", "hi", "hello"):
-            return Action("info", tr(f"Hello, {prefs['title'] or prefs['name']}. Ready.", f"سلام {prefs['title'] or prefs['name']}، آماده‌ام."))
+        hello = greeting(text, prefs)
+        if hello and (k in ("سلام", "سلام جارویس", "hi", "hello") or
+                      (k not in self.memory.shortcuts() and k not in self.apps)):
+            return Action("info", hello)
         if key(text) in ("راهنما", "help"):
             return Action("info", tr("Try “open YouTube” or “search for Python tutorials”.", "مثلاً بنویس «یوتیوب رو باز کن» یا «آموزش پایتون رو سرچ کن»."))
         pair = teaching(text)

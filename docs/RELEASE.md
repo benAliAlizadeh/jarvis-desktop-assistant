@@ -4,7 +4,7 @@
 
 For a private installation, upgrade in place before publishing. Keep the original patch private. A diff can contain removed lines from older versions. Never push the original development history or your working folder wholesale.
 
-1. Exit the assistant and run Start.bat once after patching. Close the program, then run Export-Public.bat. It validates RELEASE.json and writes a sibling directory named Jarvis-Public-0.4.3 for this release. Existing directories are never overwritten.
+1. Exit the assistant and run Start.bat once after patching. Close the program, then run Export-Public.bat. It validates RELEASE.json and writes a sibling directory named Jarvis-Public-0.5.0 for this release. Existing directories are never overwritten.
 2. Inspect the new folder, including hidden files. It contains only the manifest-listed files plus the manifest. Neither Git history nor untracked files are copied. Check the contents yourself before publishing. Verify that its parent is outside any existing repository.
 3. Open PowerShell **inside the new folder**. Review the author name and email that will be visible in commits. Set your desired public identity or GitHub's private email before the first commit.
 
@@ -20,7 +20,7 @@ git config user.email
 4. After review, make the first commit locally. Create an empty GitHub repository without generated files when ready. Add the remote using its actual URL and push only this branch.
 
 ~~~powershell
-git commit -m "Release Jarvis Desktop 0.4.3"
+git commit -m "Release Jarvis Desktop 0.5.0"
 ~~~
 
 The export tool never initializes a repository, creates a remote or pushes code. Do not include the old patch in a public release. A snapshot of the new version can be the public starting point. Decide on licensing before inviting reuse.

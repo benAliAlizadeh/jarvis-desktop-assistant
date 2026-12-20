@@ -16,13 +16,14 @@ from PySide6.QtWidgets import (
 
 from . import VERSION, windows, desktop
 from .routines import VOLUME, CONTROLS, compile_steps, validate_name, preview
-from .commands import Action, ENGINES, Planner, check_shortcut, search
+from .commands import Action, ENGINES, Planner, check_shortcut, search, open_name, strip_request
 from .orb import Orb
 
 
 from .widgets import label, button, line, row, combo, ask
 from .organizer import Organizer
 from .voice_ui import Voice
+from .chat_ui import Chat
 from .language import current
 
 
@@ -36,7 +37,7 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer, Voice):
+class Window(QWidget, Organizer, Voice, Chat):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
@@ -48,14 +49,15 @@ class Window(QWidget, Organizer, Voice):
         self.setWindowTitle(f"JARVIS   /   {VERSION}")
         self.setLayoutDirection(Qt.RightToLeft if current() == "fa" else Qt.LeftToRight)
         self.resize(938, 660)
-        self.setMinimumWidth(780)
+        self.setMinimumWidth(800)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 18, 26, 18)
         layout.setSpacing(14)
         self.pages = QStackedWidget()
         self.nav = QButtonGroup(self)
         top = QHBoxLayout()
-        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"), tr("Voice", "صدا"))):
+        top.setSpacing(3)
+        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"), tr("Voice", "صدا"), tr("Local AI", "هوش محلی"))):
             b = button(text, partial(self.go, i), "nav")
             b.setCheckable(True)
             self.nav.addButton(b, i)
@@ -72,7 +74,7 @@ class Window(QWidget, Organizer, Voice):
         self.stop_button = button(tr("Stop routine • Esc", "توقف روال • Esc"), self.stop_flow, "danger")
         self.stop_button.hide()
         layout.addWidget(self.stop_button)
-        QShortcut(QKeySequence("Escape"), self, activated=self.stop_flow)
+        QShortcut(QKeySequence("Escape"), self, activated=self.stop_current)
         self.status = label(tr("Ready", "آماده"), "tiny")
         layout.addLayout(row(self.status, None, label(tr("Local commands   •   No cloud AI", "پردازش محلی   •   بدون هوش ابری"), "tiny"),
                              None, label("v" + VERSION, "tiny")))
@@ -99,6 +101,7 @@ class Window(QWidget, Organizer, Voice):
         QShortcut(QKeySequence("Ctrl+L"), self, activated=lambda: self.go(0))
         self.organizer(layout)
         self.voice_page(layout)
+        self.chat_page()
         if self.tray:
             self.tray.messageClicked.connect(self.open_inbox)
         self.apply_prefs()
@@ -140,7 +143,7 @@ class Window(QWidget, Organizer, Voice):
         info.addWidget(self.answer)
         info.addStretch()
         inner.addLayout(info, 1)
-        page.addWidget(card, 1)
+        self.chat_card(page, card)
         self.entry = line(tr("Try “open YouTube”", "مثلاً بنویس «یوتیوب رو باز کن»"))
         self.entry.setObjectName("entry")
         self.entry.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute)
@@ -149,12 +152,17 @@ class Window(QWidget, Organizer, Voice):
         run.setMinimumSize(92, 32)
         self.rec = button(tr("Record", "ضبط"), self.click_record)
         self.rec.setMinimumHeight(32)
-        page.addLayout(row(self.entry, self.rec, run))
-        page.addWidget(label(tr("Choose a sample and press Enter", "یک نمونه رو انتخاب کن و بعد Enter بزن"), "tiny"))
+        self.ask_button = button(tr("Ask AI", "از هوش بپرس"), self.ask_model)
+        page.addLayout(row(self.entry, self.rec, self.ask_button, run))
+        self.samples = QWidget()
+        sample_box = QVBoxLayout(self.samples)
+        sample_box.setContentsMargins(0, 0, 0, 0)
+        sample_box.addWidget(label(tr("Choose a sample and press Enter", "یک نمونه رو انتخاب کن و بعد Enter بزن"), "tiny"))
         examples = ((tr("Open a site", "باز کردن سایت"), tr("Open ChatGPT", "چت جی پی تی رو باز کن")),
                     (tr("Search YouTube", "جست‌وجو در یوتیوب"), tr("Search YouTube for Python tutorials", "توی یوتیوب آموزش پایتون پیدا کن")),
                     (tr("Teach an alias", "یاد دادن دستور"), tr("When I say music, open Spotify", "هر وقت گفتم موزیک، اسپاتیفای رو باز کن")))
-        page.addLayout(row(*(button(title, partial(self.example, cmd)) for title, cmd in examples), None))
+        sample_box.addLayout(row(*(button(title, partial(self.example, cmd)) for title, cmd in examples), None))
+        page.addWidget(self.samples)
         page.addLayout(row(button(tr("New reminder", "یادآور جدید"), lambda: self.draft("remind me")),
                            button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
@@ -260,6 +268,8 @@ class Window(QWidget, Organizer, Voice):
         self.start_flow(self.lines())
 
     def start_flow(self, lines, source=None):
+        if self.question:
+            self.cancel_chat()
         if self.active or (self.worker and self.worker.isRunning()):
             self.go(3)
             self.history.addItem(tr("Wait for the current scan or routine to finish.", "تا پایان اسکن یا اجرای فعلی صبر کن."))
@@ -292,6 +302,12 @@ class Window(QWidget, Organizer, Voice):
         self.history.addItem(reason)
         self.history.scrollToBottom()
         self.say(reason)
+
+    def stop_current(self):
+        if self.question:
+            self.cancel_chat()
+        else:
+            self.stop_flow()
 
     def tick_flow(self):
         if not self.active:
@@ -607,6 +623,8 @@ class Window(QWidget, Organizer, Voice):
         self.entry.setFocus()
 
     def say(self, text, error=False):
+        self.cards.setCurrentIndex(0)
+        self.update_controls()
         self.answer.setObjectName("bad" if error else "answer")
         self.answer.style().unpolish(self.answer)
         self.answer.style().polish(self.answer)
@@ -617,10 +635,22 @@ class Window(QWidget, Organizer, Voice):
             self.voice_reply(text)
 
     def submit(self):
+        if self.question and not self.entry.text().strip():
+            return
         if self.active:
             self.say(tr("Stop or finish the current routine first.", "ابتدا اجرای روال را تمام یا متوقف کن."))
             return
         action = self.planner.plan(self.entry.text())
+        if self.chat_enabled and action.kind == "unknown" and not (self.worker and self.worker.isRunning()):
+            text = strip_request(self.entry.text())
+            if open_name(text) == text:
+                if self.question:
+                    self.ai_notice(tr("Wait or press Esc to stop.", "صبر کن یا با Esc پاسخ را متوقف کن."))
+                else:
+                    self.ask_model()
+                return
+        if self.question:
+            self.cancel_chat()
         if self.worker and self.worker.isRunning() and action.kind in ("web", "unknown", "suggest", "teach"):
             self.say(tr("Still scanning. Press Enter again after indexing finishes.", "هنوز دارم برنامه‌ها رو پیدا می‌کنم. بعد از پایان اسکن دوباره Enter بزن."))
             return
@@ -712,6 +742,7 @@ class Window(QWidget, Organizer, Voice):
         self.hide()
 
     def closeEvent(self, event):
+        self.ai.cancel()
         self.close_voice()
         self.due_timer.stop()
         self.prune_timer.stop()
