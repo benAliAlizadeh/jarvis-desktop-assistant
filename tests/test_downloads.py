@@ -8,6 +8,7 @@ import ssl
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
@@ -39,6 +40,72 @@ class Recovery(unittest.TestCase):
 
     def download(self):
         dl.download(self.dest, self.spec, self.urls, "test")
+
+    def resume(self):
+        installer.recover(self.old, self.dest, self.spec, self.urls, resume_only=True)
+
+    def test_resume_only_survives_timeout_and_repeated_ssl_eof(self):
+        self.old.write_bytes(b"abcde")
+        self.part.write_bytes(b"ab")
+        eof = urllib.error.URLError(ssl.SSLEOFError("unexpected EOF"))
+        self.get.side_effect = [TimeoutError()] + [eof] * 7 + [reply(b"cde", "2-4/5")]
+        self.resume()
+        requests = [call.args[0] for call in self.get.call_args_list]
+        self.assertEqual([req.get_header("Range") for req in requests], ["bytes=2-"] * 9)
+        self.assertEqual([req.full_url for req in requests], (self.urls * 5)[:9])
+        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [1, 2, 4, 8, 16, 32, 60, 60])
+        self.assertTrue(dl.valid(self.dest, self.spec))
+        self.assertEqual(self.old.read_bytes(), b"abcde")
+
+    def test_resume_only_never_starts_over_or_imports_temp(self):
+        self.old.write_bytes(b"abcde")
+        with patch("builtins.input", side_effect=AssertionError("Unexpected prompt")):
+            for data in (None, b"", b"abcdef"):
+                if data is not None:
+                    self.part.write_bytes(data)
+                with self.assertRaisesRegex(RuntimeError, "No usable download"):
+                    self.resume()
+                if data is not None:
+                    self.assertEqual(self.part.read_bytes(), data)
+        self.assertFalse(self.dest.exists())
+        self.get.assert_not_called()
+
+    def test_resume_only_has_a_limit_and_resets_after_progress(self):
+        self.part.write_bytes(b"a")
+        self.get.side_effect = [TimeoutError(), TimeoutError(), reply(b"bc", "1-4/5"),
+                                ConnectionResetError(), TimeoutError()]
+        with patch.object(dl, "RESUME_LIMIT", 3), self.assertRaisesRegex(OSError, "Retry limit"):
+            self.resume()
+        self.assertEqual(self.part.read_bytes(), b"abc")
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [1, 2, 1, 2])
+        self.assertEqual(self.get.call_args.args[0].get_header("Range"), "bytes=3-")
+
+    def test_resume_only_does_not_extend_invalid_ranges_or_tls_failures(self):
+        self.part.write_bytes(b"ab")
+        self.get.side_effect = [reply(b"abcde") for _ in range(dl.RETRIES)]
+        with self.assertRaisesRegex(OSError, "Retry limit"):
+            self.resume()
+        self.assertEqual(self.get.call_count, dl.RETRIES)
+        self.get.side_effect = ssl.SSLCertVerificationError()
+        with self.assertRaisesRegex(RuntimeError, "certificate"):
+            self.resume()
+        self.assertEqual(self.get.call_count, dl.RETRIES + 1)
+        self.assertEqual(self.part.read_bytes(), b"ab")
+        self.assertFalse(self.dest.exists())
+
+    def test_resume_only_ctrl_c_and_offline_completion(self):
+        self.part.write_bytes(b"abc")
+        self.get.side_effect = TimeoutError()
+        self.sleep.side_effect = KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            self.resume()
+        self.assertEqual(self.part.read_bytes(), b"abc")
+        self.part.write_bytes(b"abcde")
+        self.get.reset_mock()
+        self.resume()
+        self.resume()
+        self.get.assert_not_called()
+        self.assertTrue(dl.valid(self.dest, self.spec))
 
     def test_disconnects_then_resume_from_written_bytes(self):
         self.get.side_effect = [reply(b"ab"), TimeoutError(), ssl.SSLEOFError("unexpected EOF"),

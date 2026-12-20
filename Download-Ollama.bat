@@ -13,6 +13,7 @@ if not exist "%PY%" (
 )
 set "OPTION="
 if /i "%~1"=="--fresh" set "OPTION=--fresh"
+if /i "%~1"=="--resume" set "OPTION=--resume"
 "%PY%" -m tools.download_ollama %OPTION%
 set "RESULT=%ERRORLEVEL%"
 pause

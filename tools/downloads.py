@@ -11,12 +11,17 @@ from contextlib import contextmanager
 READ = 64 * 1024
 WINDOW = 8 * 1024 * 1024
 RETRIES = 6
+RESUME_LIMIT = 30
 TIMEOUT = 120
-HEADERS = {"User-Agent": "JarvisDesktop-Setup/0.4.2", "Accept-Encoding": "identity"}
+HEADERS = {"User-Agent": "JarvisDesktop-Setup/0.4.3", "Accept-Encoding": "identity"}
 
 
 class TransferError(OSError):
     """Remote transfer failed. Never retry local disk errors as network faults."""
+
+
+class InterruptedTransfer(TransferError):
+    """Only a temporary network interruption qualifies for extended retries."""
 
 
 def valid(path, spec):
@@ -38,12 +43,16 @@ def network(operation):
         return operation()
     except urllib.error.HTTPError as exc:
         exc.close()
+        if exc.code in (408, 500, 502, 503, 504):
+            raise InterruptedTransfer(f"HTTP {exc.code}") from exc
         raise TransferError(f"HTTP {exc.code}") from exc
     except (OSError, http.client.HTTPException) as exc:
         cause = getattr(exc, "reason", exc)
         if isinstance(cause, ssl.SSLCertVerificationError):
             raise RuntimeError("TLS certificate check failed. Check the system clock and network.") from exc
-        raise TransferError(f"{type(cause).__name__}: {str(cause)[:120]}") from exc
+        transient = (TimeoutError, ConnectionError, ssl.SSLEOFError, http.client.IncompleteRead)
+        error = InterruptedTransfer if isinstance(cause, transient) else TransferError
+        raise error(f"{type(cause).__name__}: {str(cause)[:120]}") from exc
 
 
 @contextmanager
@@ -88,14 +97,16 @@ def transfer(url, partial, total, start, progress):
                 raise RuntimeError("Partial file changed. Run only one setup at a time.")
             while remaining:
                 block = network(lambda: read(min(READ, remaining)))
-                if not block or len(block) > remaining:
-                    raise TransferError("Connection closed before the requested range completed")
+                if not block:
+                    raise InterruptedTransfer("Connection closed before the requested range completed")
+                if len(block) > remaining:
+                    raise TransferError("Response exceeded the requested range")
                 out.write(block)
                 remaining -= len(block)
                 progress(out.tell())
 
 
-def download(dest, spec, urls, title):
+def download(dest, spec, urls, title, *, resume_only=False):
     """Keep the old .part format. Promote only a complete file with the expected hash."""
     if valid(dest, spec):
         print("Verified", title)
@@ -104,6 +115,8 @@ def download(dest, spec, urls, title):
     partial = dest.with_name(dest.name + ".part")
     size = spec["bytes"]
     offset = length(partial)
+    if resume_only and not 0 < offset <= size:
+        raise RuntimeError(f"No usable download to resume at {partial}. No new download started.")
     baseline = offset
     failures = source = 0
     started = time.monotonic()
@@ -127,17 +140,24 @@ def download(dest, spec, urls, title):
             failures = 0
         except TransferError as exc:
             offset = length(partial)
+            if resume_only and offset < before:
+                raise RuntimeError("Partial file shrank or disappeared. Stop other downloads.") from exc
             if offset > before:
                 failures = 0
             failures += 1
             print(f"\n{title} interrupted at {offset:,} bytes. {exc}")
-            if failures >= RETRIES:
+            extended = resume_only and isinstance(exc, InterruptedTransfer)
+            limit = RESUME_LIMIT if extended else RETRIES
+            if failures >= limit:
                 raise OSError(f"Retry limit reached. Re-run setup to resume {partial}") from exc
             source = (source + 1) % len(urls)
-            delay = min(16, 2 ** (failures - 1))
-            print(f"Retry in {delay}s ({failures}/{RETRIES})")
+            delay = min(60 if extended else 16, 2 ** (failures - 1))
+            print(f"Retry in {delay}s ({failures}/{limit}). Ctrl+C to pause.")
             time.sleep(delay)
-        offset = length(partial)
+        else:
+            offset = length(partial)
+            if offset <= before:
+                raise RuntimeError("Partial file did not grow. Stop other downloads.")
     if not valid(partial, spec):
         # A full but invalid partial must never become a model or an installer.
         partial.unlink(missing_ok=True)

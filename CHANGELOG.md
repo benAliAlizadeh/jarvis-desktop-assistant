@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3 — Resume Ollama on unstable connections
+
+- Run `Download-Ollama.bat --resume` to continue an existing Jarvis download with up to 30 consecutive failures for temporary interruptions. This mode skips the old TEMP installer and cannot start a new download.
+- Existing download paths, the pinned Ollama release, verification steps and normal voice download retry settings are unchanged.
+
+برای ادامهٔ دانلود قبلی جارویس در اتصال ناپایدار، دستور `Download-Ollama.bat --resume` را اجرا کن. این حالت تا ۳۰ خطای موقت پیاپی را مدیریت می‌کند و دانلود تازه‌ای را آغاز نمی‌کند.
+
 ## 0.4.2 — Resume interrupted downloads
 
 - Voice setup checks previously installed packages and downloads the speech recognizer and Persian voice before other options. Unfinished optional features are reported separately.

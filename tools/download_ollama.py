@@ -42,7 +42,10 @@ def matches_tail(source, spec, urls):
             time.sleep(2 ** attempt)
 
 
-def recover(original, dest, spec, urls, fresh=False):
+def recover(original, dest, spec, urls, fresh=False, *, resume_only=False):
+    if resume_only:
+        # Never import the old temporary installer or ask to start over in this mode.
+        return download(dest, spec, urls, NAME, resume_only=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".part")
     if valid(dest, spec):
@@ -89,8 +92,9 @@ def main():
     print(f"Ollama {VERSION} for Windows. Close other Ollama downloads before continuing.")
     if not valid(dest, SPEC):
         staged = root / "staging" / NAME
-        original = Path(os.environ["TEMP"]) / NAME
-        recover(original, staged, SPEC, SOURCES, fresh="--fresh" in sys.argv[1:])
+        resume_only = "--resume" in sys.argv[1:]
+        original = None if resume_only else Path(os.environ["TEMP"]) / NAME
+        recover(original, staged, SPEC, SOURCES, fresh="--fresh" in sys.argv[1:], resume_only=resume_only)
         check_publisher(staged)
         staged.replace(dest)
     else:

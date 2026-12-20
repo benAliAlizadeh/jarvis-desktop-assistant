@@ -1,6 +1,6 @@
 # Local Ollama setup for Windows
 
-Ollama is optional. Jarvis 0.4.2 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
+Ollama is optional. Jarvis 0.4.3 uses local command patterns. Its optional [speech models](VOICE.md) run independently of Ollama. The separate Check-Ollama.bat utility only checks the model inventory at the loopback address. It sends no prompts.
 
 ## Recover an interrupted Windows installer
 
@@ -10,6 +10,18 @@ Use **Download-Ollama.bat** from your Jarvis project after the desktop environme
 2. Run **Download-Ollama.bat**. A Jarvis partial takes priority. Otherwise the helper compares a sample of the original file against the pinned build, copies a matching candidate and requests the missing bytes. The original file stays untouched. A missing or different file prompts before starting a full download. Enter **N** to decline.
 3. Re-run the same helper after a network failure. If the original copy is corrupt and the completed file failed verification, run `Download-Ollama.bat --fresh` to skip importing the old temporary copy.
 4. After checking the full SHA-256 and the Windows Authenticode signature for Ollama Inc., the helper opens `%LOCALAPPDATA%\JarvisDesktop\downloads\ollama-0.40.25`. Run **OllamaSetup.exe** there. Never launch the partial or staging copy. If verification fails, check the clock and network and retry.
+
+### If the connection drops repeatedly
+
+After a Jarvis download has started, close any other downloads of the same installer. In PowerShell, from the project folder, run
+
+~~~powershell
+.\Download-Ollama.bat --resume
+~~~
+
+Look for **Found** and the saved byte count. This mode uses the existing Jarvis download, skips the older file in TEMP and stops if no usable file exists. It never starts a new download. For a timeout, unexpected SSL EOF or connection reset, it alternates the two configured sources and allows up to 30 consecutive failures. The wait reaches at most 60 seconds between attempts. New bytes reset the counter. Press **Ctrl+C** to pause. Run the same command to continue.
+
+If the byte count stays fixed, try another connection and repeat the command. If the server ignores the requested range, the original retry limit still applies. A certificate error stops the transfer. A failed final SHA-256 check discards the invalid completed file. In that case, run the regular helper with `--fresh` and approve a new download only if wanted.
 
 ## Install and check a local model
 
@@ -32,7 +44,7 @@ ollama stop qwen3:4b
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-در نسخهٔ ۰٫۴٫۲ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
+در نسخهٔ ۰٫۴٫۳ برای کار متنی یا صوتی به Ollama نیازی نداری. این راهنما برای آماده کردن مدل محلی و ارزیابی سرعت پیش از اضافه شدن قابلیت هوش مصنوعی است. ابزار بررسی فقط فهرست مدل‌ها را از همین رایانه می‌خواند.
 
 ## ادامهٔ دانلود نصاب ویندوز
 
@@ -41,6 +53,20 @@ ollama stop qwen3:4b
 ابتدا فایل نیمه‌کارهٔ خود جارویس و بعد، در صورت نیاز، نمونه‌ای از فایل موقت قبلی بررسی می‌شود. ابزار از فایل سازگار کپی می‌گیرد و قسمت باقی‌مانده را دانلود می‌کند. اگر فایل موجود نباشد یا با نسخهٔ انتخابی فرق کند، پیش از شروع دانلود کامل اجازه می‌گیرد. برای انصراف **N** بزن. اگر ارتباط قطع شد همین ابزار را دوباره اجرا کن. اگر بررسی نهایی فایل ترکیبی به دلیل خرابی نسخهٔ قبلی ناموفق بود، با `Download-Ollama.bat --fresh` از کپی فایل موقت صرف‌نظر کن.
 
 پس از تأیید SHA-256 و امضای ناشر توسط ویندوز، پوشهٔ فایل نهایی باز می‌شود. فقط **OllamaSetup.exe** در همان پوشه را اجرا کن. فایل موقت یا داخل پوشهٔ staging را اجرا نکن. برای مدل‌های صوتی جارویس نصب Ollama ضروری نیست.
+
+### اگر اتصال مدام قطع شد
+
+اگر دانلود در جارویس شروع شده، پنجره‌های دیگر دانلود همین نصاب را ببند. از پوشهٔ پروژه در PowerShell دستور زیر را اجرا کن.
+
+~~~powershell
+.\Download-Ollama.bat --resume
+~~~
+
+بعد از **Found** تعداد بایت‌های ذخیره‌شده را می‌بینی. این حالت فقط دانلود موجود جارویس را ادامه می‌دهد. اگر فایل مناسب پیدا نشود، بدون شروع دانلود جدید یا استفاده از فایل TEMP متوقف می‌شود.
+
+اگر مهلت دریافت تمام شود یا اتصال با خطای SSL EOF یا قطع ارتباط متوقف شود، ابزار به نوبت دو منبع تعیین‌شده را امتحان می‌کند. پس از ۳۰ خطای پیاپی متوقف می‌شود. فاصلهٔ تلاش‌ها تا ۶۰ ثانیه زیاد می‌شود و با دریافت دادهٔ تازه شمارنده از نو شروع می‌شود. برای توقف موقت **Ctrl+C** بزن. برای ادامه همین دستور را دوباره اجرا کن.
+
+اگر تعداد بایت‌ها تغییر نکرد، یک اتصال اینترنت دیگر را امتحان کن. اگر سرور بازهٔ خواسته‌شده را نپذیرد، محدودیت قبلی برقرار است. خطای اعتبار گواهی دانلود را متوقف می‌کند. اگر فایل کامل در بررسی نهایی SHA-256 رد شود، نسخهٔ نامعتبر حذف می‌شود. در این حالت فقط اگر قصد دانلود دوباره داری، ابزار را با `--fresh` اجرا و شروع دانلود را تأیید کن.
 
 ## ۱. نصب
 

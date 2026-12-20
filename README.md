@@ -6,7 +6,7 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.4.2 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.4.3 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. Free-form LLM routing is still on the roadmap. The optional [Ollama inventory check](docs/OLLAMA.md) is separate from the assistant.
 
@@ -42,7 +42,7 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 ### Recover interrupted downloads
 
 - **Voice** — Run **Setup-Voice.bat** again with your previous choices. It checks installed packages, resumes compatible partial files and verifies each model. [Troubleshooting](docs/VOICE.md)
-- **Ollama for Windows** — Run **Download-Ollama.bat** separately if you want to recover a compatible Windows installer. The tool checks the file and opens its folder. Ollama is optional for this release. [Details and pinned version](docs/OLLAMA.md)
+- **Ollama for Windows** — Run **Download-Ollama.bat** separately if you want to recover a compatible Windows installer. For repeated disconnections, use `.\Download-Ollama.bat --resume` with an existing Jarvis download. The tool checks the file and opens its folder. Ollama is optional for this release. [Details and pinned version](docs/OLLAMA.md)
 
 ## Try a command
 
@@ -104,13 +104,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.4.1
+## Upgrade from 0.4.2
 
-Exit Jarvis first. From a clean 0.4.1 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.4.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.4.1-to-0.4.2.patch
-git apply Jarvis-0.4.1-to-0.4.2.patch
+git apply --check Jarvis-0.4.2-to-0.4.3.patch
+git apply Jarvis-0.4.2-to-0.4.3.patch
 .\Start.bat
 ~~~
 
