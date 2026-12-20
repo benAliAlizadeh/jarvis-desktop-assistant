@@ -1,6 +1,7 @@
 """Text in, explicit action out. Planning never starts a process or uses the network."""
 from .language import tr
 from .schedule import reminder_text
+from .intents import local_intent
 import difflib
 import re
 import unicodedata
@@ -324,6 +325,9 @@ class Planner:
             return Action("teach", *pair)
         if key(text) in self.memory.shortcuts() or key(text) in self.apps:
             return self.resolve(text)
+        intent = local_intent(spoken_words(text))
+        if intent:
+            return Action("proposal", intent)
         result = search_request(text, prefs["engine"])
         if result:
             return result

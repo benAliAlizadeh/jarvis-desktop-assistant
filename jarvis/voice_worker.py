@@ -239,6 +239,48 @@ def synthesize(text, language, speed, folder=MODELS):
         yield chunk.sample_rate, chunk.audio_int16_bytes
 
 
+def open_output(sd, stack, device, source_rate):
+    info = sd.query_devices(device, "output")
+    native = round(info["default_samplerate"]) or source_rate
+    modes = [(source_rate, 1), (native, 1)]
+    if info["max_output_channels"] >= 2:
+        modes.extend([(native, 2), (source_rate, 2)])
+    for rate, channels in dict.fromkeys(modes):
+        try:
+            stream = sd.RawOutputStream(device=device, samplerate=rate, channels=channels, dtype="int16")
+            stack.callback(stream.close)
+            stream.start()
+            return stream, rate, channels
+        except sd.PortAudioError as exc:
+            stack.close()
+            last = exc
+    raise last
+
+
+def play_piper(sd, job, chunks):
+    """Use one device for the whole reply and drain its final samples before exit."""
+    import numpy as np
+    stream = None
+    with ExitStack() as stack:
+        for source, raw in chunks:
+            if not raw:
+                continue
+            if stream is None:
+                send("stage", step="output")
+                device = pick(devices(sd, "output"), job["output"]) if job.get("output") else None
+                stream, rate, channels = open_output(sd, stack, device, source)
+            samples = np.frombuffer(raw, dtype=np.int16)
+            if source != rate:
+                samples = resample(samples, max(1, round(len(samples) * rate / source)))
+            if channels == 2:
+                samples = np.repeat(samples, 2)
+            send("speaking")
+            stream.write(samples.tobytes())
+        if stream is None:
+            raise ValueError("Voice produced no samples")
+        stream.stop()
+
+
 def speak(job):
     text = job["text"][:1800 if job.get("chat") else 280]
     speed = max(0.7, min(1.4, float(job["speed"])))
@@ -247,6 +289,7 @@ def speak(job):
         voices = voice.GetVoices()
         audio = voice.GetAudioOutputs()
         speaker = pick(tokens(voices), job.get("speaker"))
+        send("stage", step="output")
         device = pick(tokens(audio), job.get("output"))
         if speaker is not None:
             voice.Voice = voices.Item(speaker)
@@ -256,19 +299,8 @@ def speak(job):
         send("speaking")
         voice.Speak(text, 16)  # SVSFIsNotXML: treat all content as plain text.
     else:
-        import numpy as np
         import sounddevice as sd
-        output = pick(devices(sd, "output"), job.get("output"))
-        for rate, raw in synthesize(text, job["engine"], speed):
-            samples = np.frombuffer(raw, dtype=np.int16)
-            try:
-                sd.check_output_settings(device=output, samplerate=rate, channels=1, dtype="int16")
-            except sd.PortAudioError:
-                native = int(sd.query_devices(output, "output")["default_samplerate"])
-                samples = resample(samples, round(len(samples) * native / rate))
-                rate = native
-            send("speaking")
-            sd.play(samples, samplerate=rate, device=output, blocking=True)
+        play_piper(sd, job, synthesize(text, job["engine"], speed))
     send("spoken")
 
 
@@ -299,6 +331,7 @@ def main():
         threading.Thread(target=monitor, args=(stop,), daemon=True).start()
         capture(job, stop)
     elif op == "speak":
+        threading.Thread(target=monitor, args=(threading.Event(),), daemon=True).start()
         speak(job)
     else:
         raise ValueError("Invalid voice job")

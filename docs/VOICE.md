@@ -25,16 +25,16 @@ Choices 4 and 5 ask separately about non-commercial use of the pretrained wake m
 1. Run **Start.bat**. In **Voice → Microphone**, click **Refresh devices** and choose your mic, language and installed model. Pick a fixed language for short phrases. Click **Test mic · 3 s** and speak. Look for a moving level meter and an input level result. This checks the microphone alone and discards the samples. Click **Save preferences**.
 2. Open **Assistant** with an empty command bar. Hold **F8** while the main window has focus. Wait for **Listening**, say “Open Calculator”, then release. Alternatively click **Record**, speak and click **Finish**. Capture ends after at most 12 seconds.
 3. Edit the transcript if needed. Press **Enter** to run the command or clear the field to discard it. A command typed during recognition takes priority.
-4. Under **Voice → Speech**, select a Windows voice or an installed Piper voice, the appropriate output and speed. Click **Test voice**. Enable spoken replies for this session if wanted. Replies use the interface language, so match the voice to that language.
+4. Under **Voice → Speech**, select a Windows voice or an installed Piper voice, the appropriate output and speed. Click **Test voice**. Save the selection. Choose a voice that can read the language of the reply.
 5. To fix recurring names open **Corrections** and save up to 24 literal replacements, one per line. For example, use `you tube => YouTube`. These rules only affect speech.
 
 ![Voice controls in the English interface](voice.png)
 
 ## Listening and control
 
-- The microphone, spoken replies and quick actions start off each session. Device and model preferences can be saved. Demo mode disables voice.
+- The microphone, wake word and quick actions start off each session. The reply mode at the bottom persists. The default **Voice input only** reads completed replies to submitted voice transcripts. **Read all replies** includes typed messages. Choose **Speech off** for silent operation. Use **Play reply** for one-time playback even when automatic speech is off. **Stop speech** interrupts playback without changing preferences. Demo mode disables voice.
 - Enable **Listen for “Hey Jarvis”** and confirm. The mic then listens locally, including while hidden in the tray. Wait for the amber ring, say **Hey Jarvis** in English, pause until the green listening state, then give one command in the selected language. A higher threshold requires a stronger match. Waiting for the wake word uses more resources than push-to-talk.
-- Wake mode pauses during playback and while a transcript awaits review. Clear the command bar to resume. **Mute / stop** in the window or tray cancels the worker and turns off voice options for this session. Closing Jarvis also stops it. Hiding the window keeps the app running.
+- Wake mode pauses during playback and while a transcript awaits review. Clear the command bar to resume. **Mute / stop** in the window or tray cancels the worker, turns off listening and saves **Speech off**. Closing Jarvis stops audio and preserves the selected mode. Hiding the window keeps the app running.
 - Quick actions are optional. They cover greetings, system status, the YouTube website and recognized Windows Calculator or Notepad targets. Normal launch confirmations still apply. Routines, local shortcuts, web searches, system changes and unrecognized targets require review. Anyone or any speaker within earshot could trigger a false match.
 - Jarvis keeps command audio in RAM and writes no recording or transcript log. Saved corrections and device names are part of the local SQLite profile and its backups. Commands you run can still create notes, reminders, browser requests or optional launch history. Spoken replies may be audible to other people.
 
@@ -84,7 +84,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ۲. در صفحهٔ دستیار با کادر خالی، **F8** را نگه دار. صبر کن «در حال شنیدن» را ببینی، بگو «ماشین حساب رو باز کن» و کلید را رها کن. دکمه‌های «ضبط» و «پایان» هم همین کار را می‌کنند. هر فرمان حداکثر ۱۲ ثانیه است. پس از بازبینی و اصلاح متن **Enter** بزن یا متن را پاک کن.
 
-۳. در «پاسخ صوتی» برای رابط فارسی، صدای فارسی Piper را انتخاب و تست کن. سرعت و خروجی قابل تنظیم است. خواندن پاسخ‌ها را برای همین نشست روشن کن. در «اصلاح نام‌ها» می‌توانی تا ۲۴ جایگزینی مثل `یو تیوب => یوتیوب` را هرکدام در یک سطر بنویسی و ذخیره کنی.
+۳. در «پاسخ صوتی» برای رابط فارسی، صدای فارسی Piper را انتخاب و تست کن. سرعت و خروجی قابل تنظیم است. تنظیمات را ذخیره کن. برای آزمایش «خودتو معرفی کن» را با F8 بگو و بعد از دیدن متن Enter بزن. در حالت «پاسخ به گفتار»، پاسخ پیام صوتی خوانده می‌شود. برای متن تایپی «همهٔ پاسخ‌ها» را انتخاب کن. «گفتار خاموش» پخش خودکار را متوقف می‌کند. حالت انتخابی نوار پایین ذخیره می‌شود. حتی در حالت خاموش هم با «پخش پاسخ» می‌توانی یک بار جواب را بشنوی. در «اصلاح نام‌ها» می‌توانی تا ۲۴ جایگزینی مثل `یو تیوب => یوتیوب` را هرکدام در یک سطر بنویسی و ذخیره کنی.
 
 ![تنظیمات گفتار فارسی](voice-fa.png)
 
@@ -92,7 +92,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ۵. «اجرای سریع» جداگانه و اختیاری است. فقط برای سلام، وضعیت سیستم، نسخهٔ وب یوتیوب و نسخه‌های شناسایی‌شدهٔ ماشین‌حساب و نوت‌پد ویندوز عمل می‌کند. تأییدهای معمول برنامه پابرجا هستند. صدای دیگران هم می‌تواند به اشتباه فرمان بدهد. برای دقت بیشتر اجرای سریع را خاموش بگذار.
 
-در هر بار اجرای برنامه، میکروفن، اجرای سریع و خواندن جواب‌ها خاموش‌اند. صدا در حافظهٔ موقت پردازش می‌شود و جارویس فایل ضبط‌شده یا گزارش متن گفتار نمی‌سازد. نام دستگاه‌ها و اصلاحات ذخیره‌شده در پروفایل و پشتیبان آن می‌مانند. اگر فرمانی اجرا کنی، یادآور، یادداشت، درخواست مرورگر یا تاریخچهٔ اختیاری آن تابع تنظیمات قبلی است.
+با «توقف پخش» تنظیمات تغییر نمی‌کند. «قطع صدا» میکروفن را می‌بندد و «گفتار خاموش» را ذخیره می‌کند. میکروفن، بیدارباش و اجرای سریع در شروع برنامه خاموش‌اند. صدا در حافظهٔ موقت پردازش می‌شود و جارویس فایل ضبط‌شده یا گزارش متن گفتار نمی‌سازد. نام دستگاه‌ها و اصلاحات ذخیره‌شده در پروفایل و پشتیبان آن می‌مانند. اگر فرمانی اجرا کنی، یادآور، یادداشت، درخواست مرورگر یا تاریخچهٔ اختیاری آن تابع تنظیمات قبلی است.
 
 اگر کلید را قبل از شروع شنیدن رها کنی، ضبط لغو می‌شود. برای بررسی بدون کلید، یک بار «ضبط» را بزن و بعد از صحبت «پایان» را انتخاب کن. اگر میکروفن در ۱۵ ثانیه آماده نشد، پیام همان مرحله را بررسی کن. اگر سیگنالی نرسید ورودی دیگری را امتحان کن. برای صدای ضعیف، سطح میکروفن ویندوز را بالا ببر. اگر صدا رسید ولی متن تشخیص داده نشد، زبان و مدل تشخیص گفتار را بررسی کن.
 

@@ -111,7 +111,7 @@ class Profile:
         self.backup(previous)
         # Restoring data cannot grant desktop access or opt users into logging.
         keep = {k: self.settings()[k] for k in ("controls", "hotkeys", "history", "habits", "language",
-                                               "ai_enabled", "ai_model")}
+                                               "ai_enabled", "ai_model", "ai_keep", "speech_mode")}
         with self.db:
             for table, fields in COLUMNS.items():
                 self.db.execute(f"DELETE FROM {table}")

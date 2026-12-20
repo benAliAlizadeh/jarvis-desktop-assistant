@@ -157,6 +157,39 @@ class Assets(unittest.TestCase):
 
 @unittest.skipIf(np is None, "Optional CPU sample tests require NumPy")
 class Capture(unittest.TestCase):
+    @patch("jarvis.voice_worker.send")
+    def test_piper_retries_native_stereo_and_drains_once(self, emit):
+        sd, stream = Mock(), Mock()
+        sd.PortAudioError = OSError
+        sd.query_devices.return_value = {"default_samplerate": 48000, "max_output_channels": 2}
+        sd.RawOutputStream.side_effect = [OSError("sample rate"), OSError("mono"), stream]
+        samples = np.arange(240, dtype=np.int16)
+        worker.play_piper(sd, {}, [(24000, samples.tobytes())] * 2)
+        self.assertEqual(sd.RawOutputStream.call_args.kwargs["channels"], 2)
+        self.assertEqual(sd.RawOutputStream.call_args.kwargs["samplerate"], 48000)
+        self.assertEqual([name for name, _, _ in stream.method_calls], ["start", "write", "write", "stop", "close"])
+        for call in stream.write.call_args_list:
+            data = np.frombuffer(call.args[0], dtype=np.int16).reshape(-1, 2)
+            self.assertEqual(data.shape, (480, 2))
+            np.testing.assert_array_equal(data[:, 0], data[:, 1])
+            np.testing.assert_array_equal(data[::2, 0], samples)
+        self.assertIn("speaking", [c.args[0] for c in emit.call_args_list])
+
+    @patch("jarvis.voice_worker.send")
+    def test_piper_empty_and_interrupted_playback_are_errors(self, emit):
+        sd = Mock()
+        sd.PortAudioError = OSError
+        sd.query_devices.return_value = {"default_samplerate": 44100, "max_output_channels": 1}
+        with self.assertRaises(ValueError):
+            worker.play_piper(sd, {}, [(22050, b"")])
+        sd.RawOutputStream.assert_not_called()
+        stream = sd.RawOutputStream.return_value
+        stream.write.side_effect = OSError("device disconnected")
+        with self.assertRaises(OSError):
+            worker.play_piper(sd, {}, [(44100, b"\x01\x00" * 10)])
+        stream.close.assert_called_once()
+        self.assertNotIn("spoken", [c.args[0] for c in emit.call_args_list])
+
     def capture(self, values, scores=None):
         events = []
         stream = Mock()
@@ -382,6 +415,7 @@ class WhisperModel:
 
     def test_mute_and_speech_guard(self):
         w = self.w
+        w.audio_ready = True
         w.v_wake.setChecked(True)
         w.v_replies.setChecked(True)
         w.op = "wake"

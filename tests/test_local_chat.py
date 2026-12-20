@@ -10,12 +10,13 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from jarvis.chat import AnswerStream, DEFAULT_MODEL, PERSIAN, chat_body, inventory, local_name
-from jarvis.commands import Planner
+from jarvis.commands import Action, Planner
+from jarvis.intents import intent_body, parse_intent
 from jarvis.language import current, select
 from jarvis.memory import Memory
 from jarvis.ui import Window, configure
@@ -28,6 +29,43 @@ def frame(content, done=False, **extra):
 
 
 class Policy(unittest.TestCase):
+    def test_classification_has_no_executable_payload(self):
+        data = intent_body(DEFAULT_MODEL, "برای حسابام کمک می‌خوام")
+        self.assertFalse(data["stream"])
+        schema = data["format"]
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["properties"]), {"intent"})
+        for name in schema["properties"]["intent"]["enum"]:
+            self.assertEqual(parse_intent(frame(json.dumps({"intent": name}), True)), name)
+        for text in ('{"intent":"calculator","args":["xyz"]}', '{"intent":"shutdown"}',
+                     '{"intent":"none","intent":"calculator"}', 'calculator',
+                     '["calculator"]', '{"intent":null}', '{"intent":{}}'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_intent(frame(text, True))
+        good = '{"intent":"calculator"}'
+        for raw in (frame(good), frame(good, True, tool_calls=[{}]), frame(good, True, done_reason="length"),
+                    frame(good, True, remote_model="x")):
+            with self.assertRaises(ValueError):
+                parse_intent(raw)
+
+    def test_local_proposals_are_review_only(self):
+        db = Memory(":memory:")
+        self.addCleanup(db.close)
+        planner = Planner(db)
+        for raw, code in (("می‌خوام یه حساب کتابی بکنم", "calculator"),
+                          ("بریم یه کم کدنویسی کنیم", "code"), ("یه آهنگ برام پیدا کن", "music"),
+                          ("صدای سیستم خیلی بلنده", "volume_down"), ("فردا باید به بانک برم", "reminder"),
+                          ("می‌خوام فیلم ببینم", "movie"), ("I want to code", "code"),
+                          ("I want to take a note", "notepad"), ("It's too quiet", "volume_up")):
+            with self.subTest(raw=raw):
+                self.assertEqual(planner.plan(raw), Action("proposal", code))
+                self.assertFalse(quick_action(raw, planner))
+        for negative in ("نمیخوام فیلم ببینم", "چرا صدای سیستم خیلی بلنده؟", "I don't want to code",
+                         "i want to code and close calculator"):
+            self.assertNotEqual(planner.plan(negative).kind, "proposal")
+        db.put("میخوام فیلم ببینم", "alias", "youtube")
+        self.assertEqual(planner.plan("می‌خوام فیلم ببینم").kind, "web")
+
     def test_local_models_only(self):
         for name in ["", None, "cloud", "deepseek:cloud", "abc:4b-cloud", "x-cloud:latest",
                      "a@cloud", "a:cloud-foo", "http://localhost/", "bad\nname", "../a"]:
@@ -121,13 +159,15 @@ class Policy(unittest.TestCase):
         d = self.enterContext(tempfile.TemporaryDirectory())
         db = Memory(Path(d) / "profile.db")
         self.addCleanup(db.close)
-        db.save(ai_enabled="yes", ai_model="other:4b")
+        db.save(ai_enabled="yes", ai_model="other:4b", speech_mode="all", ai_keep="60m")
         other = Path(d) / "old.db"
         db.backup(other)
-        db.save(ai_enabled="no", ai_model=DEFAULT_MODEL)
+        db.save(ai_enabled="no", ai_model=DEFAULT_MODEL, speech_mode="off", ai_keep="15m")
         db.restore(other)
         self.assertEqual(db.settings()["ai_enabled"], "no")
         self.assertEqual(db.settings()["ai_model"], DEFAULT_MODEL)
+        self.assertEqual(db.settings()["speech_mode"], "off")
+        self.assertEqual(db.settings()["ai_keep"], "15m")
 
     def test_voice_cleaning(self):
         self.assertEqual(spoken_answer("**خوبم** 😊 ~~~code~~~ https://example.org/"), "خوبم")
@@ -145,7 +185,10 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in headers:
             self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except ConnectionError:
+            pass  # A changed request cancels the pending suggestion.
 
     def do_GET(self):
         self.server.calls.append((self.path, None))
@@ -158,7 +201,14 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.calls.append((self.path, body))
         if self.path == "/api/generate":
-            self.reply(b'{"done":true,"done_reason":"load"}')
+            reason = "unload" if body.get("keep_alive") == 0 else "load"
+            self.reply(json.dumps({"done": True, "done_reason": reason}).encode())
+            return
+        if body.get("format"):
+            reply = {"intent": "calculator"}
+            if self.server.mode == "extra":
+                reply["command"] = "ignored"
+            self.reply(frame(json.dumps(reply), True))
             return
         if self.server.mode == "partial":
             self.reply(frame("unfinished"))
@@ -228,6 +278,189 @@ class LocalChat(unittest.TestCase):
     def send(self, question="چی می‌دونی؟"):
         self.w.entry.setText(question)
         self.w.submit()
+
+    def test_reply_mode_persists_without_enabling_microphone(self):
+        w = self.w
+        self.assertEqual(w.speech_mode.currentData(), "voice")
+        with patch.object(w, "launch_audio") as play:
+            self.send("خودتو معرفی کن")
+            play.assert_not_called()
+            w.replay.click()
+            self.assertEqual(play.call_count, 1)
+            w.transcript("خودتو معرفی کن")
+            self.assertEqual(play.call_count, 1)
+            w.entry.returnPressed.emit()
+            self.assertEqual(play.call_count, 2)
+            self.assertEqual(play.call_args.args[0]["engine"], "fa")
+            w.choose_speech("all")
+            self.send("خودتو معرفی کن")
+            self.assertEqual(play.call_count, 3)
+        w.close()
+        other = self.window()
+        self.assertEqual(other.speech_mode.currentData(), "all")
+        self.assertTrue(other.persian_speech.isChecked())
+        self.assertFalse(other.v_wake.isChecked() or other.v_auto.isChecked() or other.audio)
+        other.mute_audio()
+        self.assertEqual(self.db.settings()["speech_mode"], "off")
+        with patch.object(other, "launch_audio") as play:
+            other.transcript("سلام")
+            other.submit()
+            play.assert_not_called()
+            other.replay.click()
+            play.assert_called_once()
+
+    def test_keep_alive_and_unload_have_no_prompt(self):
+        self.enable()
+        w = self.w
+        w.keep.setCurrentIndex(0)
+        self.assertEqual(self.db.settings()["ai_keep"], "5m")
+        self.srv.release.set()
+        self.send()
+        self.wait(lambda: not w.question)
+        self.assertEqual(self.srv.calls[-1][1]["keep_alive"], "5m")
+        w.unload.click()
+        self.wait(lambda: not w.ai.operation)
+        self.assertEqual(self.srv.calls[-1], ("/api/generate", {"model": DEFAULT_MODEL, "keep_alive": 0,
+                                                                 "stream": False}))
+        self.assertEqual(len(w.turns), 1)
+        self.assertIn("خارج شد", w.ai_state.text())
+        self.send("باران چیست؟")
+        self.wait(lambda: not w.question)
+        self.assertEqual(self.srv.calls[-1][1]["keep_alive"], "5m")
+        self.assertEqual(len(w.turns), 2)
+
+    def test_one_time_context_has_consent_and_isolation(self):
+        self.enable()
+        self.srv.release.set()
+        w = self.w
+        original = [("رنگ چشم", "پاسخ قبلی")]
+        w.turns = original.copy()
+        w.update_controls()
+        self.db.note("کتابخانه فردا بسته است")
+        self.db.note("یادداشت خصوصی")
+        w.summary_btn.click()
+        self.wait(lambda: not w.question)
+        body = str(self.srv.calls[-1][1]["messages"])
+        self.assertIn("پاسخ قبلی", body)
+        self.assertNotIn("کتابخانه", body)
+        self.assertEqual(w.turns, original)
+        text = "کتابخانه باز است؟"
+        w.entry.setText(text)
+        count = len(self.srv.calls)
+        with patch("jarvis.chat_ui.QInputDialog.getItem", side_effect=lambda *args: (args[3][0], True)), \
+                patch("jarvis.chat_ui.ask", side_effect=[False, True]) as confirm:
+            w.note_btn.click()
+            self.assertEqual(w.entry.text(), text)
+            self.assertIn("کتابخانه فردا بسته است", confirm.call_args.args[2])
+            self.assertEqual(len(self.srv.calls), count)
+            w.note_btn.click()
+            self.wait(lambda: not w.question)
+        body = str(self.srv.calls[-1][1]["messages"])
+        self.assertIn("کتابخانه فردا بسته است", body)
+        self.assertIn(text, body)
+        self.assertNotIn("خصوصی", body)
+        self.assertNotIn("پاسخ قبلی", body)
+        self.assertEqual(w.turns, original)
+        self.send()
+        self.wait(lambda: not w.question)
+        self.assertNotIn("کتابخانه", str(self.srv.calls[-1][1]["messages"]))
+
+    def test_confirm_cancel_edit_and_recheck_installed_app(self):
+        w = self.w
+        text = "می‌خوام یه حساب کتابی بکنم"
+        calc = Action("exe", "Calculator", r"C:\Windows\System32\calc.exe")
+        w.planner.apps["calculator"] = calc
+        with patch.object(w, "dispatch", return_value=calc) as run, patch("jarvis.ui.desktop.focus", return_value=False):
+            self.send(text)
+            self.assertEqual(w.preview_target.toPlainText(), calc.target)
+            w.submit()
+            self.assertIsNotNone(w.proposal)
+            w.reject.click()
+            self.assertIsNone(w.proposal)
+            w.submit()
+            w.entry.setText("چیز دیگر")
+            w.approve.click()
+            self.assertIsNone(w.proposal)
+            self.send(text)
+            w.planner.apps.clear()
+            w.approve.click()
+            run.assert_not_called()
+            w.planner.apps["calculator"] = calc
+            self.send(text)
+            w.approve.click()
+            w.approve.click()
+            run.assert_called_once_with(calc, self.db.settings()["browser"])
+        self.assertFalse(self.srv.calls or w.entry.text())
+
+    def test_save_shortcut_is_separate_from_launch(self):
+        w = self.w
+        app = Action("exe", "Visual Studio Code", r"C:\Apps\Code.exe")
+        w.planner.apps["visual studio code"] = app
+        text = "بریم یه کم کدنویسی کنیم"
+        with patch("jarvis.ui.ask", side_effect=[False, True]), patch.object(w, "dispatch") as run:
+            self.send(text)
+            w.learn.click()
+            self.assertFalse(self.db.shortcuts())
+            w.go(0)
+            self.send(text)
+            w.learn.click()
+            self.assertEqual(w.planner.plan(text), app)
+            run.assert_not_called()
+
+    def test_movie_music_volume_and_editable_reminder(self):
+        w = self.w
+        with patch.object(w, "dispatch") as launch, patch.object(w, "run_control") as control:
+            player = Action("link", "VLC", r"C:\Apps\VLC.lnk")
+            w.planner.apps["vlc"] = player
+            with patch("jarvis.proposals.QInputDialog.getItem", side_effect=lambda *a: (a[3][0], True)):
+                self.send("میخوام فیلم ببینم")
+                self.assertEqual(w.proposal[1], player)
+                w.stop_current()
+                self.assertIsNone(w.proposal)
+            with patch("jarvis.proposals.QInputDialog.getText", return_value=("a & b", True)):
+                self.send("یه آهنگ برام پیدا کن")
+                self.assertEqual(w.proposal[1].target, "https://www.youtube.com/results?search_query=a+%26+b")
+                w.reject.click()
+            self.send("صدای سیستم خیلی بلنده")
+            control.assert_not_called()
+            w.approve.click()
+            self.assertEqual(control.call_args.args[0].kind, "down")
+            self.send("فردا باید به بانک برم")
+            w.approve.click()
+            self.assertIn("بانک", w.subject.text())
+            self.assertEqual(w.when.date(), QDate.currentDate().addDays(1))
+            self.assertFalse(self.db.reminders())
+            launch.assert_not_called()
+
+    def test_model_suggests_only_after_request_never_executes(self):
+        self.enable()
+        w = self.w
+        w.planner.apps["calculator"] = Action("exe", "Calculator", "calc.exe")
+        w.turns = [("private", "context")]
+        text = "یک ابزار برای محاسبات لازم دارم"
+        w.entry.setText(text)
+        with patch.object(w, "dispatch") as run:
+            w.suggest_btn.click()
+            self.wait(lambda: not w.question)
+            body = self.srv.calls[-1][1]
+            self.assertFalse(body["stream"])
+            self.assertEqual(body["messages"][-1]["content"], text)
+            self.assertNotIn("private", str(body))
+            self.assertEqual(w.proposal[1].target, "calc.exe")
+            w.go(7)
+            self.assertFalse(w.proposal)
+            w.go(0)
+            self.srv.mode = "extra"
+            w.suggest_btn.click()
+            self.wait(lambda: not w.question)
+            self.assertFalse(w.proposal)
+            self.assertEqual(w.entry.text(), text)
+            self.srv.mode = ""
+            w.suggest_btn.click()
+            self.assertEqual(w.ai.operation, "intent")
+            w.entry.setText("متن جدید")
+            self.assertFalse(w.ai.operation or w.proposal or w.question)
+            run.assert_not_called()
 
     def test_off_demo_and_preload_after_restart(self):
         self.assertFalse(self.w.chat_enabled)
@@ -412,8 +645,11 @@ class LocalChat(unittest.TestCase):
         w.transcript("چرا آسمان آبی است؟")
         self.assertEqual(w.phase, "review")
         self.assertEqual(len(self.srv.calls), 2)
-        w.submit()
-        self.wait(lambda: not w.question)
+        with patch.object(w, "launch_audio") as play:
+            w.submit()
+            self.wait(lambda: not w.question)
+            play.assert_called_once()
+            self.assertEqual(play.call_args.args[0]["text"], "سلام رفیق!")
         self.assertEqual(self.srv.calls[-1][1]["messages"][-1]["content"], "چرا آسمان آبی است")
 
     def test_spoken_intro_and_ask_ai_do_not_call_model(self):

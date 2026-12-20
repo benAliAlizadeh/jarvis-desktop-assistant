@@ -22,8 +22,9 @@ from .orb import Orb
 
 from .widgets import label, button, line, row, combo, ask
 from .organizer import Organizer
-from .voice_ui import Voice
+from .voice_ui import Voice, input_turn
 from .chat_ui import Chat
+from .proposals import Proposals
 from .language import current
 
 
@@ -37,7 +38,7 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer, Voice, Chat):
+class Window(QWidget, Organizer, Voice, Chat, Proposals):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
@@ -144,6 +145,7 @@ class Window(QWidget, Organizer, Voice, Chat):
         info.addStretch()
         inner.addLayout(info, 1)
         self.chat_card(page, card)
+        self.proposal_card()
         self.entry = line(tr("Try “open YouTube”", "مثلاً بنویس «یوتیوب رو باز کن»"))
         self.entry.setObjectName("entry")
         self.entry.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute)
@@ -158,6 +160,7 @@ class Window(QWidget, Organizer, Voice, Chat):
         self.ask_button.setToolTip(tr("Conversation only. Use Run to open an app.",
                                       "فقط گفت‌وگو. برای باز کردن برنامه، «اجرا» را بزن."))
         self.entry.textChanged.connect(self.reset_ask_button)
+        self.entry.textChanged.connect(self.cancel_suggestion)
         self.reset_ask_button()
         page.addLayout(row(self.entry, self.rec, self.ask_button, run))
         self.samples = QWidget()
@@ -169,8 +172,14 @@ class Window(QWidget, Organizer, Voice, Chat):
                     (tr("Teach an alias", "یاد دادن دستور"), tr("When I say music, open Spotify", "هر وقت گفتم موزیک، اسپاتیفای رو باز کن")))
         sample_box.addLayout(row(*(button(title, partial(self.example, cmd)) for title, cmd in examples), None))
         page.addWidget(self.samples)
+        self.suggest_btn = button(tr("Suggest action", "پیشنهاد فرمان"), self.suggest_command)
+        self.suggest_btn.setToolTip(tr("Ask for one supported action. Review it before running.",
+                                       "پیشنهاد یک فرمان مجاز برای بررسی پیش از اجرا"))
+        self.summary_btn = button(tr("Summarize", "خلاصهٔ گفتگو"), self.summarize)
+        self.note_btn = button(tr("Ask with note", "پرسش با یادداشت"), self.ask_with_note)
         page.addLayout(row(button(tr("New reminder", "یادآور جدید"), lambda: self.draft("remind me")),
-                           button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None))
+                           button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None,
+                           self.suggest_btn, self.note_btn, self.summary_btn))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
         page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, None,
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
@@ -312,6 +321,10 @@ class Window(QWidget, Organizer, Voice, Chat):
     def stop_current(self):
         if self.question:
             self.cancel_chat()
+        elif self.proposal:
+            self.dismiss_proposal()
+        elif self.op == "speak" and not self.active:
+            self.stop_playback()
         else:
             self.stop_flow()
 
@@ -544,6 +557,8 @@ class Window(QWidget, Organizer, Voice, Chat):
         self.status.setText(tr(f"{len(apps)} apps indexed", f"{len(apps)} برنامه شناسایی شد") if apps else tr("No apps indexed", "فهرست برنامه‌ها خالی است"))
 
     def go(self, index):
+        if index != 0:
+            self.cancel_suggestion()
         self.pages.setCurrentIndex(index)
         self.nav.button(index).setChecked(True)
         if index == 5:
@@ -630,6 +645,7 @@ class Window(QWidget, Organizer, Voice, Chat):
         self.entry.setFocus()
 
     def say(self, text, error=False):
+        self.dismiss_proposal()
         self.cards.setCurrentIndex(0)
         self.update_controls()
         self.answer.setObjectName("bad" if error else "answer")
@@ -641,7 +657,11 @@ class Window(QWidget, Organizer, Voice, Chat):
         if not error:
             self.voice_reply(text)
 
+    @input_turn
     def submit(self):
+        if self.proposal:
+            self.reject.setFocus()
+            return
         if self.question and not self.entry.text().strip():
             return
         if self.active:
@@ -658,6 +678,9 @@ class Window(QWidget, Organizer, Voice, Chat):
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "proposal":
+            self.offer(action.label, self.entry.text().strip(), self.voice_turn)
+            return
         if action.kind == "about":
             self.show_introduction(self.entry.text().strip(), action.label)
             return
@@ -708,6 +731,9 @@ class Window(QWidget, Organizer, Voice, Chat):
         elif prefs["confirm"] == "yes":
             if not ask(self, tr("Confirm launch", "اجازهٔ اجرا"), f"{action.label}\n{action.target}"):
                 return
+        self.launch_reviewed(action, prefs)
+
+    def launch_reviewed(self, action, prefs):
         try:
             if not self.demo and desktop.focus(action):
                 self.planner.last = action
@@ -732,6 +758,10 @@ class Window(QWidget, Organizer, Voice, Chat):
     def tray_click(self, reason):
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
             self.show_main()
+
+    def hideEvent(self, event):
+        self.cancel_suggestion()
+        super().hideEvent(event)
 
     def hide_all(self):
         self.hide()

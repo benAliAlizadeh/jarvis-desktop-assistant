@@ -123,6 +123,8 @@ class Organizer:
         self.subject.setText(draft.text)
         if when:
             self.when.setDateTime(QDateTime(when))
+        elif draft.tomorrow:
+            self.when.setDateTime(QDateTime.currentDateTime().addDays(1))
         self.repeat.setCurrentIndex(self.repeat.findData(draft.repeat))
         self.reminder_hint.setText(tr("Draft • Check the title and local time, then click Add reminder.",
                                       "پیش‌نویس • عنوان و زمان محلی را بررسی کن و «ثبت یادآور» را بزن."))

@@ -42,7 +42,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 | Try English and Persian | Try “Open Calculator” and “ماشین حساب رو باز کن” separately. Test a name correction. Document recognition mistakes without uploading audio. |
 | Test a speaker | Choose the output and play a Windows voice. Try each installed Piper voice. Check both a slow and a fast rate. |
 | Wake word | If installed, confirm wake mode and wait for amber. Say “Hey Jarvis”, pause for green, then give one command. Confirm silence during spoken output, then rearming after a short delay with an empty command bar. |
-| Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart to verify that voice permissions reset. |
+| Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart to verify that microphone permissions reset. |
 | Ambiguous requests | Try a web search and a routine name. Both should stay in the input field for review even with quick actions enabled. |
 
 ## Interrupted downloads
@@ -54,10 +54,15 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.5.1 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.5.2 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
-4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and voice permissions reset when exiting. Test a failed request and confirm no web search opens.
+4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
 5. Verify the same chat with internet disconnected and Ollama running. Confirm “Open YouTube” with Ask AI keeps the command and offers Ask anyway. Confirm neither click launches a browser. Test “ماشین‌حساب رو باز کن.” with Enter. Turn off Local AI and confirm commands still work.
+
+6. With **Voice input only**, verify a typed introduction stays silent until **Play reply**. Speak the same request with F8, check the transcript, press Enter and listen. Test interrupting playback, restarting with **Read all replies**, and restarting after **Mute / stop**.
+7. With chat off, try “می‌خوام یه حساب کتابی بکنم”. Cancel, edit the text and test a confirmed launch separately. Check that “فردا باید به بانک برم” opens an unsaved draft for tomorrow only after approval. With chat enabled, try an ambiguous request with **Suggest action** and check that no app opens before approval.
+8. Ask two questions, summarize, then try **Ask with note** with a disposable note. Cancel once and check that the input remains. Confirm once. Start a new chat and check that text and replay are cleared.
+9. Choose a 5-minute idle period and ask another question. Verify with `ollama ps`. When other clients are idle, try **Unload model**, check the process list again and ask a new question.
 
 The automated suite uses an HTTP fixture bound to a random loopback port. It cannot measure the installed model's speed, Windows audio or microphone quality.

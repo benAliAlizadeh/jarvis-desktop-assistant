@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3 — Spoken replies and reviewed actions
+
+- The default speech mode reads replies to confirmed voice input. Change the mode, replay a reply or interrupt speech from the main window. The mode persists. Wake listening and quick actions still require opt-in each session. Piper can retry at the output device's native rate and in stereo.
+- Indirect requests can open a review for an installed app, volume change, search or reminder draft. An optional local classifier can suggest one supported action. Saving an app shortcut requires separate confirmation.
+- Local chat adds on-demand summaries, questions with one approved note, a configurable model idle period and an explicit unload button. Chat and model suggestions remain optional.
+
+نسخهٔ ۰٫۵٫۳ به گفتار تأییدشده پاسخ صوتی می‌دهد. برای فرمان‌های غیرمستقیم، پیشنهاد را پیش از اجرا بررسی کن. در گفت‌وگوی محلی می‌توانی درخواست خلاصه بدهی، یک یادداشت را برای یک سؤال انتخاب کنی یا حافظهٔ مدل را آزاد کنی.
+
 ## 0.5.2 — Local introductions and Git checks
 
 - Jarvis answers common self-introduction requests in Persian and English without waiting for a model. It recognizes greetings combined with an introduction, including common speech variations. More specific questions still reach local chat when enabled.

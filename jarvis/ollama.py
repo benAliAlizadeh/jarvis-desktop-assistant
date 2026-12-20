@@ -6,6 +6,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkRepl
 
 from .chat import AnswerStream, KEEP_ALIVE, inventory, object_from
 from .language import tr
+from .intents import parse_intent
 
 PORT = 11434
 
@@ -25,14 +26,17 @@ class Ollama(QObject):
         self.reply = None
         self.operation = ""
         self.body = self.stream = None
+        self.keep = KEEP_ALIVE
 
     def start(self, operation, model, body=None):
-        if operation not in ("warm", "chat"):
+        if operation not in ("warm", "chat", "intent", "unload"):
             raise ValueError("Invalid operation")
-        if operation == "chat" and (not isinstance(body, dict) or body.get("model") != model):
+        if operation in ("chat", "intent") and (not isinstance(body, dict) or body.get("model") != model):
             raise ValueError("The requested model must match the selected model")
         self.cancel()
         self.operation, self.model, self.body = operation, model, body
+        if body is not None:
+            self.body = dict(body, keep_alive=self.keep)
         self.stream = AnswerStream() if operation == "chat" else None
         # Recheck immediately before each load or chat. Never pull or substitute a model.
         self.request("tags")
@@ -54,7 +58,8 @@ class Ollama(QObject):
         reply.setReadBufferSize(131072)
         reply.readyRead.connect(self.read)
         reply.finished.connect(self.finish)
-        self.timer.start(6000 if endpoint == "tags" else 300000 if endpoint == "chat" else 90000)
+        self.timer.start(6000 if endpoint == "tags" else 30000 if self.operation == "intent"
+                         else 300000 if endpoint == "chat" else 90000)
 
     def cancel(self):
         self.timer.stop()
@@ -91,7 +96,7 @@ class Ollama(QObject):
                 self.error(tr("Ollama rejected the request. Check the model.",
                               "درخواست پذیرفته نشد. مدل را بررسی کن."))
                 return
-            if self.endpoint == "chat":
+            if self.endpoint == "chat" and self.operation == "chat":
                 delta = self.stream.feed(data, final)
                 if delta:
                     self.piece.emit(delta)
@@ -125,15 +130,20 @@ class Ollama(QObject):
                               "مدل انتخابی پیدا نشد. یک مدل نصب‌شده را انتخاب کن."))
                 return
             self.reply.deleteLater()
-            if kind == "chat":
+            if kind in ("chat", "intent"):
                 self.request("chat", self.body)
+            elif kind == "unload":
+                self.request("generate", {"model": self.model, "keep_alive": 0, "stream": False})
             else:
-                self.request("generate", {"model": self.model, "keep_alive": KEEP_ALIVE,
+                self.request("generate", {"model": self.model, "keep_alive": self.keep,
                                           "stream": False, "options": {"num_ctx": 4096}})
             return
-        elif kind == "warm":
-            if object_from(self.buffer).get("done") is not True:
-                raise ValueError("Model did not load")
+        elif kind in ("warm", "unload"):
+            info = object_from(self.buffer)
+            if info.get("done") is not True or (kind == "unload" and info.get("done_reason") != "unload"):
+                raise ValueError("Model operation failed")
+        elif kind == "intent":
+            answer = parse_intent(self.buffer)
         else:
             answer, limited = self.stream.text.strip(), self.stream.truncated
         self.cancel()

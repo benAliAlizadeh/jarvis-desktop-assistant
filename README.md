@@ -6,9 +6,9 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.5.2 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.5.3 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
-The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. A model reply is always plain text.
+The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and use an installed Ollama model. The default is qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
 ## Quick start
 
@@ -37,6 +37,8 @@ py -3.12 main.py --plan "open youtube"
 
 Exit Jarvis and run **Setup-Voice.bat** once with Python 3.12 x64. Pick **1** then **1** for the smallest download, or **2** then **2** for Persian speech with Whisper Small and Piper. Start Jarvis, open **Voice** and select an installed model and language. Select **Refresh devices**, choose your microphone, then click **Test mic · 3 s** and speak. Save your preferences. On **Assistant**, hold **F8**, wait for **Listening**, speak and release. Review the text and press **Enter**.
 
+With voice installed, **Voice input only** reads the answer to a confirmed transcript by default. Try “Introduce yourself”. **Read all replies** adds typed questions. **Speech off** disables automatic playback. The selection persists. Use **Play reply** to hear a reply once and **Stop speech** to interrupt it.
+
 The microphone starts off. Recording, spoken replies and wake detection use a separate local worker. Open the [voice guide](docs/VOICE.md) for model sizes, wake word terms, device selection and name corrections.
 
 ![Local voice settings with wake word and quick actions turned off](docs/voice.png)
@@ -48,9 +50,11 @@ The microphone starts off. Recording, spoken replies and wake detection use a se
 
 ## Chat on this PC
 
-Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. Select **Read replies in Persian for this session** for spoken Persian. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
+Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. For all replies in Persian, select **Read all replies with Persian Piper** if the voice is installed. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
 
-The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and stays in memory for 30 minutes after each request. Voice permissions reset on exit. [Setup, privacy and checks](docs/OLLAMA.md)
+The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The model loads in the background at startup when enabled and requests a 30-minute idle period. Change it under **Keep loaded** or choose **Unload model**. Microphone permissions reset on exit.
+
+Try “I want to code” or “It's too loud”. Jarvis shows the proposed action first. Review the target before confirming. Use **Suggest action** on other ambiguous text to ask the local model for a suggestion. **Save as shortcut** offers a separate confirmation for installed apps. **Summarize** uses recent exchanges. **Ask with note** lets you select and approve one note for one question. [Setup, privacy and checks](docs/OLLAMA.md)
 
 ## Try a command
 
@@ -113,13 +117,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.5.1
+## Upgrade from 0.5.2
 
-Exit Jarvis first. From a clean 0.5.1 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.5.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.5.1-to-0.5.2.patch
-git apply Jarvis-0.5.1-to-0.5.2.patch
+git apply --check Jarvis-0.5.2-to-0.5.3.patch
+git apply Jarvis-0.5.2-to-0.5.3.patch
 .\Start.bat
 ~~~
 

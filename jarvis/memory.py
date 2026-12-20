@@ -10,7 +10,7 @@ from .profile import Profile, SCHEMA, unique_backup, snapshot
 from .chat import DEFAULT_MODEL
 
 DEFAULTS = {"language": "en", "history": "no", "habits": "no", "retention": "30",
-            "ai_enabled": "no", "ai_model": DEFAULT_MODEL,
+            "ai_enabled": "no", "ai_model": DEFAULT_MODEL, "ai_keep": "30m", "speech_mode": "voice",
             "name": "", "title": "", "browser": "chrome",
             "engine": "google", "motion": "yes", "confirm": "no", "controls": "no", "hotkeys": "no"}
 
