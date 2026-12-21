@@ -8,7 +8,7 @@
 
 **1.0.0** · Windows x64 · Bundled Python 3.12 · PySide6 · English LTR and Persian RTL
 
-The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
+The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and the local “Jarvis” and “Hey Jarvis” wake words. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ Exit Jarvis and run **Setup-Voice.bat** once with Python 3.12 x64. Pick **1** th
 
 With voice installed, **Voice input only** reads the answer to a confirmed transcript by default. Try “Introduce yourself”. **Read all replies** adds typed questions. **Speech off** disables automatic playback. The selection persists. Use **Play reply** to hear a reply once and **Stop speech** to interrupt it.
 
-The microphone starts off. Recording, spoken replies and wake detection use a separate local worker. Open the [voice guide](docs/VOICE.md) for model sizes, wake word terms, device selection and name corrections.
+With the optional wake and speech models installed, new profiles listen locally at startup. Turn listening off under Voice → Hands-free or from the tray. Recording, spoken replies and wake detection use a separate local worker. Open the [voice guide](docs/VOICE.md) for model sizes, wake word terms, device selection and name corrections.
 
 ![Local voice settings with wake word and quick actions turned off](docs/voice.png)
 

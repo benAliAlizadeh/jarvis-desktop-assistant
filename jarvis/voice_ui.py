@@ -145,7 +145,7 @@ class HandsFree:
         page.addLayout(row(self.target_choice, button(tr("Allow target", "اجازه به مقصد"), self.allow_target),
                            button(tr("Revoke", "لغو مجوز"), self.revoke_target)))
         self.refresh_voice_targets()
-        self.remember_voice.clicked.connect(self.remember_clicked)
+        self.remember_voice.clicked.connect(self.persist_voice)
         for box, name in ((self.official, "voice_official"), (self.show_heard, "voice_captions"),
                           (self.allow_questions, "voice_questions")):
             box.clicked.connect(lambda enabled, k=name: self.save_voice_choice(k, enabled))
@@ -218,13 +218,6 @@ class HandsFree:
     def save_voice_choice(self, name, enabled):
         self.memory.save(**{name: "yes" if enabled else "no"})
         self.invalidate_voice()
-
-    def remember_clicked(self, enabled):
-        if enabled and not ask(self, tr("Remember permissions?", "مجوزها به خاطر سپرده شوند؟"),
-                               tr("On future launches Jarvis may listen while hidden and use your selected voice permissions.",
-                                  "در اجراهای بعدی جارویس می‌تواند در پس‌زمینه گوش کند و مجوزهای صوتی انتخاب‌شده را به کار ببرد.")):
-            self.remember_voice.setChecked(False)
-        self.persist_voice()
 
     def persist_voice(self):
         if self.closing_audio or self.demo:
@@ -595,7 +588,7 @@ class Voice(HandsFree):
 
         inp.addLayout(form)
         self.v_wake = QCheckBox(tr("Listen locally for a wake word, including in the background", "شنیدن محلی بیدارباش، حتی در پس‌زمینه"))
-        self.v_auto = QCheckBox(tr("Run a limited set of commands without Enter", "اجرای چند فرمان محدود بدون Enter"))
+        self.v_auto = QCheckBox(tr("Run recognized everyday commands automatically", "اجرای خودکار فرمان‌های روزمره"))
         inp.addStretch()
         self.handsfree_settings(tab)
         tabs.currentChanged.connect(self.leave_voice_experiment)
@@ -689,8 +682,8 @@ class Voice(HandsFree):
         if self.demo:
             hint = tr("Voice is disabled in demo mode.", "گفتار در حالت نمایشی خاموش است.")
         elif not self.audio_ready:
-            hint = tr("Close Jarvis, run Setup-Voice.bat and reopen. No mic is opened automatically.",
-                      "جارویس را ببند، Setup-Voice.bat را اجرا کن و دوباره باز کن. میکروفن خودکار روشن نمی‌شود.")
+            hint = tr("Close Jarvis, run Setup-Voice.bat and reopen to use local speech.",
+                      "برای استفاده از صدای محلی، جارویس را ببند، Setup-Voice.bat را اجرا کن و دوباره باز کن.")
         elif not recognizers:
             hint = tr("To recognize speech, install a multilingual Whisper model with Setup-Voice.bat and reopen Jarvis.",
                       "برای تشخیص گفتار، یکی از مدل‌های چندزبانهٔ Whisper را با Setup-Voice.bat نصب کن و جارویس را دوباره باز کن.")
@@ -815,10 +808,6 @@ class Voice(HandsFree):
         self.launch_audio(dict(op="probe", mic=self.v_mic.currentData()))
 
     def toggle_handsfree(self, enabled):
-        if enabled and not ask(self, tr("Quick actions", "اجرای سریع"),
-                               tr("Allow greetings, status, recognized Calculator, Notepad, Chrome, YouTube web and explicitly allowed apps without Enter?",
-                                  "سلام، وضعیت سیستم، ماشین‌حساب، نوت‌پد، کروم، وب یوتیوب و برنامه‌های دارای مجوز بدون Enter اجرا شوند؟")):
-            self.v_auto.setChecked(False)
         self.persist_voice()
         self.invalidate_voice()
 
@@ -826,11 +815,6 @@ class Voice(HandsFree):
         if not enabled:
             self.invalidate_voice()
             self.persist_voice()
-            return
-        if not ask(self, tr("Enable wake word?", "بیدارباش روشن شود؟"),
-                   tr("The microphone will listen locally while Jarvis is open, including in the tray. Stop from the window or tray menu. Audio is not saved.",
-                      "با باز بودن جارویس، حتی کنار ساعت، میکروفن محلی گوش می‌دهد. از پنجره یا منوی کنار ساعت قطع کن. فایل صوتی ذخیره نمی‌شود.")):
-            self.v_wake.setChecked(False)
             return
         self.persist_voice()
         self.wake_failures = 0

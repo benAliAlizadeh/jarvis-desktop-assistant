@@ -373,12 +373,9 @@ class Background(unittest.TestCase):
         self.assertFalse(w.patterns or w.samples_in_progress)
         self.assertEqual(self.db.settings()["voice_patterns"], "[]")
 
-    def test_remember_only_after_consent_and_mute_revokes(self):
+    def test_ready_profile_starts_hands_free_and_mute_survives_restart(self):
         w = self.w
-        self.assertNotEqual(self.db.settings().get("voice_remember"), "yes")
-        w.remember_voice.setChecked(True)
-        with patch("jarvis.voice_ui.ask", return_value=True):
-            w.remember_clicked(True)
+        self.assertTrue(w.remember_voice.isChecked())
         self.assertEqual(self.db.settings()["voice_wake"], "yes")
         w.close()
         other = Window(self.db, scan=False)
@@ -389,6 +386,10 @@ class Background(unittest.TestCase):
         self.assertTrue(other.v_wake.isChecked() and other.v_auto.isChecked() and other.later_wake.isActive())
         other.mute_audio()
         self.assertEqual(self.db.settings()["voice_wake"], "no")
+        reopened = Window(self.db, scan=False)
+        self.addCleanup(reopened.close)
+        reopened.present()
+        self.assertFalse(reopened.v_wake.isChecked() or reopened.v_auto.isChecked())
 
 
 class SpeechPolicy(unittest.TestCase):
@@ -479,12 +480,14 @@ class SpeechPolicy(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         existing = Memory(root/"live.sqlite3")
         self.addCleanup(existing.close)
+        existing.save(voice_remember="yes", voice_wake="no", voice_auto="no")
         self.db.save(voice_remember="yes", voice_wake="yes", voice_auto="yes",
                      voice_grants='[["other","exe","new"]]', voice_patterns="[[1]]", voice_speed="120")
         self.db.backup(root/"other.sqlite3")
         existing.restore(root/"other.sqlite3")
         saved = existing.settings()
-        self.assertFalse(any(k in saved for k in ("voice_wake", "voice_auto", "voice_grants", "voice_patterns")))
+        self.assertEqual((saved["voice_wake"], saved["voice_auto"]), ("no", "no"))
+        self.assertFalse(any(k in saved for k in ("voice_grants", "voice_patterns")))
         self.assertEqual(saved["voice_speed"], "120")
 
 

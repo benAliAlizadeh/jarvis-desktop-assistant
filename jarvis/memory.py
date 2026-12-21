@@ -13,6 +13,7 @@ from . import personal
 DEFAULTS = {**personal.DEFAULTS, "language": "en", "history": "no", "habits": "no", "retention": "30",
             "ai_provider": "ollama", "lm_model": "",
             "ai_enabled": "no", "ai_model": DEFAULT_MODEL, "ai_keep": "30m", "speech_mode": "voice",
+            "voice_remember": "yes", "voice_auto": "yes", "voice_wake": "yes",
             "name": "", "title": "", "browser": "chrome",
             "engine": "google", "motion": "yes", "confirm": "no", "controls": "no", "hotkeys": "no"}
 

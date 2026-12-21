@@ -449,11 +449,10 @@ class WhisperModel:
         self.assertIsNone(w.audio)
         self.assertFalse(w.deadline.isActive())
 
-    @patch("jarvis.voice_ui.ask", return_value=False)
-    def test_permission_denied(self, ask):
+    def test_disabling_wake_stops_listening(self):
         w = self.w
-        w.v_wake.setChecked(True)
-        w.toggle_wake(True)
+        w.v_wake.setChecked(False)
+        w.toggle_wake(False)
         self.assertFalse(w.v_wake.isChecked())
         self.assertIsNone(w.audio)
 
