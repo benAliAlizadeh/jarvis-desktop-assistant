@@ -13,7 +13,7 @@ from time import perf_counter, sleep
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
                   OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
-from .voice_config import MODELS, PIPER
+from .voice_config import MODELS, PIPER, RECOGNIZERS
 
 RATE = 16000
 BLOCK = 1280  # openWakeWord uses 80 ms windows.
@@ -179,7 +179,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
     import numpy as np
     if language not in ("en", "fa", "auto"):
         raise ValueError("Unknown recognition language")
-    if model_name not in ("base", "small"):
+    if model_name not in RECOGNIZERS:
         raise ValueError("Unsupported model")
     started = perf_counter()
     model = load_asr(folder, model_name)
@@ -492,8 +492,9 @@ def speak(job):
 def check(groups):
     import sounddevice
     import numpy as np
-    from faster_whisper import WhisperModel
-    WhisperModel(str(MODELS / ("small" if "small" in groups else "base")), device="cpu", compute_type="int8", local_files_only=True, cpu_threads=2)
+    for model_name in groups:
+        if model_name in RECOGNIZERS:
+            load_asr(MODELS, model_name)
     if "wake" in groups:
         wake_model().predict(np.zeros(BLOCK, dtype=np.int16))
     for lang, message in (("fa", "سلام"), ("en", "Hello")):

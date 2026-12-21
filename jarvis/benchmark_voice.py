@@ -2,12 +2,13 @@
 import sys
 from time import process_time
 
+from .voice_config import RECOGNIZERS
 from .voice_worker import RATE, recognize, resample, send, synthesize
 
 
 def run(language, model):
     import numpy as np
-    if language not in ("en", "fa") or model not in ("small", "base"):
+    if language not in ("en", "fa") or model not in RECOGNIZERS:
         raise ValueError("Invalid voice test")
     phrase = "ماشین حساب را باز کن." if language == "fa" else "Open the calculator."
     chunks = []

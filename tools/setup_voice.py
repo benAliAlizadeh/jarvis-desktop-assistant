@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from jarvis import ROOT
-from jarvis.voice_config import ASSETS, MODELS
+from jarvis.voice_config import ASSETS, MODELS, RECOGNIZERS
 
 from .downloads import download, valid
 
@@ -46,7 +46,7 @@ def prepare_packages(packages):
 def prepare_models(groups):
     ready = set()
     pending = []
-    for group in ("small", "base", "fa", "wake", "en"):
+    for group in (*RECOGNIZERS, "fa", "wake", "en"):
         if group not in groups:
             continue
         print(f"\nInstalling {group}...")
@@ -64,7 +64,7 @@ def prepare_models(groups):
                 break
         else:
             ready.add(group)
-    if ready.intersection(("small", "base")):
+    if ready.intersection(RECOGNIZERS):
         subprocess.run([sys.executable, "-m", "jarvis.voice_worker", "--check", *sorted(ready)], check=True)
         print("Ready to use:", ", ".join(sorted(ready)))
     if pending:
@@ -83,14 +83,18 @@ Close Jarvis before installing. Existing verified models will be reused.
 4  Option 1 + Hey Jarvis wake detection
 5  All features
 Q  Cancel
-Model sizes: Whisper Base ~148 MB or Small ~486 MB, Piper ~63 MB per voice, wake ~4 MB.
+Model sizes: Whisper Base ~148 MB, Small ~486 MB or Medium ~1.53 GB, Piper ~63 MB per voice, wake ~4 MB.
 Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
     choice = input("Choose 1-5: ").strip()
     if choice not in ("1", "2", "3", "4", "5"):
         print("Cancelled.")
         return
-    size = input("Whisper: 1 Base (lighter), 2 Small (recommended for Persian) [1]: ").strip()
-    groups = {"small" if size == "2" else "base"}
+    size = input("Whisper: 1 Base (lighter), 2 Small, 3 Medium (larger, slower on CPU) [2]: ").strip()
+    sizes = {"1": "base", "2": "small", "3": "medium", "": "small"}
+    if size not in sizes:
+        print("Unknown model. Cancelled.")
+        return
+    groups = {sizes[size]}
     packages = ["-r", str(ROOT / "requirements-voice.txt")]
     if choice in ("2", "3", "5"):
         groups.add("fa")

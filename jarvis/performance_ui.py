@@ -21,8 +21,8 @@ def choose_voice(window):
         return None
     for lang in dict.fromkeys([window.v_engine.currentData(), current(), "fa", "en"]):
         if lang in ("fa", "en") and voice_config.installed(lang):
-            for model in dict.fromkeys([window.v_model.currentData(), "small", "base"]):
-                if model in ("base", "small") and voice_config.installed(model):
+            for model in dict.fromkeys([window.v_model.currentData(), *voice_config.RECOGNIZERS]):
+                if model in voice_config.RECOGNIZERS and voice_config.installed(model):
                     return lang, model
     return None
 

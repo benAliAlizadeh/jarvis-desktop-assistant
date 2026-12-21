@@ -16,7 +16,7 @@ Close Jarvis completely, including the tray. Run **Setup-Voice.bat** from the pr
 | 4 | Option 1 and wake word | 152 / 490 MB |
 | 5 | All of the above | 278 / 616 MB |
 
-The second prompt selects **1 Base** for a smaller download or **2 Small** for a first Persian trial. Numbers are rounded and exclude Python packages. The multilingual models run on CPU in INT8. Short commands, noise and names can cause mistakes. Check the transcript.
+The second prompt selects **1 Base** for a smaller download or **2 Small** for a first Persian trial. **3 Medium** downloads about 1.53 GB for recognition alone. Select it under Voice → Microphone after setup. It uses more memory and can take longer on CPU. Numbers are rounded and exclude Python packages. The multilingual models run on CPU in INT8. Short commands, noise and names can cause mistakes. Check the transcript.
 
 Choices 4 and 5 ask separately about non-commercial use of the pretrained wake models. Answer **y** only if the terms fit your use. Otherwise press Enter to skip the wake download. Repeating setup reuses verified files and adds components without removing previous downloads.
 
@@ -78,7 +78,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 | ۴ | موارد گزینهٔ ۱ به‌همراه بیدارباش |
 | ۵ | همهٔ امکانات |
 
-در انتخاب دوم **۱** مدل سبک Base و **۲** مدل Small است. برای شروع با فارسی Small را امتحان کن. انتخاب ۵ و سپس ۲ حدود ۶۱۶ مگابایت مدل دانلود می‌کند. حجم بسته‌های پایتون جداست. در گزینه‌های ۴ و ۵ فقط در صورت استفادهٔ غیرتجاری و پذیرش شرایط مدل بیدارباش، **y** بزن. با Enter از این دانلود می‌گذری. اگر دانلود قطع شد دوباره نصب را اجرا کن. فایل‌های کامل پس از بررسی دوباره استفاده می‌شوند.
+در انتخاب دوم **۱** مدل سبک Base و **۲** مدل Small است. گزینهٔ **۳** مدل چندزبانهٔ Medium را برای مقایسه نصب می‌کند (حدود ۱٫۵۳ گیگابایت). پس از نصب در «صدا ← میکروفن» مدل را انتخاب کن. حافظهٔ بیشتری لازم دارد و ممکن است کندتر جواب بدهد. برای شروع با فارسی Small را امتحان کن. انتخاب ۵ و سپس ۲ حدود ۶۱۶ مگابایت مدل دانلود می‌کند. حجم بسته‌های پایتون جداست. در گزینه‌های ۴ و ۵ فقط در صورت استفادهٔ غیرتجاری و پذیرش شرایط مدل بیدارباش، **y** بزن. با Enter از این دانلود می‌گذری. اگر دانلود قطع شد دوباره نصب را اجرا کن. فایل‌های کامل پس از بررسی دوباره استفاده می‌شوند.
 
 اگر دانلود قطع شد، فقط یک پنجرهٔ **Setup-Voice.bat** باز کن و همان گزینه‌ها را انتخاب کن. پوشهٔ `%LOCALAPPDATA%\JarvisDesktop\voice-models` و فایل‌های `.part` را پاک نکن. ابتدا مدل تشخیص گفتار، بعد صدای فارسی، بیدارباش و صدای انگلیسی بررسی می‌شوند. پس از شش تلاش بی‌نتیجه برای یک فایل، نصب‌کننده آدرس دانلود دستی، مسیر ذخیره و مقدار SHA-256 را می‌نویسد. بعد از بسته شدن نصب‌کننده فایل کامل را با نام اصلی در مسیر اعلام‌شده ذخیره کن و نصب را دوباره اجرا کن. فهرست **Ready to use** بخش‌هایی را نشان می‌دهد که آزمون بارگذاری را گذرانده‌اند.
 

@@ -9,6 +9,7 @@ from .memory import data_dir
 ASSETS = json.loads(Path(__file__).with_name("voice_assets.json").read_text(encoding="utf-8"))
 PYTHON = worker_env("voice") / "Scripts" / "python.exe"
 MODELS = data_dir() / "voice-models"
+RECOGNIZERS = ("small", "medium", "base")
 PIPER = {"fa": "fa_IR-amir-medium", "en": "en_US-lessac-medium"}
 
 

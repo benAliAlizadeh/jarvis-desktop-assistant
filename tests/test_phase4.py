@@ -120,7 +120,7 @@ class Assets(unittest.TestCase):
         self.dest = self.root / "m.bin"
 
     def test_assets(self):
-        self.assertEqual({a["group"] for a in cfg.ASSETS.values()}, {"base", "small", "fa", "en", "wake"})
+        self.assertEqual({a["group"] for a in cfg.ASSETS.values()}, {"base", "small", "medium", "fa", "en", "wake"})
         for name, info in cfg.ASSETS.items():
             self.assertRegex(info["sha256"], "^[a-f0-9]{64}$")
             self.assertTrue(info["url"].startswith(("https://huggingface.co/", "https://github.com/")))
@@ -307,6 +307,11 @@ class VoiceUI(unittest.TestCase):
             self.assertEqual(w.v_model.currentData(), "base")
             self.assertFalse(w.v_model.model().item(w.v_model.findData("small")).isEnabled())
             available.remove("base")
+            available.add("medium")
+            w.voice_info()
+            self.assertEqual(w.v_model.currentData(), "medium")
+            self.assertTrue(w.v_wake.isEnabled())
+            available.remove("medium")
             w.voice_info()
             self.assertFalse(w.v_wake.isEnabled())
             self.assertIn("Whisper", w.sound_info.text())

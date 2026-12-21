@@ -47,12 +47,16 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ### Hands-free acceptance on the laptop
 
+With two recognizers installed, compare Small and Medium in Voice → Diagnostics on the same mic. Repeat a short command, a negative command and a song search. Compare the raw transcript, destination and decode time. The test must never launch the destination.
+
 1. Follow the one-time setup in [Local voice](VOICE.md). Choose the intended browser. Use a disposable profile with default launch confirmation for unattended trials. Separately enable global confirmation and check both menu approval and expiry. Leave a draft on Settings, switch to the ring, and focus another application.
 2. Run ten positive trials. Alternate “Hey Jarvis” and the enrolled «جارویس». For each word use two paused and two continuous requests across quiet and usual background noise. Use the fifth trial for each word in tray-only mode. Include the continuous Persian form «هی جارویس یوتیوب رو باز کن». Ask for the official YouTube site. Close the test tab between trials. Repeat with a same-name app indexed.
 3. Run ten negative trials. Use two wake-only silences, two addressed negative commands («یوتیوب رو باز نکن», «نه، باز نکن»), a quoted question, a similar target name, an interrupted phrase, an unrelated conversation before the wake, ordinary room noise and playback from Jarvis. Count a wake separately from an action. Switch views during decoding, unplug the selected input, mute, sleep, cancel, then test a fresh turn after restoring consent.
 4. Use one-shot wake diagnostics for raw transcript and target scoring, then repeat the same inputs in execution mode and count actual opens. For each set record **wake / raw text / target / correct launches / unintended launches / window appearances / duplicates**. Initial goal is 9/10 correct launches, zero unintended launches, zero reveals and zero duplicates. Note the cold first request after startup separately from later warm requests. Record the tail, model load, decode and endpoint-to-launch figures in milliseconds. The eight-block tail is a detector measurement. Measuring true human speech-end timing requires an independent reference. Keep only counts and timings.
 
 ### آزمون بی‌دست روی لپ‌تاپ
+
+اگر Small و Medium نصب شده‌اند، در آزمون تشخیصی صدا با یک میکروفن یک فرمان کوتاه، فرمان منفی و درخواست جست‌وجوی آهنگ را برای هر دو تکرار کن. متن خام، مقصد و زمان تبدیل را مقایسه کن. آزمون نباید مقصد را باز کند.
 
 ۱. طبق [راهنمای صدا](VOICE.md) شنیدن و اجرا را فعال و مرورگر را انتخاب کن. برای آزمون بدون کلیک، از پروفایل آزمایشی با تأیید اجرای پیش‌فرض استفاده کن. تأیید عمومی را هم جداگانه با اجازهٔ یک‌باره و انقضا بسنج. یک پیش‌نویس بگذار، تنظیمات را باز کن، به حلقه برو و در مرورگر یا VS Code مشغول کار شو.
 

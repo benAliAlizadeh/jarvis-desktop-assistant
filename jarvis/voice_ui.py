@@ -466,7 +466,7 @@ class Voice(HandsFree):
         self.v_mic = device_box()
         self.v_lang = combo([("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
         option(self.v_lang, self.voice_prefs.get("voice_lang", current()))
-        self.v_model = combo([("base", "Whisper Base • INT8"), ("small", "Whisper Small • INT8")])
+        self.v_model = combo([(model, "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
         option(self.v_model, self.voice_prefs.get("voice_model", "small"))
         self.v_threshold = QSpinBox()
         self.v_threshold.setRange(20, 90)
@@ -569,9 +569,10 @@ class Voice(HandsFree):
 
     def voice_info(self):
         self.audio_ready = config.PYTHON.is_file() and not self.demo
-        parts = {code: name for code, name in (("base", "Base"), ("small", "Small"), ("wake", "Hey Jarvis"),
-                                               ("fa", "Piper FA"), ("en", "Piper EN")) if config.installed(code)}
-        recognizers = [code for code in ("small", "base") if code in parts]
+        recognizers = [code for code in config.RECOGNIZERS if config.installed(code)]
+        parts = {model: model.title() for model in recognizers}
+        parts.update((code, name) for code, name in (("wake", "Hey Jarvis"), ("fa", "Piper FA"), ("en", "Piper EN"))
+                     if config.installed(code))
         for index in range(self.v_model.count()):
             self.v_model.model().item(index).setEnabled(self.v_model.itemData(index) in recognizers)
         if recognizers and self.v_model.currentData() not in recognizers:
@@ -583,8 +584,8 @@ class Voice(HandsFree):
             hint = tr("Close Jarvis, run Setup-Voice.bat and reopen. No mic is opened automatically.",
                       "جارویس را ببند، Setup-Voice.bat را اجرا کن و دوباره باز کن. میکروفن خودکار روشن نمی‌شود.")
         elif not recognizers:
-            hint = tr("To recognize speech, install Whisper Small or Base with Setup-Voice.bat and reopen Jarvis.",
-                      "برای تشخیص گفتار، Whisper Small یا Base را با Setup-Voice.bat نصب کن و جارویس را دوباره باز کن.")
+            hint = tr("To recognize speech, install a multilingual Whisper model with Setup-Voice.bat and reopen Jarvis.",
+                      "برای تشخیص گفتار، یکی از مدل‌های چندزبانهٔ Whisper را با Setup-Voice.bat نصب کن و جارویس را دوباره باز کن.")
         else:
             ready = tr("Models", "مدل‌ها") + " • " + " / ".join(parts.values())
             hint = ready + tr("   •   Run Setup-Voice.bat to add more.", "   •   نصب بیشتر با Setup-Voice.bat")
