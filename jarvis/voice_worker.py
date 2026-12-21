@@ -215,7 +215,12 @@ def wake_model(folder=MODELS):
 @lru_cache(maxsize=1)
 def load_asr(folder, model_name):
     from faster_whisper import WhisperModel
-    return WhisperModel(str(folder / model_name), device="cpu", compute_type="int8",
+    from .bilingual_asr import BilingualASR
+
+    class CommandModel(BilingualASR, WhisperModel):
+        pass
+
+    return CommandModel(str(folder / model_name), device="cpu", compute_type="int8",
                         cpu_threads=2, num_workers=1, local_files_only=True)
 
 
@@ -246,11 +251,13 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
     options = dict(beam_size=3, temperature=0, condition_on_previous_text=False,
                    max_new_tokens=96, without_timestamps=True, vad_filter=True,
                    vad_parameters={"min_silence_duration_ms": 400, "min_speech_duration_ms": 120})
-    fixed = None if language in ("fa-en", "auto") else language
+    fixed = None if language == "auto" else language
     segments, info = model.transcribe(waveform, language=fixed, **options)
     uncertain_language = False
     if language == "fa-en":
         selected = info.language
+        scores = getattr(info, "all_language_probs", None) or []
+        uncertain_language = bool(scores and scores[0][0] not in ("fa", "en"))
         if selected not in ("fa", "en"):
             # Discard the lazy generator before decoding in an unrelated language.
             probs = dict(info.all_language_probs or ())
