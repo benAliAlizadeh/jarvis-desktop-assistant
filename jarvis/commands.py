@@ -3,7 +3,8 @@ from .language import tr
 from .personal import welcome, assistant
 from .schedule import reminder_text
 from .intents import local_intent
-from .media_commands import transport, media_label
+from .media_commands import SOUNDCLOUD, transport, media_label
+from .video_search import saved_video
 import difflib
 import re
 import unicodedata
@@ -15,6 +16,7 @@ ENGINES = {
     "google": ("Google", "https://www.google.com/search", "q"),
     "bing": ("Bing", "https://www.bing.com/search", "q"),
     "duck": ("DuckDuckGo", "https://duckduckgo.com/", "q"),
+    "soundcloud": ("SoundCloud", "https://soundcloud.com/search/sounds", "q"),
     "youtube": ("YouTube", "https://www.youtube.com/results", "search_query"),
 }
 # Canonical Windows labels in priority order, website, alternative spellings.
@@ -98,7 +100,7 @@ OBJ = r"(?:\s+(?:رو|را|ro|ra))?"
 OPEN = r"(?:باز\s*(?:کن(?:ید)?|میکنی)|اجرا\s*کن|بیار(?:ش)?|نشون بده|بازش کن|baz kon|biar)"
 SEARCH = r"(?:سرچ\s*کن|جستجو\s*کن|جستوجو\s*کن|پیدا\s*کن|بگرد|search kon)"
 YT = r"(?:یوتیوب|یوتوب|یو تیوب|یو توب|youtube|you tube)"
-PLACES = rf"(?:{YT}|گوگل|google|کروم|chrome|وب|اینترنت)"
+PLACES = rf"(?:{YT}|{SOUNDCLOUD}|گوگل|google|کروم|chrome|وب|اینترنت)"
 IN = r"(?:توی|تو|داخل|در|روی|in)"
 
 
@@ -222,8 +224,20 @@ def teaching(text):
     return m[1], m[2]
 
 
+def playback_title(text):
+    verb = r"(?:پخش کن|پلی کن|بذار|باز کن)"
+    for pattern in (
+            rf"(?:play|open) (.+?) (?:on|from) {YT}",
+            rf"(?:برو )?(?:توی?|داخل|در|از) {YT}(?:\s*[,،]\s*|\s+)(.+?){OBJ} (?:(?:برام|برای من) )?{verb}",
+            rf"(.+?){OBJ} (?:از|توی?|در) {YT}(?: رو| را)? (?:(?:برام|برای من) )?{verb}"):
+        match = re.fullmatch(pattern, text.strip(" .!"), re.I)
+        if match:
+            title = re.sub(r"^(?:آهنگ|موزیک|ترانه|ویدیو|ویدئو|song|the song)\s+", "", match[1], flags=re.I)
+            return title.strip() if 0 < len(title.strip()) <= 180 else ""
+    return ""
+
+
 def youtube_media_query(text):
-    # Opening a named song means presenting matching videos for the user to choose.
     match = re.fullmatch(
         rf"(?:برو\s+)?(?:توی?|داخل|در)\s+{YT}(?:\s*[,،]\s*|\s+)"
         rf"(.+?){OBJ}\s+(?:(?:برام|برای من)\s+)?({SEARCH}|باز کن|پخش کن)", text, re.I)
@@ -261,6 +275,8 @@ def search_request(text, default):
         place, query = prefix.groups() if prefix else suffix.groups()[::-1]
         if re.fullmatch(YT, place, re.I):
             engine = "youtube"
+        elif re.fullmatch(SOUNDCLOUD, place, re.I):
+            engine = "soundcloud"
         elif key(place) in ("گوگل", "google"):
             engine = "google"
     query = re.sub(OBJ + "$", "", query, flags=re.I).strip()
@@ -384,6 +400,11 @@ class Planner:
         intent = local_intent(spoken_words(text))
         if intent:
             return Action("proposal", intent)
+        title = playback_title(text)
+        if title:
+            kind, value = self.memory.shortcuts().get(key(title), ("", ""))
+            url = saved_video(value) if kind == "web" else ""
+            return Action("youtube_play", tr(f"Play “{title}” on YouTube", f"پخش «{title}» از یوتیوب"), title, url)
         result = search_request(text, prefs["engine"])
         if result:
             return result

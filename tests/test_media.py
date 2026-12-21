@@ -32,3 +32,21 @@ class MediaCommands(unittest.TestCase):
         self.assertEqual(speech_decision("pause", self.planner).route, "review")
         with self.assertRaises(ValueError):
             arguments("some player", "pause")
+
+    def test_video_catalogue_and_soundcloud_search(self):
+        from jarvis.video_search import first_video, saved_video, video_request
+        from urllib.parse import parse_qs, urlsplit
+        video = "https://www.youtube.com/watch?v=AbCdefG_123&autoplay=1"
+        self.assertEqual(saved_video("https://youtu.be/AbCdefG_123"), video)
+        for bad in ("https://example.org/watch?v=AbCdefG_123", "https://youtu.be/AbCdefG_123/other"):
+            self.assertEqual(saved_video(bad), "")
+        self.assertEqual(first_video(b'{"items":[{"id":{"videoId":"AbCdefG_123"}}]}'), video)
+        self.assertFalse(first_video(b'{"items":[]}'))
+        req = video_request("a & آهنگ", "test-fixture")
+        self.assertEqual(req.url().host(), "youtube.googleapis.com")
+        self.assertEqual(parse_qs(urlsplit(bytes(req.url().toEncoded()).decode()).query)["q"], ["a & آهنگ"])
+        self.assertNotIn("test-fixture", req.url().toString())
+        for cmd in ("search SoundCloud for باران", "توی ساندکلود باران رو سرچ کن"):
+            dest = self.planner.plan(cmd)
+            self.assertEqual(urlsplit(dest.target).hostname, "soundcloud.com")
+            self.assertEqual(parse_qs(urlsplit(dest.target).query), {"q": ["باران"]})

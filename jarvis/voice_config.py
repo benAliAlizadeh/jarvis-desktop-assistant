@@ -130,9 +130,12 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
         media = transport(request)
         if media and ":".join(media) == action.target:
             return Decision(text, action, "allowed")
+    if official and action.kind == "youtube_play":
+        return Decision(text, action, "allowed")
     if official and action.kind == "search":
         query = youtube_media_query(request)
-        if query and action == search(query, "youtube"):
+        if (query and action == search(query, "youtube")) or action.target.startswith((
+                "https://soundcloud.com/search/sounds?q=", "https://www.youtube.com/results?search_query=")):
             return Decision(text, action, "confirm")
     if (not explicit or key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines()
             or key(request) in planner.apps or name in planner.memory.routines()):

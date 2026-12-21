@@ -131,3 +131,5 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 ## Music controls
 
 Say “pause the music”, “previous track”, “آهنگ رو عوض کن” or “نام آهنگ فعلی”. Windows routes these commands to the current media session. To address the installed SoundCloud player, say “pause SoundCloud”, “resume SoundCloud”, “next track on SoundCloud” or “ساندکلود رو پاز کن”. Start a track in that app once so it registers a media session. A named request only uses a session registered to SoundCloud. Support for skipping depends on the player and queue.
+
+“Search SoundCloud for rain” opens SoundCloud results. “Play Rain on YouTube” or «آهنگ باران رو از یوتیوب پخش کن» opens a matching saved YouTube video shortcut. For other titles, enter a [YouTube Data API v3](https://developers.google.com/youtube/data/reference/rest/v3/search/list) key in Settings → Music to open the first matching video. Only the requested title is sent to the catalogue. Keys are stored in Windows Credential Manager. With no key or no usable result, Jarvis opens the search results and says so. The browser controls autoplay.

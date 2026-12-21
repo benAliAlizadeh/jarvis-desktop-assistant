@@ -20,6 +20,8 @@ class Credential(c.Structure):
 
 
 def target(account):
+    if account == "youtube-catalogue":
+        return "JarvisDesktop/Media/v1/" + account
     if account not in set(SERVICES) - {"custom"} and not re.fullmatch("custom-[0-9a-f]{2,640}", account):
         raise Blocked(tr("Unknown key target.", "مقصد کلید معتبر نیست."))
     return PREFIX + account

@@ -427,6 +427,9 @@ class HandsFree:
     def run_spoken(self, decision, browser, timing=None):
         action = decision.action
         self.set_phase("idle")
+        if action.kind == "youtube_play":
+            self.play_video(action, browser, spoken=True)
+            return
         if action.kind == "media":
             self.start_media(action, spoken=True)
             return

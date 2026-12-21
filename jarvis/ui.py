@@ -653,6 +653,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             (tr("Browser and search engine", "مرورگر و موتور جست‌وجو"), (2, 0)),
             (tr("Personality and startup view", "شخصیت و نمای آغازین"), (2, 1)),
             (tr("Ring appearance", "ظاهر حلقه"), (2, 2)),
+            (tr("Music and YouTube playback", "موسیقی و پخش از یوتیوب"), (2, 4)),
             (tr("Plugins", "افزونه‌ها"), (2, 3)),
             (tr("Microphone and recognition language", "میکروفن و زبان گفتار"), (6, 0)),
             (tr("Wake word and hands-free commands", "بیدارباش و فرمان بی‌دست"), (6, 1)),
@@ -692,7 +693,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             field.setText(prefs[code])
         self.browser = combo([("chrome", tr("Chrome, otherwise system default", "کروم، در صورت نبود مرورگر پیش‌فرض")),
                               ("system", tr("Windows default", "مرورگر پیش‌فرض ویندوز"))])
-        self.engine = combo([(k, v[0]) for k, v in ENGINES.items() if k != "youtube"])
+        self.engine = combo([(k, v[0]) for k, v in ENGINES.items() if k not in ("youtube", "soundcloud")])
         for field, code in [(self.browser, "browser"), (self.engine, "engine")]:
             field.setCurrentIndex(max(0, field.findData(prefs[code])))
         form = QFormLayout()
@@ -714,6 +715,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         page.addStretch()
         self.personal_settings(prefs)
         self.plugin_settings()
+        self.music_settings()
         self.settings_save = button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary")
         self.settings_tabs.currentChanged.connect(self.settings_selected)
         self.prefs_message = label("", "tiny")
@@ -721,8 +723,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         shell.addLayout(row(self.settings_save, self.prefs_message, None))
 
     def settings_selected(self, index):
-        self.settings_save.setVisible(index != 3)
-        self.prefs_message.setVisible(index != 3)
+        self.settings_save.setVisible(index not in (3, 4))
+        self.prefs_message.setVisible(index not in (3, 4))
 
     def save_prefs(self):
         extra = {**self.persona_draft(), **self.ring_draft()}
@@ -904,12 +906,15 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
                 return
         if self.question:
             self.cancel_chat()
-        if action.kind == "media":
+        if action.kind in ("media", "youtube_play"):
             if self.media_job:
                 return
             if self.memory.settings()["confirm"] != "yes" or ask(self, tr("Media control", "کنترل پخش"), action.label):
                 self.entry.clear()
-                self.start_media(action, self.voice_turn)
+                if action.kind == "youtube_play":
+                    self.play_video(action, self.memory.settings()["browser"], self.voice_turn)
+                else:
+                    self.start_media(action, self.voice_turn)
             return
         if action.kind == "plugin":
             self.run_plugin(action.label)

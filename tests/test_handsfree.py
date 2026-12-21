@@ -168,7 +168,7 @@ class Background(unittest.TestCase):
         w.show_mini()
         w.start_listen(True)
         with patch.object(w, "show_main") as reveal:
-            self.event("result", text="برو توی یوتیوب، آهنگ باران رو باز کن")
+            self.event("result", text="برو توی یوتیوب، آهنگ باران رو پیدا کن")
             self.event("parked")
             self.dispatch.assert_not_called()
             self.assertIn("آهنگ باران", w.review_action.text())
@@ -177,6 +177,23 @@ class Background(unittest.TestCase):
             w.accept_voice_review()
             self.dispatch.assert_called_once_with(expected, "chrome")
             reveal.assert_not_called()
+
+    def test_saved_video_and_keyless_search(self):
+        from jarvis.cloud_api import Blocked
+        w = self.w
+        self.db.put("rain", "web", "https://youtu.be/AbCdefG_123")
+        with patch("jarvis.cloud_keys.read", side_effect=Blocked) as lookup:
+            w.entry.setText("play Rain on YouTube")
+            w.submit()
+            self.assertEqual(self.dispatch.call_args.args[0].target, "https://www.youtube.com/watch?v=AbCdefG_123&autoplay=1")
+            lookup.assert_not_called()
+            w.show_mini()
+            w.start_listen(True)
+            self.event("result", text="play sunshine on YouTube")
+            self.event("parked")
+            self.assertEqual(self.dispatch.call_args.args[0].target, "https://www.youtube.com/results?search_query=sunshine")
+            self.assertEqual(self.dispatch.call_count, 2)
+            lookup.assert_called_once_with("youtube-catalogue")
 
     def test_silence_and_persistent_device_error(self):
         w = self.w
@@ -318,7 +335,10 @@ class SpeechPolicy(unittest.TestCase):
             else:
                 self.assertEqual((result.route, result.action.target), ("allowed", "https://www.youtube.com/"))
         for words in ("برو توی یوتیوب، آهنگ باران رو باز کن", "داخل یو تیوب آهنگ باران را برای من پخش کن",
-                      "توی یوتیوب آهنگ باران رو پیدا کن"):
+                      "آهنگ باران رو از یوتیوب پخش کن", "play باران on YouTube"):
+            result = config.speech_decision(words, self.planner)
+            self.assertEqual((result.route, result.action.kind, result.action.target), ("allowed", "youtube_play", "باران"))
+        for words in ("برو توی یوتیوب، آهنگ باران رو پیدا کن", "توی یوتیوب آهنگ باران رو پیدا کن"):
             result = config.speech_decision(words, self.planner)
             self.assertEqual(result.route, "confirm")
             parsed = urlsplit(result.action.target)
