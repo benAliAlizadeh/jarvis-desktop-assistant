@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — Windows packages
+
+- Added a 64-bit graphical launcher, portable ZIP and offline installer for the current user. The main desktop includes CPython and Qt. Optional models and workers remain separate.
+- Added verified build inputs, dependency notices, SHA-256 output, an isolated desktop self-test and a manual Windows build workflow. The workflow creates artifacts without publishing a release.
+- Each version has a Start menu shortcut and its own uninstall entry. Removal keeps profile data, downloaded models, other versions and files outside the package list. Source users can keep their existing environments.
+- Windows installation, upgrade and rollback still require a native test before publication. These builds are unsigned.
+
+نسخهٔ ۱٫۰٫۰ فایل اجرایی، بستهٔ قابل‌حمل و نصاب آفلاین ویندوز را اضافه می‌کند. حذف برنامه حافظه، مدل‌ها و فایل‌های شخصی را نگه می‌دارد. پچ سورس با محیط‌های قبلی کار می‌کند. پیش از انتشار، نصب، ارتقا و بازگشت را روی ویندوز بررسی کن. این بسته‌ها امضای دیجیتال ندارند.
+
 ## 0.9.0 — Plugins and local performance tests
 
 - Added opt-in Clock and Device packs, JSON import, per-permission controls, version checks and an example pack. A command uses the explicit plugin prefix. Link launches always require confirmation.

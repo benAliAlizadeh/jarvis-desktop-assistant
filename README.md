@@ -6,11 +6,15 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.9.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**1.0.0** · Windows x64 · Bundled Python 3.12 · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
 ## Quick start
+
+**Windows package** · Choose one build from the maintainer's release assets when available. Run **JarvisSetup-1.0.0-x64.exe** for a Start menu shortcut, or extract **Jarvis-1.0.0-win-x64.zip** completely and double-click **Jarvis.exe**. Both include Python and Qt. Choose English or فارسی on first launch and try **open calculator**. The voice, vision and local AI downloads are optional. [Package guide, checksums and uninstall](docs/WINDOWS.md) · [Third-party notices](docs/THIRD_PARTY.md)
+
+### From the source checkout
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/) with pip. The Python launcher is optional. Use Python 3.12 x64 for the recommended setup.
 2. Clone [jarvis-desktop-assistant](https://github.com/benAliAlizadeh/jarvis-desktop-assistant) or extract the repository ZIP into a writable directory.
@@ -155,13 +159,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.8.0
+## Upgrade from 0.9.0
 
-Exit Jarvis first. From a clean 0.8.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.9.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.8.0-to-0.9.0.patch
-git apply Jarvis-0.8.0-to-0.9.0.patch
+git apply --check Jarvis-0.9.0-to-1.0.0.patch
+git apply Jarvis-0.9.0-to-1.0.0.patch
 .\Start.bat
 ~~~
 

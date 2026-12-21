@@ -1,0 +1,23 @@
+1 ICON "jarvis.ico"
+1 VERSIONINFO
+ FILEVERSION @COMMAS@,0
+ PRODUCTVERSION @COMMAS@,0
+ FILEOS 0x40004
+ FILETYPE 1
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "FileDescription", "Jarvis Desktop Assistant\0"
+   VALUE "ProductName", "Jarvis\0"
+   VALUE "OriginalFilename", "Jarvis.exe\0"
+   VALUE "FileVersion", "@VERSION@\0"
+   VALUE "ProductVersion", "@VERSION@\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END

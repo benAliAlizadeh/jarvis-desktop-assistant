@@ -5,11 +5,10 @@ from ctypes import wintypes
 import os
 from pathlib import Path
 import subprocess
-import sys
 
 import psutil
 from PySide6.QtCore import QAbstractNativeEventFilter, QFileInfo, QTimer
-from . import ROOT
+from .runtime import sign_in_command
 from .windows import WIN
 
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -23,25 +22,26 @@ def startup_enabled():
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as handle:
-            return bool(winreg.QueryValueEx(handle, VALUE)[0])
+            return winreg.QueryValueEx(handle, VALUE)[0] == sign_in_command()
     except OSError:
         return False
 
 
 def startup(enable):
     import winreg
-    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN, 0, winreg.KEY_SET_VALUE) as handle:
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN, 0, winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE) as handle:
         if enable:
-            pythonw = Path(sys.executable).with_name("pythonw.exe")
-            if not pythonw.is_file():
-                raise OSError(tr("pythonw.exe not found.", "pythonw.exe پیدا نشد."))
-            cmd = subprocess.list2cmdline([str(pythonw), str(ROOT / "main.py")])
+            try:
+                cmd = sign_in_command()
+            except FileNotFoundError:
+                raise OSError(tr("pythonw.exe not found.", "pythonw.exe پیدا نشد.")) from None
             if len(cmd) > 260:
                 raise OSError(tr("Use a shorter path for sign-in launch.", "برای اجرای خودکار، مسیر کوتاه‌تری انتخاب کن."))
             winreg.SetValueEx(handle, VALUE, 0, winreg.REG_SZ, cmd)
         else:
             try:
-                winreg.DeleteValue(handle, VALUE)
+                if winreg.QueryValueEx(handle, VALUE)[0] == sign_in_command():
+                    winreg.DeleteValue(handle, VALUE)
             except FileNotFoundError:
                 pass
 

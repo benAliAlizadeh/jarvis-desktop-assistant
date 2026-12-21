@@ -6,11 +6,11 @@ import re
 from urllib.parse import urlsplit, quote
 import unicodedata
 
-from . import ROOT
+from .runtime import worker_env
 from .chat import chat_body
 from .memory import data_dir
 
-WORKER = ROOT / ".venv-vision" / "Scripts" / "python.exe"
+WORKER = worker_env("vision") / "Scripts" / "python.exe"
 DATA = data_dir() / "vision" / "tessdata"
 LANGUAGES = ("eng+fas", "eng", "fas")
 ASSETS = {

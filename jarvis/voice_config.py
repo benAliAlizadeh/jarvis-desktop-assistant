@@ -2,11 +2,11 @@
 import json
 import re
 from pathlib import Path
-from . import ROOT
+from .runtime import worker_env
 from .memory import data_dir
 
 ASSETS = json.loads(Path(__file__).with_name("voice_assets.json").read_text(encoding="utf-8"))
-PYTHON = ROOT / ".venv-voice" / "Scripts" / "python.exe"
+PYTHON = worker_env("voice") / "Scripts" / "python.exe"
 MODELS = data_dir() / "voice-models"
 PIPER = {"fa": "fa_IR-amir-medium", "en": "en_US-lessac-medium"}
 
