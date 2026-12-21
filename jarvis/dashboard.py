@@ -1,6 +1,6 @@
 """Dashboard and visible activity. No polling of the network, microphone or foreground applications."""
 from html import escape
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QPropertyAnimation, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QSystemTrayIcon, QVBoxLayout
 
@@ -68,6 +68,11 @@ class Dashboard:
         self.dash_hide.setVisible(self.tray is not None)
         page.addLayout(row(self.dash_model, self.dash_voice, None, self.dash_float, self.dash_hide))
         self.dash_links.extend((self.dash_ask, self.dash_model, self.dash_voice))
+        self.ring_rest = QTimer(self, interval=900, singleShot=True)
+        self.ring_rest.timeout.connect(self.rest_transient)
+        self.ring_fade = QPropertyAnimation(self.mini, b"windowOpacity", self)
+        self.ring_fade.setDuration(180)
+        self.ring_fade.finished.connect(self.mini.hide)
         self.state_timer = QTimer(self, singleShot=True)
         self.state_timer.timeout.connect(self.sync_state)
         self.flash_state = ""
@@ -138,6 +143,27 @@ class Dashboard:
             state = "offline"
         else:
             state = "idle"
+        if self.transient_mode:
+            if self.asleep or not self.v_wake.isChecked():
+                self.ring_rest.stop()
+                self.ring_fade.stop()
+                self.mini.hide()
+            elif self.op == "wake" and self.phase == "listening":
+                self.ring_rest.stop()
+                self.ring_fade.stop()
+                self.mini.setWindowOpacity(1)
+                if not self.mini.isVisible():
+                    self.place_ring()
+                    self.mini.show()
+            elif self.mini.isVisible():
+                busy = (self.phase in ("decoding", "speaking", "synthesis") or self.pending_review
+                        or self.background_chat is not None or self.caption_clock.isActive())
+                if busy:
+                    self.ring_rest.stop()
+                    self.ring_fade.stop()
+                    self.mini.setWindowOpacity(1)
+                elif not self.ring_rest.isActive() and self.ring_fade.state() != QPropertyAnimation.Running:
+                    self.ring_rest.start()
         changed = getattr(self, "activity", None) != state
         self.activity = state
         self.activity_ring.setVisible(state != "idle" and self.pages.currentIndex() != 8 and
@@ -250,10 +276,22 @@ class Dashboard:
             self.memory.save(**anchor(screens, self.mini.pos(), self.mini.width()))
             self.place_ring()
 
+    def rest_transient(self):
+        if not self.transient_mode or not self.mini.isVisible():
+            return
+        if self.mini.motion and self.mini.power != "game":
+            self.ring_fade.setStartValue(1.0)
+            self.ring_fade.setEndValue(0.0)
+            self.ring_fade.start()
+        else:
+            self.mini.hide()
+
     def present(self):
         mode = "assistant" if self.demo else self.memory.settings()["start_view"]
         if mode == "ring":
             self.show_mini()
+        elif mode == "on-wake":
+            self.wait_for_call()
         elif mode == "hidden" and self.tray and QSystemTrayIcon.isSystemTrayAvailable():
             self.hide_all()
         else:

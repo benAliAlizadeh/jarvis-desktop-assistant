@@ -46,7 +46,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
-        self.asleep = self.exiting = False
+        self.asleep = self.exiting = self.transient_mode = False
         self.demo = demo
         self.native = os.name == "nt" and not demo and scan
         self.planner = Planner(memory)
@@ -123,6 +123,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             menu = QMenu(self)
             menu.addAction(tr("Open Jarvis", "باز کردن جارویس"), self.show_main)
             menu.addAction(tr("Floating ring", "حلقهٔ شناور"), self.show_mini)
+            menu.addAction(tr("Ring on wake only", "حلقه فقط هنگام فراخوانی"), self.wait_for_call)
             menu.addAction(tr("Hide", "مخفی کردن"), self.hide_all)
             menu.addAction(tr("Stop current task", "توقف کار فعلی"), self.emergency_stop)
             menu.addSeparator()
@@ -998,7 +999,18 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             for orb in (self.orb, self.dash_ring, self.preview_ring, self.activity_ring):
                 orb.refresh()
 
+    def wait_for_call(self):
+        self.hide_all()
+        self.transient_mode = not self.isVisible()
+
+    def leave_transient(self):
+        self.transient_mode = False
+        self.ring_rest.stop()
+        self.ring_fade.stop()
+        self.mini.setWindowOpacity(1)
+
     def hide_all(self):
+        self.leave_transient()
         if not self.tray or not QSystemTrayIcon.isSystemTrayAvailable():
             self.show_main()
             return
@@ -1007,6 +1019,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.mini.hide()
 
     def show_main(self):
+        self.leave_transient()
         self.invalidate_voice()
         self.mini.hide()
         self.showNormal()
@@ -1015,6 +1028,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.go(0)
 
     def show_mini(self):
+        self.leave_transient()
         self.invalidate_voice()
         self.place_ring()
         self.mini.show()

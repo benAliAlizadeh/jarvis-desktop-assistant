@@ -311,6 +311,8 @@ class HandsFree:
             self.pattern_status.setText(tr("Match", "مطابق") if data["match"] else tr("No match. Try again.", "مطابق نبود. دوباره بگو."))
 
     def view_mode(self):
+        if self.transient_mode and not self.isVisible():
+            return "on-wake"
         if self.isVisible() and self.isMinimized():
             return "minimized"
         return "main" if self.isVisible() else "ring" if self.mini.isVisible() else "tray"

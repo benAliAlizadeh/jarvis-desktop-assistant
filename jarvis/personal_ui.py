@@ -126,7 +126,8 @@ class Personalization:
         self.welcome.setMaxLength(80)
         self.welcome.setText(prefs["welcome"])
         self.start_view = combo([("assistant", tr("Assistant", "دستیار")), ("dashboard", tr("Dashboard", "داشبورد")),
-                                 ("ring", tr("Floating ring", "حلقهٔ شناور")), ("hidden", tr("Tray only", "فقط کنار ساعت"))])
+                                 ("ring", tr("Floating ring", "حلقهٔ شناور")), ("hidden", tr("Tray only", "فقط کنار ساعت")),
+                                 ("on-wake", tr("Ring on wake only", "نمایش حلقه فقط هنگام فراخوانی"))])
         self.start_view.setCurrentIndex(self.start_view.findData(prefs["start_view"]))
         form = QFormLayout()
         form.setVerticalSpacing(10)

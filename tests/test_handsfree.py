@@ -106,6 +106,27 @@ class Background(unittest.TestCase):
                 self.assertIsNone(w.audio)
                 w.toggle_sleep()
 
+    def test_transient_ring_preserves_turn_and_rests_after_execution(self):
+        w = self.w
+        w.hide()
+        w.transient_mode = True
+        w.mini.motion = False
+        with patch.object(w, "show_main") as restore:
+            w.start_listen(True)
+            self.event("armed")
+            self.assertFalse(w.mini.isVisible())
+            self.event("listening")
+            self.assertTrue(w.mini.isVisible())
+            self.assertEqual(w.view_mode(), "on-wake")
+            self.event("result", text="open youtube")
+            self.event("parked")
+            self.dispatch.assert_called_once()
+            self.assertTrue(w.ring_rest.isActive())
+            w.rest_transient()
+            self.assertFalse(w.mini.isVisible())
+            self.assertTrue(w.later_wake.isActive())
+            restore.assert_not_called()
+
     def test_passive_caption_is_optional_plain_text_and_expires(self):
         w = self.w
         w.show_mini()

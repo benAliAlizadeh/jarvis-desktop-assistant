@@ -9,7 +9,7 @@ DEFAULTS = {
     "power_mode": "normal",
 }
 CHOICES = {"address_style": ("friendly", "formal", "brief"), "humor": ("yes", "no"),
-           "start_view": ("assistant", "dashboard", "ring", "hidden"),
+           "start_view": ("assistant", "dashboard", "ring", "hidden", "on-wake"),
            "power_mode": ("normal", "battery", "game")}
 
 

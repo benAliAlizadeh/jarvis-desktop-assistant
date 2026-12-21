@@ -32,6 +32,10 @@ Open **Settings → Voice & wake** in the sidebar. On smaller windows use the na
 
 ![Voice controls in the English interface](voice.png)
 
+## Ring on wake only
+
+Choose **Preferences → Personality → Start in → Ring on wake only** or switch to it from the tray menu. When listening is enabled, the ring appears after the wake word, stays visible during the request and fades away afterwards. You can click the tray icon to return to settings. To use this at sign-in, enable Windows startup under **Windows** and save the listening permission under **Voice & wake → Hands-free**.
+
 ## Listening and control
 
 1. In **Voice → Microphone**, select the input, language and model, then save. In Hands-free enable listening and confirm. Enable quick actions separately to allow recognized commands without Enter. A fresh profile starts with both permissions off.
@@ -74,6 +78,8 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 - [openWakeWord](https://github.com/dscripka/openWakeWord#license) pretrained models under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 ## راهنمای صدا
+
+در «ترجیحات ← شخصیت ← شروع برنامه»، «نمایش حلقه فقط هنگام فراخوانی» را انتخاب و ذخیره کن. از منوی کنار ساعت هم می‌توانی همین حالا وارد این حالت شوی. با روشن بودن شنیدن، حلقه هنگام فراخوانی ظاهر می‌شود و پس از فرمان یا پاسخ محو می‌شود. برای ورود بعدی، «اجرای جارویس هنگام ورود» در بخش ویندوز و به‌خاطرسپردن مجوز شنیدن در «بی‌دست» دو تنظیم جدا هستند.
 
 در «میکروفن» زبان «فارسی و انگلیسی» برای تغییر زبان بین فرمان‌هاست. زبان رابط مستقل است. در «تشخیص محلی» زبان تشخیص‌داده‌شده را هم می‌بینی.
 
