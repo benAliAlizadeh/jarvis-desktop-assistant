@@ -919,7 +919,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         if action.kind in ("media", "proxy", "youtube_play"):
             if self.media_job:
                 return
-            confirm = action.kind == "proxy" or self.memory.settings()["confirm"] == "yes"
+            prefs = self.memory.settings()
+            confirm = prefs["confirm"] == "yes" or (action.kind == "proxy" and (not reviewed or prefs["controls"] != "yes"))
             if not confirm or ask(self, tr("Confirm command", "تأیید فرمان"), action.label):
                 self.entry.clear()
                 if action.kind == "youtube_play":

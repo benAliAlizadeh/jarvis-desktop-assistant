@@ -246,6 +246,22 @@ class Background(unittest.TestCase):
             w.submit()
             change.assert_not_called()
 
+    def test_authorized_spoken_proxy_controls_follow_quick_actions(self):
+        w = self.w
+        self.db.save(controls="yes")
+        self.db.put("اتصال من", "command", "set proxy")
+        w.show_mini()
+        with patch.object(w, "start_device_action") as change, patch("jarvis.ui.ask") as approve:
+            for phrase, target in (("اتصال من", "set"), ("clear proxy", "clear")):
+                w.start_listen(True)
+                self.event("result", text=phrase)
+                self.event("parked")
+                self.assertIsNone(w.pending_review)
+                self.assertEqual(change.call_args.args[0].target, target)
+            w.transcript("set proxy")
+            self.assertEqual(change.call_count, 3)
+            approve.assert_not_called()
+
     def test_editable_command_uses_the_same_spoken_form_as_wake(self):
         w = self.w
         with patch.object(w, "submit") as dispatch:

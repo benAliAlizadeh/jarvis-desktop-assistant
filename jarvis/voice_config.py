@@ -145,6 +145,11 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     if action.kind in ("up", "down", "mute", "inbox", "reminder") or (action.kind == "info" and key(request) in ("help", "راهنما")):
         return Decision(text, action, "allowed")
     if action.kind == "proxy":
+        from .proxy_control import proxy_mode
+        shortcut = planner.memory.shortcuts().get(key(request))
+        phrase = shortcut[1] if shortcut and shortcut[0] == "command" else request
+        if prefs["controls"] == "yes" and proxy_mode(phrase) == action.target:
+            return Decision(text, action, "allowed")
         return Decision(text, action, "confirm")
     if action.kind == "media":
         from .media_commands import transport

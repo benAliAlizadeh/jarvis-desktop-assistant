@@ -313,7 +313,7 @@ class HandsFree:
     def voice_context(self):
         prefs = self.memory.settings()
         return dict(view=self.view_mode(), page=self.pages.currentIndex(), draft=self.entry.text(),
-                    auto=self.v_auto.isChecked(), confirm=prefs["confirm"], browser=prefs["browser"],
+                    auto=self.v_auto.isChecked(), confirm=prefs["confirm"], browser=prefs["browser"], controls=prefs["controls"],
                     official=self.official.isChecked(), questions=self.allow_questions.isChecked(),
                     apps=self.planner.apps.copy(), shortcuts=self.memory.shortcuts(), routines=self.memory.routines(),
                     grants=tuple(map(tuple, self.grants)))

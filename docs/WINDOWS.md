@@ -65,4 +65,4 @@ Uninstall a specific version in **Settings → Apps → Installed apps**. For a 
 
 ## v2rayN system proxy
 
-With the v2rayN WPF main window open, say “set proxy”, “clear proxy”, «پروکسی رو ست کن» or «پروکسی رو پاک کن». Confirm the named action once. Jarvis selects the matching English or Persian entry in the client’s own system proxy control. The control must be accessible to Jarvis at its existing privilege level. TUN mode has a separate switch in v2rayN.
+With the v2rayN WPF main window open, say “set proxy”, “clear proxy”, «پروکسی رو ست کن» or «پروکسی رو پاک کن». Quick voice actions apply the named setting directly when Windows controls are enabled and launch confirmation is off. Otherwise, approve the named change. Jarvis selects the matching English or Persian entry in the client’s own system proxy control. The control must be accessible to Jarvis at its existing privilege level. TUN mode has a separate switch in v2rayN.

@@ -63,4 +63,4 @@ Choose an idle color, floating size (64–180 logical pixels) and opacity (35–
 
 ## Personal voice commands
 
-In Shortcuts, choose **Built-in command**, enter the phrase you want to say in either language, select its action and save. For example, bind «وقت سکوت» to **Pause • SoundCloud**. Media controls follow the hands-free and launch confirmation settings. A shortcut for **Set system proxy with v2rayN** or **Clear system proxy with v2rayN** shows the same one-time review as the built-in phrase.
+In Shortcuts, choose **Built-in command**, enter the phrase you want to say in either language, select its action and save. For example, bind «وقت سکوت» to **Pause • SoundCloud**. Media controls follow the hands-free and launch confirmation settings. A shortcut for **Set system proxy with v2rayN** or **Clear system proxy with v2rayN** uses the same Windows controls and voice execution settings as the built-in phrase.
