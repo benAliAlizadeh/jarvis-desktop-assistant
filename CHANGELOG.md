@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.2 — Reading terminal output
+
+- Drag to crop the current preview at the original resolution. Restore the full image without capturing again. Window input coordinates stay tied to the original image.
+- Added **Terminal & code** for a single block of English text, with dark and light backgrounds, bounded enlargement and a left-to-right editor. The existing OCR installation is sufficient.
+- Review possible zero substitutions in version numbers before applying them. Cancel keeps the original text and Ctrl+Z undoes an accepted edit.
+
+در نسخهٔ ۰٫۷٫۲ روی پیش‌نمایش دور متن بکش. با «کل تصویر» عکس اصلی برمی‌گردد. برای خروجی انگلیسی، «ترمینال و کد» را انتخاب کن. «بررسی صفرها» پیشنهادهای اصلاح شماره‌ها را قبل از تغییر نشان می‌دهد. نصب دوباره لازم نیست.
+
 ## 0.7.1 — Window capture
 
 - Matched Windows monitor origins to actual screenshot pixels, including scaled and secondary displays with different Qt and Windows names. Added a native crop of the same visible rectangle when Qt cannot resolve the display.

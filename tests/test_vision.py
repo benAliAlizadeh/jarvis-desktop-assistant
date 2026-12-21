@@ -174,6 +174,7 @@ class Policy(unittest.TestCase):
         options, pixels = ocr_data(frame(), "fas")
         self.assertEqual(len(pixels), options["stride"] * options["height"])
         for invalid in (dict(options, language="other"), dict(options, width=0),
+                        dict(options, code=True), dict(options, code="false"),
                         dict(options, stride=5), dict(options, height=v.MAX_PIXELS)):
             with self.assertRaises(ValueError):
                 worker.recognize(invalid, io.BytesIO(pixels))
@@ -183,6 +184,52 @@ class Policy(unittest.TestCase):
             worker.recognize(options, io.BytesIO(pixels))
         with self.assertRaises(ValueError):
             worker.main(io.BytesIO(b'{"job":"shell"}\n'), io.BytesIO())
+
+    def test_terminal_polarity_scale_and_bounds(self):
+        for background, ink in ((25, 236), (243, 32), (80, 109)):
+            sample = QImage(323, 90, QImage.Format_Grayscale8)
+            sample.fill(background)
+            for y in range(12, 60):
+                sample.setPixelColor(50, y, QColor(ink, ink, ink))
+            options, pixels = ocr_data(sample, "code")
+            self.assertEqual((options["language"], options["code"]), ("eng", True))
+            self.assertEqual((options["width"], options["height"]), (969, 270))
+            self.assertEqual(len(pixels), options["stride"] * options["height"])
+            self.assertEqual(pixels[0], 255)
+            self.assertEqual(pixels[60 * options["stride"] + 151], 0)
+            self.assertEqual(sample.pixelColor(0, 0).red(), background)
+        with patch.object(v, "MAX_PIXELS", 80000):
+            self.assertEqual(ocr_data(frame(), "code")[0]["width"], 400)
+        with patch.object(v, "MAX_PIXELS", 20000):
+            self.assertEqual(ocr_data(frame(), "code")[0]["width"], 200)
+        with patch.object(v, "MAX_PIXELS", 19999), self.assertRaises(ValueError):
+            ocr_data(frame(), "code")
+        with self.assertRaises(ValueError):
+            ocr_data(frame(), "other")
+
+    def test_code_worker_selects_english_block_without_modifying_output(self):
+        options, pixels = ocr_data(frame(), "code")
+        module = MagicMock()
+        api = module.PyTessBaseAPI.return_value.__enter__.return_value
+        api.GetUTF8Text.return_value = "x  =  @.4.1\n"
+        with patch.dict(sys.modules, tesserocr=module), patch("tools.downloads.valid", return_value=True) as valid:
+            self.assertEqual(worker.recognize(options, io.BytesIO(pixels)), b"x  =  @.4.1")
+        valid.assert_called_once_with(v.DATA / "eng.traineddata", v.ASSETS["eng"])
+        self.assertEqual(module.PyTessBaseAPI.call_args.kwargs["psm"], module.PSM.SINGLE_BLOCK)
+        api.SetVariable.assert_called_once_with("preserve_interword_spaces", "1")
+        api.SetImageBytes.assert_called_once_with(pixels, 600, 300, 1, 600)
+
+    def test_zero_suggestions_only_for_dotted_numbers(self):
+        ordinary = "name@example.org @handle @@ 1.O 4.5.6 token@4.5.6"
+        sample = ordinary + "\napp-@.4.O-to-1.2.®\n20.1.o.7"
+        draft, changes = v.zero_suggestions(sample)
+        self.assertEqual(draft, ordinary + "\napp-0.4.0-to-1.2.0\n20.1.0.7")
+        self.assertNotIn(ordinary, changes)
+        self.assertIn("2  −  app-@.4.O", changes)
+        self.assertIn("3  +  20.1.0.7", changes)
+        self.assertEqual(v.zero_suggestions(draft), (draft, ""))
+        large = sample + "a" * v.MAX_TEXT
+        self.assertEqual(v.zero_suggestions(large), (large, ""))
 
     def test_camera_release_even_if_device_fails(self):
         cap = MagicMock()
@@ -409,6 +456,91 @@ class Workspace(unittest.TestCase):
         self.assertEqual(seen, [])
         QTest.mouseClick(canvas, Qt.LeftButton, pos=QPoint(320, 180))
         self.assertEqual(seen, [QPoint(160, 40)])
+
+    def test_preview_reverse_drag_recrop_and_restore_keep_mouse_coordinates(self):
+        d = self.d
+        image = frame()
+        image.setPixelColor(50, 15, QColor("red"))
+        d.show_capture(image, "Window", TARGET)
+        d.mark(QPoint(175, 85))
+        canvas = d.preview
+        canvas.setFixedSize(400, 400)
+        d.set_text("old")
+        d.answer.setPlainText("old explanation")
+        d.tabs.setCurrentIndex(0)
+        QTest.mousePress(canvas, Qt.LeftButton, pos=QPoint(299, 229))
+        QTest.mouseMove(canvas, QPoint(100, 130))
+        QTest.mouseRelease(canvas, Qt.LeftButton, pos=QPoint(100, 130))
+        self.assertEqual(canvas.image, image.copy(50, 15, 100, 50))
+        self.assertTrue(d.restore_btn.isEnabled())
+        self.assertFalse(d.text.toPlainText() or d.answer.toPlainText())
+        d.crop_text(QRect(25, 10, 50, 30))
+        self.assertEqual(canvas.image, image.copy(75, 25, 50, 30))
+        self.assertEqual(d.target, TARGET)
+        self.assertEqual(d.map.mark, QPoint(175, 85))
+        self.assertEqual(d.map.image, image)
+        self.worker.assert_not_called()
+        self.send.assert_not_called()
+        d.languages.setCurrentIndex(d.languages.findData("code"))
+        d.ocr_btn.click()
+        self.assertEqual(self.worker.call_args.args, ocr_data(canvas.image, "code"))
+        d.restore_btn.click()
+        self.assertEqual(canvas.image.width(), 50)
+        d.stop()
+        d.restore_btn.click()
+        self.assertEqual(canvas.image, image)
+        self.assertFalse(d.restore_btn.isEnabled())
+        d.clear()
+        self.assertTrue(d.full_image.isNull())
+        self.assertTrue(d.preview.image.isNull())
+        self.assertTrue(d.map.image.isNull())
+        self.assertIsNone(d.target)
+
+    def test_crop_edges_ignore_click_and_include_last_source_pixel(self):
+        c = Canvas(crop_enabled=True)
+        c.resize(200, 200)
+        c.show_image(frame().scaled(2000, 1000))
+        seen = []
+        c.cropped.connect(seen.append)
+        QTest.mouseClick(c, Qt.LeftButton, pos=QPoint(50, 60))
+        QTest.mouseClick(c, Qt.LeftButton, pos=QPoint(75, 20))
+        self.assertFalse(seen)
+        QTest.mousePress(c, Qt.LeftButton, pos=QPoint(50, 60))
+        QTest.mouseRelease(c, Qt.LeftButton, pos=QPoint(199, 190))
+        self.assertEqual(seen, [QRect(500, 100, 1500, 900)])
+
+    def test_zero_review_is_optional_undoable_and_limited_to_code_ocr(self):
+        d = self.d
+        d.show_capture(frame(), "Image")
+        original = "app-@.2.1\nname@example.org"
+        d.set_text(original)
+        self.assertTrue(d.zeros_btn.isHidden())
+        d.languages.setCurrentIndex(d.languages.findData("code"))
+        d.ocr()
+        d.completed("ocr", original.encode())
+        self.assertFalse(d.zeros_btn.isHidden())
+        self.assertEqual(d.text.toPlainText(), original)
+        self.approve.return_value = False
+        d.zeros_btn.click()
+        self.assertEqual(d.text.toPlainText(), original)
+        self.assertIn("app-0.2.1", self.approve.call_args.args[2])
+        self.approve.return_value = True
+        d.zeros_btn.click()
+        self.assertEqual(d.text.toPlainText(), "app-0.2.1\nname@example.org")
+        self.assertTrue(d.zeros_btn.isHidden())
+        d.text.undo()
+        self.assertEqual(d.text.toPlainText(), original)
+        self.approve.side_effect = lambda *args: (d.stop(), True)[1]
+        d.zeros_btn.click()
+        self.assertEqual(d.text.toPlainText(), original)
+        d.text.insertPlainText("manual edit ")
+        edited = d.text.toPlainText()
+        d.crop_text(QRect(5, 5, 75, 40))
+        self.assertEqual(d.text.toPlainText(), edited)
+        d.show_capture(frame(), "New")
+        self.assertFalse(d.text.toPlainText())
+        self.assertTrue(d.zeros_btn.isHidden())
+        self.send.assert_not_called()
 
     def test_local_explanation_isolated_and_text_inert(self):
         d = self.d

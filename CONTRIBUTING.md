@@ -19,7 +19,7 @@ python tools/update.py --check-commit
 For maintainers cutting a new patch, bump VERSION and update the changelog before generating RELEASE.json. Run the following from the project root, replacing BASE and the example numbers. Use the actual source commit as BASE. Git's output option avoids text re-encoding in Windows PowerShell. Include binary diffs for screenshots.
 
 ~~~powershell
-git diff --cached --binary --full-index --no-renames --output=../Jarvis-0.7.0-to-0.7.1.patch BASE
+git diff --cached --binary --full-index --no-renames --output=../Jarvis-0.7.1-to-0.7.2.patch BASE
 ~~~
 
 Apply the patch to a fresh base checkout using its original updater. Test and commit that same checkout. See [publication notes](docs/RELEASE.md).

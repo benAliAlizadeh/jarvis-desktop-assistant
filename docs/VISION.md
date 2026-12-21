@@ -35,6 +35,13 @@ If Windows declines to raise the window, use **Alt+Tab** within eight seconds to
 | V04 | Reduce the window size and select it again. |
 | V05 | Try **Select region** on that display. A region supports OCR but cannot be used to send mouse or keyboard input. |
 
+## Read one terminal panel
+
+1. Capture the window or open an image. In the preview, drag a rectangle around the lines you want with a little margin. Leave out tabs, icons, sidebars, progress bars when possible and other columns. A full window can mix unrelated panels. Drag again to narrow the crop, or use **Whole image** to start over. Both operations use the image in memory. Only the selected area goes to OCR. The mouse tab keeps its original window coordinates.
+2. Choose **Terminal & code** in the language list and select **Read text**. This mode assumes one block of English text. It samples the background, increases contrast, enlarges small characters up to 3× within the pixel limit and tries to preserve spacing. It uses the installed English data. For Persian output select Persian or the mixed option instead.
+3. Check paths, punctuation, versions and indentation against the image. **Review zeros** appears if a dotted number contains a possible misread zero. Compare the original (−) and proposed (+) lines. Confirm to apply all shown changes or cancel to edit manually. Ctrl+Z undoes the edit. This check misses some errors, including a zero read as another digit. No recognized command runs automatically.
+4. For exact text, copy directly from the terminal when possible and paste into **Text and explanation** with Ctrl+V. Keep credentials out of the clipboard. A new read replaces the editor text. **Clear** releases both the original and cropped images from the workspace.
+
 ## Explain an error
 
 1. Leave the error visible. Choose the display and **Select region**. Jarvis hides its windows, freezes the selected display in memory and lets you drag a rectangle. Press Esc to cancel. The frozen screen includes everything visible, so hide sensitive material first.
@@ -96,6 +103,16 @@ Use a harmless test window such as an empty Notepad document. Only **Capture win
 | V03 | نمایشگر در دسترس نیست یا چیدمان تغییر کرده است. فهرست را تازه کن. |
 | V04 | اندازهٔ پنجره را کم کن و دوباره آن را انتخاب کن. |
 | V05 | روی همان نمایشگر «انتخاب ناحیه» را امتحان کن. این روش برای خواندن متن مناسب است و امکان کنترل موس یا صفحه‌کلید نمی‌دهد. |
+
+## خواندن متن یک بخش از ترمینال
+
+۱. از پنجره عکس بگیر یا تصویری باز کن. روی پیش‌نمایش فقط دور خط‌های موردنظر با کمی حاشیه بکش. منوها، ستون‌های کناری و در صورت امکان نوارهای پیشرفت بیرون کادر بمانند. می‌توانی دوباره برش بدهی یا با «کل تصویر» به عکس اصلی برگردی. عکس تازه‌ای گرفته نمی‌شود. فقط قسمت انتخابی برای تشخیص متن استفاده می‌شود. مختصات بخش موس همچنان مربوط به پنجرهٔ اصلی است.
+
+۲. در فهرست زبان، «ترمینال و کد» را انتخاب کن و «خواندن متن» را بزن. این حالت برای یک ستون متن انگلیسی است. رنگ زمینه را بررسی می‌کند، اختلاف روشنایی متن و زمینه را بیشتر می‌کند و تصویر را در محدودهٔ مجاز تا سه برابر بزرگ می‌کند. از همان بستهٔ نصب‌شده استفاده می‌شود. برای متن فارسی یا دوزبانه زبان مناسب را انتخاب کن.
+
+۳. مسیرها، نشانه‌ها، تورفتگی و شماره‌ها را با تصویر مقایسه کن. اگر در شماره‌ای چندبخشی نویسه‌ای مشکوک به صفر پیدا شود، «بررسی صفرها» را می‌بینی. خط اصلی (−) را با پیشنهاد (+) مقایسه کن. با تأیید، همهٔ پیشنهادهای نمایش‌داده‌شده اعمال می‌شوند. با «لغو» می‌توانی متن را دستی اصلاح کنی. برای بازگشت از Ctrl+Z استفاده کن. اگر صفر به شکل رقم دیگری خوانده شود، این بررسی آن را تشخیص نمی‌دهد. فرمانی از روی متن اجرا نمی‌شود.
+
+۴. اگر به متن دقیق نیاز داری و امکان کپی وجود دارد، متن را از خود ترمینال کپی کن و در «متن و توضیح» با Ctrl+V بچسبان. اطلاعات محرمانه را کپی نکن. خواندن دوباره جای متن قبلی را می‌گیرد. «پاک کردن» هر دو تصویر اصلی و برش‌خورده را از پنجرهٔ بینایی حذف می‌کند.
 
 ## توضیح خطای روی صفحه
 

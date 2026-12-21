@@ -54,7 +54,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.7.0 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.7.1 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
 4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
@@ -80,7 +80,7 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 
 ## Vision on Windows
 
-1. From a disposable 0.7.0 installation apply the patch, start the app and check that no capture, camera or web request occurs at startup. Run Setup-Vision.bat with option 1 twice. Confirm the second run reuses verified OCR assets. Verify that the voice environment and local profiles are unchanged.
+1. From a disposable 0.7.1 installation apply the patch, start the app and check that no capture, camera or web request occurs at startup. Run Setup-Vision.bat with option 1 twice. Confirm the second run reuses verified OCR assets. Verify that the voice environment and local profiles are unchanged.
 2. In Notepad, type sample Persian and English lines. Select a region at 100%, 125% and 150% display scaling and on a secondary display. Check cancellation, a restored window, a PNG, a dark background, an empty region and a protected window. Correct OCR before explaining only a selected error. Verify a displayed command never enters the command bar. Disable local chat and repeat. No fallback should occur.
 3. Use only a disposable Notepad document. Test a pointer move first, then a click on empty document space, scrolling and one literal line. Switch windows, resize, change the title, cover the point or hold Esc during the delay. Expect cancellation on a detected mismatch. Check the tray stop action and Ctrl+Alt+K. Confirm one action needs a new capture and a new confirmation.
 4. If installed and permission is available, test camera denial, a missing camera, a single photo and cancellation. Check that the device light turns off. Test a public direct HTML document with Edge or Chrome. Check redirect rejection. Use disposable local files and test rejection of an existing destination. Cancel all draft handoffs in a shared environment.
@@ -91,3 +91,9 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 1. Capture a restored VS Code window with a non-sensitive sample open. Check that the preview shows the selected window, Read text is enabled and the crop is correct at 150% scaling. Try an external monitor left of the primary display. Include a panel whose model label differs from its Windows display identifier.
 2. If Windows denies the focus change, use Alt+Tab to bring the selected window forward within eight seconds. Test timeout and Esc separately. Switching to another app must never produce a capture of that app or a queued mouse action.
 3. Resize or rename a window after listing it. Expect V01 and a restored Jarvis window. Refresh and select it again. Check that a cancelled setup never prints the final Ready line.
+
+### Terminal OCR in 0.7.2
+
+1. With the existing OCR installation, capture a non-sensitive window with several panels. Drag on its preview in both directions. Crop again. Check that only the selected pixels reach OCR, the mouse tab retains its original coordinates and **Whole image** restores the first preview without a new capture.
+2. Read one English terminal block on a dark background and a light background. Check the paths and numbers manually. If **Review zeros** appears, cancel first, then review, accept and undo. Compare a Persian sample in the regular modes. Check the UI in both languages.
+3. Verify that editing or cropping never launches a command. Cancel a read, clear the workspace, close it and reopen. Check that neither preview nor extracted text returns.

@@ -24,6 +24,25 @@ TEXT_FILES = {".txt", ".log", ".md", ".py", ".json", ".csv", ".toml", ".ini", ".
 ACTIONS = ("move", "click", "up", "down", "type")
 
 
+def zero_suggestions(text):
+    """Return a draft and line-by-line differences for ambiguous dotted numbers."""
+    if len(text) > MAX_TEXT:
+        return text, ""
+
+    def suggest(match):
+        token = match.group()
+        if any(c.isdigit() for c in token):
+            return re.sub("[@Oo®]", "0", token)
+        return token
+
+    # Only isolated groups resembling versions. Do not rewrite ordinary words or handles.
+    pattern = r"(?<![\w@])(?:[0-9@Oo®]{1,9}\.){2,3}[0-9@Oo®]{1,9}(?![\w@])"
+    draft = re.sub(pattern, suggest, text)
+    pairs = zip(text.split("\n"), draft.split("\n"))
+    changes = [f"{i}  −  {a}\n{i}  +  {b}" for i, (a, b) in enumerate(pairs, 1) if a != b]
+    return draft, "\n\n".join(changes)
+
+
 def explanation(model, excerpt, language):
     if not 0 < len(excerpt) <= 1800 or not excerpt.strip():
         raise ValueError

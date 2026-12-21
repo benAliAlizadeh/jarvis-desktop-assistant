@@ -6,7 +6,7 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.7.1 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.7.2 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
@@ -71,6 +71,8 @@ For **LM Studio**, disable LM Link for on-device processing, start the local ser
 Choose **Assistant → Vision**. Select a region or a visible window, or open a PNG or JPEG. Close Jarvis and run **Setup-Vision.bat → 1** once for Persian and English text recognition. Reopen Jarvis, check the preview, choose **Read text**, correct the result and select the error you want to **Explain locally**. The selected local model receives only the reviewed text. An image does not authorize commands.
 
 **Mouse and keyboard** allows one reviewed pointer action per captured window or a single line of literal text in Notepad. Hold **Esc** during the three-second delay to cancel. Camera photos, reading a public HTML page, file tools and draft handoffs are described in the [bilingual vision guide](docs/VISION.md).
+
+For a busy window, drag around one panel in the preview. For English terminal output choose **Terminal & code** and then **Read text**. **Whole image** restores the original. Check numbers before using them. Existing OCR installations need no update.
 
 ![Vision workspace with a sample error](docs/vision.png)
 
@@ -139,17 +141,17 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.7.0
+## Upgrade from 0.7.1
 
-Exit Jarvis first. From a clean 0.7.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.7.1 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.7.0-to-0.7.1.patch
-git apply Jarvis-0.7.0-to-0.7.1.patch
+git apply --check Jarvis-0.7.1-to-0.7.2.patch
+git apply Jarvis-0.7.1-to-0.7.2.patch
 .\Start.bat
 ~~~
 
-Alternatively use **Apply-Patch.bat** with the same patch once. The updater stages changes and backs up the old source. Apply only trusted patches. The profile schema is unchanged. If a voice download was interrupted, repeat **Setup-Voice.bat** with the same choices before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
+Alternatively use **Apply-Patch.bat** with the same patch once. The updater checks the patch and backs up the old source. Your Git index stays unchanged. Apply only trusted patches. The profile schema is unchanged. If a voice download was interrupted, repeat **Setup-Voice.bat** with the same choices before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
 
 **Using Git?** You can commit the patched checkout directly. After staging the changes, optionally run `python tools/update.py --check-commit` to compare the staged files with the release.
 

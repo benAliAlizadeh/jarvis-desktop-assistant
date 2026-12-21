@@ -51,13 +51,14 @@ class Canvas(QWidget):
     picked = Signal(QPoint)
     cropped = Signal(QRect)
 
-    def __init__(self, selecting=False):
+    def __init__(self, selecting=False, *, crop_enabled=False):
         super().__init__()
         self.selecting = selecting
+        self.crop_enabled = crop_enabled
         self.setMinimumSize(160, 110)
         self.image = QImage()
         self.begin = self.end = self.mark = None
-        self.setCursor(Qt.CrossCursor if selecting else Qt.ArrowCursor)
+        self.setCursor(Qt.CrossCursor if selecting or crop_enabled else Qt.ArrowCursor)
 
     def show_image(self, image):
         self.image = image
@@ -89,10 +90,10 @@ class Canvas(QWidget):
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         frame = self.frame()
         painter.drawImage(frame, self.image)
-        if self.selecting:
+        if self.selecting or self.begin is not None:
             painter.fillRect(frame, QColor(0, 12, 24, 100))
             if self.begin is not None:
-                area = QRect(self.begin, self.end).normalized().intersected(frame)
+                area = self.selection_box(self.end)
                 painter.save()
                 painter.setClipRect(area)
                 painter.drawImage(frame, self.image)
@@ -117,7 +118,7 @@ class Canvas(QWidget):
     def mousePressEvent(self, event):
         p = event.position().toPoint()
         if event.button() == Qt.LeftButton and self.frame().contains(p):
-            if self.selecting:
+            if self.selecting or self.crop_enabled:
                 self.begin = self.end = p
             else:
                 self.picked.emit(self.pixel(p))
@@ -128,15 +129,26 @@ class Canvas(QWidget):
             self.end = event.position().toPoint()
             self.update()
 
+    def selection_box(self, stop):
+        # Normalize points before constructing the inclusive QRect, including reverse drags.
+        start = self.begin
+        return QRect(QPoint(min(start.x(), stop.x()), min(start.y(), stop.y())),
+                     QPoint(max(start.x(), stop.x()), max(start.y(), stop.y()))).intersected(self.frame())
+
     def mouseReleaseEvent(self, event):
         if self.begin is None or event.button() != Qt.LeftButton:
             return
-        start, stop = self.pixel(self.begin), self.pixel(event.position().toPoint())
+        box = self.selection_box(event.position().toPoint())
         self.begin = self.end = None
         self.update()
-        if start is None or stop is None:
+        if min(box.width(), box.height()) < 2:
             return
-        area = QRect(start, stop).normalized()
+        # Cover the full last preview pixel, even on a downscaled high-DPI capture.
+        frame = self.frame()
+        x, y = box.right() + 1 - frame.left(), box.bottom() + 1 - frame.top()
+        stop = QPoint((x * self.image.width() - 1) // frame.width(),
+                      (y * self.image.height() - 1) // frame.height())
+        area = QRect(self.pixel(box.topLeft()), stop)
         if area.width() >= 8 and area.height() >= 8:
             self.cropped.emit(area)
 
@@ -159,16 +171,45 @@ class Region(QDialog):
         self.accept()
 
 
+def terminal_pixels(gray):
+    """Convert a single terminal pane to dark text on white without extra packages."""
+    w, h = gray.width(), gray.height()
+    # Sample original pixels, excluding row padding. The background dominates a terminal.
+    data = gray.constBits()
+    stride = gray.bytesPerLine()
+    sample = sorted(data[y*stride+x] for y in range(0, h, max(1, h//64))
+                    for x in range(0, w, max(1, w//64)))
+    background = sample[len(sample)//2]
+    dark = background < 128
+    contrast = sample[-1] - background if dark else background - sample[0]
+    # Keep thin anti-aliased strokes and punctuation while rejecting background noise.
+    margin = min(48, max(1, contrast//3))
+    if dark:
+        table = bytes(0 if i >= background + margin else 255 for i in range(256))
+    else:
+        table = bytes(0 if i <= background - margin else 255 for i in range(256))
+    for factor in (3, 2):
+        if w*h*factor**2 <= vision.MAX_PIXELS:
+            gray = gray.scaled(w*factor, h*factor, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            break
+    return gray, bytes(gray.constBits()).translate(table)
+
+
 def ocr_data(image, language):
-    if image.isNull() or language not in vision.LANGUAGES:
+    code = language == "code"
+    if image.isNull() or (not code and language not in vision.LANGUAGES):
         raise ValueError
     if min(image.width(), image.height()) < 8 or image.width()*image.height() > vision.MAX_PIXELS:
         raise ValueError
-    if image.width() < 640 and image.height() < 200:
-        image = image.scaled(image.size()*2, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    gray = image.convertToFormat(QImage.Format_Grayscale8)
-    return (dict(job="ocr", language=language, width=gray.width(), height=gray.height(),
-                 stride=gray.bytesPerLine()), bytes(gray.constBits()))
+    if code:
+        gray, pixels = terminal_pixels(image.convertToFormat(QImage.Format_Grayscale8))
+    else:
+        if image.width() < 640 and image.height() < 200:
+            image = image.scaled(image.size()*2, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        gray = image.convertToFormat(QImage.Format_Grayscale8)
+        pixels = bytes(gray.constBits())
+    return (dict(job="ocr", language="eng" if code else language, code=code,
+                 width=gray.width(), height=gray.height(), stride=gray.bytesPerLine()), pixels)
 
 
 class Worker(QObject):

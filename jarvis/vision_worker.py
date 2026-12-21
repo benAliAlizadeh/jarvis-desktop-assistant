@@ -13,6 +13,9 @@ from .vision import ASSETS, DATA, LANGUAGES, MAX_PHOTO, MAX_PIXELS, MAX_TEXT, pu
 def recognize(options, source):
     from tools.downloads import valid
     lang = options["language"]
+    code = options.get("code", False)
+    if type(code) is not bool or (code and lang != "eng"):
+        raise ValueError
     w, h, stride = options["width"], options["height"], options["stride"]
     if (lang not in LANGUAGES or not all(type(v) is int for v in (w, h, stride))
             or min(w, h) < 8 or w * h > MAX_PIXELS or not w <= stride < w + 4):
@@ -26,13 +29,17 @@ def recognize(options, source):
     import tesserocr
 
     def run(languages):
-        with tesserocr.PyTessBaseAPI(path=str(DATA), lang=languages, psm=tesserocr.PSM.AUTO) as engine:
+        layout = tesserocr.PSM.SINGLE_BLOCK if code else tesserocr.PSM.AUTO
+        with tesserocr.PyTessBaseAPI(path=str(DATA), lang=languages, psm=layout) as engine:
+            if code:
+                engine.SetVariable("preserve_interword_spaces", "1")
             engine.SetImageBytes(pixels, w, h, 1, stride)
             engine.SetSourceResolution(200)
             text = engine.GetUTF8Text().strip()
             if not text:
-                engine.SetPageSegMode(tesserocr.PSM.SINGLE_BLOCK)
+                engine.SetPageSegMode(tesserocr.PSM.AUTO if code else tesserocr.PSM.SINGLE_BLOCK)
                 engine.SetImageBytes(pixels, w, h, 1, stride)
+                engine.SetSourceResolution(200)
                 text = engine.GetUTF8Text().strip()
             return text, engine.MeanTextConf()
 

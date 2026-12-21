@@ -114,16 +114,21 @@ class VisionDialog(QDialog):
                   button(tr("Capture window", "تصویر پنجره"), self.window_image))
         bar.setStretch(1, 1)
         panel.addLayout(bar)
-        panel.addWidget(hint(tr(
-            "A region freezes one screen while you drag. Window capture brings the target forward and includes "
-            "visible overlays. Check for private information before continuing.",
-            "برای انتخاب ناحیه روی تصویر ثابت یک نمایشگر بکش. پنجرهٔ انتخابی جلو می‌آید و هر چه روی آن دیده شود "
-            "ممکن است در عکس باشد. پیش از ادامه تصویر را بررسی کن.")))
-        self.preview = Canvas()
+        guide = hint(tr(
+            "Window capture includes visible overlays. Drag on the preview to read just one area.",
+            "هر چه روی پنجره دیده می‌شود ممکن است در عکس باشد. روی پیش‌نمایش دور متن دلخواه بکش."))
+        self.restore_btn = button(tr("Whole image", "کل تصویر"), self.restore_image)
+        guide_bar = row(guide, self.restore_btn)
+        guide_bar.setStretch(0, 1)
+        panel.addLayout(guide_bar)
+        self.preview = Canvas(crop_enabled=True)
+        self.preview.cropped.connect(self.crop_text)
         panel.addWidget(self.preview, 1)
         self.origin = label("", "aiState")
         self.languages = combo([("eng+fas", tr("Persian + English", "فارسی و انگلیسی")),
-                                ("fas", tr("Persian", "فارسی")), ("eng", tr("English", "انگلیسی"))])
+                                ("fas", tr("Persian", "فارسی")), ("eng", tr("English", "انگلیسی")),
+                                ("code", tr("Terminal & code", "ترمینال و کد"))])
+        self.languages.currentIndexChanged.connect(self.ocr_hint)
         self.ocr_btn = button(tr("Read text", "خواندن متن"), self.ocr, "primary")
         panel.addLayout(row(self.origin, None, button(tr("Open image", "باز کردن عکس"), self.open_image),
                             self.languages, self.ocr_btn))
@@ -134,7 +139,9 @@ class VisionDialog(QDialog):
                                 "Only the reviewed text goes to the selected local model.",
                                 "متن را اصلاح کن. تا ۱۸۰۰ نویسه انتخاب کن یا از کل متن کوتاه استفاده کن. "
                                 "فقط متن تأییدشده به مدل محلی انتخابی فرستاده می‌شود.")))
-        panel.addLayout(row(label(tr("Editable text", "متن قابل ویرایش"), "aiState"), None,
+        self.zeros_btn = button(tr("Review zeros", "بررسی صفرها"), self.review_zeros, "alert")
+        self.zeros_btn.hide()
+        panel.addLayout(row(label(tr("Editable text", "متن قابل ویرایش"), "aiState"), None, self.zeros_btn,
                             button(tr("Copy text", "کپی متن"), self.copy_text),
                             button(tr("Explain locally", "توضیح محلی"), self.explain, "primary")))
         self.text = QPlainTextEdit()
@@ -240,7 +247,11 @@ class VisionDialog(QDialog):
     def clear(self):
         self.stop()
         self.forget_target()
+        self.full_image = QImage()
+        self.source_name = ""
+        self.restore_btn.setEnabled(False)
         self.preview.show_image(QImage())
+        self.code_result = False
         for edit in (self.text, self.answer):
             edit.setPlainText("")
         for field in (self.url, self.address):
@@ -256,19 +267,57 @@ class VisionDialog(QDialog):
         if image.isNull() or image.width()*image.height() > vision.MAX_PIXELS:
             raise ValueError
         self.forget_target()
-        self.preview.show_image(image)
-        self.text.clear()
-        self.text.document().clearUndoRedoStacks()
-        self.answer.clear()
-        self.origin.setText(f"{source}   •   {image.width()} × {image.height()}")
-        self.ocr_btn.setEnabled(True)
+        self.full_image = image
+        self.source_name = source
+        self.show_ocr_area(image, False, new_source=True)
         if target:
             self.target = target
             self.map.show_image(image)
             self.target_name.setText(Path(target.exe).name + "   •   " + target.title[:70])
             self.action_changed()
         self.tabs.setCurrentIndex(0)
-        self.note(tr("Check the image, then select Read text.", "تصویر را بررسی کن و «خواندن متن» را بزن."))
+
+    def show_ocr_area(self, image, cropped, *, new_source=False):
+        # The pointer tab always uses the original window and its original coordinates.
+        self.preview.show_image(image)
+        self.restore_btn.setEnabled(cropped)
+        # Refining a rectangle should not erase manual edits before a new read.
+        if new_source or not self.text.document().isModified():
+            self.code_result = False
+            self.text.setPlainText("")
+            self.text.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+            self.text.setLayoutDirection(self.layoutDirection())
+        self.answer.clear()
+        source = tr("Crop", "برش") if cropped else self.source_name
+        self.origin.setText(f"{source}   •   {image.width()} × {image.height()}")
+        self.ocr_btn.setEnabled(min(image.width(), image.height()) >= 8)
+        self.ocr_hint()
+
+    @guarded
+    def crop_text(self, rect):
+        if self.job or not self.preview.image.rect().contains(rect) or min(rect.width(), rect.height()) < 8:
+            return
+        if rect != self.preview.image.rect():
+            self.show_ocr_area(self.preview.image.copy(rect), True)
+
+    def restore_image(self):
+        if not self.job and not self.full_image.isNull():
+            self.show_ocr_area(self.full_image, False)
+
+    def ocr_hint(self):
+        if self.job or self.preview.image.isNull():
+            return
+        if not self.ocr_btn.isEnabled():
+            self.note(tr("Choose a larger image.", "تصویر بزرگ‌تری انتخاب کن."), True)
+        elif self.languages.currentData() == "code":
+            self.note(tr("For English code, frame one block of lines without menus, then choose Read text.",
+                         "برای کد انگلیسی، فقط دور خط‌های موردنظر، بدون منوها، بکش و «خواندن متن» را بزن."))
+        elif self.restore_btn.isEnabled():
+            self.note(tr("Read text uses this crop. Drag again to narrow it further.",
+                         "فقط متن همین بخش خوانده می‌شود. برای برش دقیق‌تر دوباره دور متن بکش."))
+        else:
+            self.note(tr("For logs, drag around the output and choose Terminal & code.",
+                         "برای گزارش انگلیسی، دور خروجی بکش و «ترمینال و کد» را از فهرست زبان انتخاب کن."))
 
     @guarded
     def list_windows(self):
@@ -396,6 +445,8 @@ class VisionDialog(QDialog):
 
     @guarded
     def ocr(self):
+        if self.job or self.preview.image.isNull():
+            return
         options, pixels = ocr_data(self.preview.image, self.languages.currentData())
         self.busy("ocr")
         self.note(tr("Reading text on this PC…", "در حال تشخیص متن روی همین دستگاه…"))
@@ -406,11 +457,17 @@ class VisionDialog(QDialog):
         return (not self.ended and not self.job and review(self, title, details, caution, sensitive)
                 and not self.ended and not self.job and self.revision == revision)
 
-    def set_text(self, text):
+    def set_text(self, text, *, code=False):
         self.answer.clear()
+        self.code_result = code
+        self.text.setLayoutDirection(Qt.LeftToRight if code else self.layoutDirection())
+        self.text.setLineWrapMode(QPlainTextEdit.NoWrap if code else QPlainTextEdit.WidgetWidth)
         self.text.setPlainText(text)
         self.tabs.setCurrentIndex(1)
-        if text.strip():
+        if code and text.strip():
+            self.note(tr("Check paths and versions against the image. OCR can misread 0 as @.",
+                         "مسیرها و نسخه‌ها را با تصویر مقایسه کن. ممکن است صفر به شکل @ خوانده شده باشد."))
+        elif text.strip():
             self.note(tr("Review the text before using it.", "پیش از استفاده متن را بازبینی کن."))
         else:
             self.note(tr("No text found. Try a tighter region or another language.",
@@ -418,6 +475,29 @@ class VisionDialog(QDialog):
 
     def text_changed(self):
         self.answer.clear()
+        self.zeros_btn.setVisible(self.code_result and self.text.document().characterCount() <= vision.MAX_TEXT + 1
+                                  and bool(vision.zero_suggestions(self.text.toPlainText())[1]))
+
+    def review_zeros(self):
+        if self.job or not self.code_result:
+            return
+        original = self.text.toPlainText()
+        draft, differences = vision.zero_suggestions(original)
+        if not differences or not self.confirm(
+                tr("Replace possible zeros?", "صفرهای احتمالی جایگزین شوند؟"), differences,
+                tr("Compare each original (−) and suggestion (+) with the image. Confirm to apply all changes. "
+                   "Cancel to edit by hand.",
+                   "خط اصلی (−) و پیشنهاد (+) را با تصویر مقایسه کن. تأیید همهٔ تغییرها را اعمال می‌کند. "
+                   "برای ویرایش دستی «لغو» را بزن.")):
+            return
+        if self.code_result and self.text.toPlainText() == original:
+            cursor = self.text.textCursor()
+            cursor.select(QTextCursor.Document)
+            cursor.insertText(draft)
+            cursor.movePosition(QTextCursor.Start)
+            self.text.setTextCursor(cursor)
+            self.text.setFocus()
+            self.note(tr("Applied. Ctrl+Z undoes this edit.", "تغییرها اعمال شد. برای بازگردانی Ctrl+Z را بزن."))
 
     @guarded
     def completed(self, job, data):
@@ -427,7 +507,8 @@ class VisionDialog(QDialog):
         if job == "photo":
             self.show_capture(QImage.fromData(data, "PNG"), tr("Camera", "دوربین"))
         else:
-            self.set_text(data.decode("utf-8")[:vision.MAX_TEXT])
+            self.set_text(data.decode("utf-8")[:vision.MAX_TEXT],
+                          code=job == "ocr" and self.languages.currentData() == "code")
 
     def failed(self, job, code):
         if self.ended or (self.job and self.job != job):
