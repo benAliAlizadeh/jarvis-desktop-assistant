@@ -142,5 +142,11 @@
     "bytes": 1068114,
     "sha256": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/4df90f75321148c3a29a9e2351b7ddf8f5b115a8/vocabulary.json"
+  },
+  "wake/jarvis.onnx": {
+    "group": "jarvis",
+    "bytes": 415224,
+    "sha256": "fb4d467e196a0be4f5687a58d5cd2ea314be7e5b5df95a722007b1486ae220db",
+    "url": "https://github.com/TaterTotterson/Tater-Wake-Words/raw/fe6115ee18b5f4356e9fc3a69df5ff744782cb0e/microWakeWordsV9/jarvis.oww.onnx"
   }
 }

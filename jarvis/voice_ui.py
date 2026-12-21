@@ -569,9 +569,10 @@ class Voice(HandsFree):
 
     def voice_info(self):
         self.audio_ready = config.PYTHON.is_file() and not self.demo
+        wake_label = "Jarvis / Hey Jarvis" if config.installed("jarvis") else "Hey Jarvis"
         recognizers = [code for code in config.RECOGNIZERS if config.installed(code)]
         parts = {model: model.title() for model in recognizers}
-        parts.update((code, name) for code, name in (("wake", "Hey Jarvis"), ("fa", "Piper FA"), ("en", "Piper EN"))
+        parts.update((code, name) for code, name in (("wake", wake_label), ("fa", "Piper FA"), ("en", "Piper EN"))
                      if config.installed(code))
         for index in range(self.v_model.count()):
             self.v_model.model().item(index).setEnabled(self.v_model.itemData(index) in recognizers)
@@ -1046,7 +1047,7 @@ class Voice(HandsFree):
         elif kind in ("tested", "silence"):
             signal = data.get("signal")
             if op in ("verify", "enroll"):
-                self.pattern_status.setText(tr("Repeat one clear word, about 0.3–1.6 seconds.", "واژه را واضح در حدود ۰٫۳ تا ۱٫۶ ثانیه تکرار کن."))
+                self.pattern_status.setText(tr("Repeat one clear word, about 0.2–1.6 seconds.", "واژه را واضح در حدود ۰٫۲ تا ۱٫۶ ثانیه تکرار کن."))
             if op == "wake" and signal in ("silent", "short"):
                 self.set_phase("idle")
             else:

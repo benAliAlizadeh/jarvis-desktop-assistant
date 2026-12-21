@@ -47,6 +47,8 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ### Hands-free acceptance on the laptop
 
+Test the bare acoustic name and the prefixed one separately, first alone, then followed by a pause and by a joined command. Try “service” as a negative control. Repeat with «جارویس» and «هی جارویس» after Persian enrollment. Record wake detection separately from the recognized command.
+
 With two recognizers installed, compare Small and Medium in Voice → Diagnostics on the same mic. Repeat a short command, a negative command and a song search. Compare the raw transcript, destination and decode time. The test must never launch the destination.
 
 1. Follow the one-time setup in [Local voice](VOICE.md). Choose the intended browser. Use a disposable profile with default launch confirmation for unattended trials. Separately enable global confirmation and check both menu approval and expiry. Leave a draft on Settings, switch to the ring, and focus another application.
@@ -55,6 +57,8 @@ With two recognizers installed, compare Small and Medium in Voice → Diagnostic
 4. Use one-shot wake diagnostics for raw transcript and target scoring, then repeat the same inputs in execution mode and count actual opens. For each set record **wake / raw text / target / correct launches / unintended launches / window appearances / duplicates**. Initial goal is 9/10 correct launches, zero unintended launches, zero reveals and zero duplicates. Note the cold first request after startup separately from later warm requests. Record the tail, model load, decode and endpoint-to-launch figures in milliseconds. The eight-block tail is a detector measurement. Measuring true human speech-end timing requires an independent reference. Keep only counts and timings.
 
 ### آزمون بی‌دست روی لپ‌تاپ
+
+برای هر دو عبارت «جارویس» و «هی جارویس» جداگانه، واژهٔ تنها، فرمان با مکث و فرمان پیوسته را امتحان کن. واژهٔ «سرویس» را هم برای بررسی فعال‌شدن اشتباه بگو. نتیجهٔ بیدار شدن و درست نوشتن فرمان را جدا ثبت کن.
 
 اگر Small و Medium نصب شده‌اند، در آزمون تشخیصی صدا با یک میکروفن یک فرمان کوتاه، فرمان منفی و درخواست جست‌وجوی آهنگ را برای هر دو تکرار کن. متن خام، مقصد و زمان تبدیل را مقایسه کن. آزمون نباید مقصد را باز کند.
 

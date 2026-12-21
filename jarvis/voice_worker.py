@@ -13,7 +13,7 @@ from time import perf_counter, sleep
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
                   OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
-from .voice_config import MODELS, PIPER, RECOGNIZERS
+from .voice_config import MODELS, PIPER, RECOGNIZERS, installed
 
 RATE = 16000
 BLOCK = 1280  # openWakeWord uses 80 ms windows.
@@ -115,8 +115,9 @@ def template(audio):
     import numpy as np
     frames = audio[:len(audio)//320*320].reshape(-1, 320)
     energy = np.sqrt(np.mean(frames.astype(float)**2, axis=1))
-    active = np.flatnonzero(energy > max(100, energy.max() * .09))
-    if not len(active) or not 15 <= active[-1] - active[0] + 1 <= 80:
+    floor = np.percentile(energy, 15)
+    active = np.flatnonzero(energy > max(75, min(floor * 2.1, energy.max() * .09), energy.max() * .035))
+    if not len(active) or not 9 <= active[-1] - active[0] + 1 <= 80:
         raise ValueError("length")
     return features(frames[active[0]:active[-1]+1]).round(3).tolist()
 
@@ -142,7 +143,7 @@ class Pattern:
         import numpy as np
         self.refs = [np.asarray(sample, dtype=np.float32) for sample in samples]
         width = features(np.zeros(320)).shape[1]
-        if len(self.refs) != 3 or any(r.ndim != 2 or not 15 <= len(r) <= 80 or r.shape[1] != width
+        if len(self.refs) != 3 or any(r.ndim != 2 or not 9 <= len(r) <= 80 or r.shape[1] != width
                                       or not np.isfinite(r).all() for r in self.refs):
             raise ValueError("Invalid pronunciation templates")
         self.recent = deque(maxlen=100)
@@ -154,8 +155,8 @@ class Pattern:
         votes = 0
         for ref in self.refs:
             sizes = [round(len(ref)*factor) for factor in (.8, .9, 1, 1.1, 1.2)]
-            if any(similarity(frames[end-n:end], ref) >= .86
-                   for end in (len(frames), len(frames)-2) for n in sizes if n <= end):
+            if any(similarity(frames[end-n:end], ref) >= (.91 if len(ref) < 15 else .86)
+                   for end in range(len(frames), len(frames)-4, -1) for n in sizes if n <= end):
                 votes += 1
         return votes >= 2
 
@@ -163,7 +164,10 @@ class Pattern:
 def wake_model(folder=MODELS):
     from openwakeword.model import Model
     models = folder / "wake"
-    return Model(wakeword_models=[str(models / "hey_jarvis_v0.1.onnx")], inference_framework="onnx",
+    heads = [str(models / "hey_jarvis_v0.1.onnx")]
+    if installed("jarvis", folder):
+        heads.append(str(models / "jarvis.onnx"))
+    return Model(wakeword_models=heads, inference_framework="onnx",
                  melspec_model_path=str(models / "melspectrogram.onnx"),
                  embedding_model_path=str(models / "embedding_model.onnx"), ncpu=1)
 
@@ -202,18 +206,20 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
 
 
 def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False,
-            patterns=(), endpoint=False, timing=None):
+            patterns=(), endpoint=False, timing=None, word_sample=False):
     import numpy as np
     frames = []
     count = 0
     heard = 0
     quiet = 0
-    above = 0
+    above = bare_above = 0
+    recent_hey = deque(maxlen=4)
     peak = 0
     triggered = detector is not None or bool(patterns)
     waiting = triggered
     armed_blocks = 0
     automatic = triggered or endpoint
+    min_heard = 2 if word_sample or not automatic else 3
     floor = deque(maxlen=32)
     onset = deque(maxlen=2)
     gate = MIN_RMS
@@ -235,15 +241,23 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             armed_blocks += 1
             if armed_blocks % 25 == 0:
                 emit("heartbeat")
-            score = max(detector.predict(pcm).values(), default=0) if detector is not None else 0
+            scores = detector.predict(pcm) if detector is not None else {}
+            # Each head must cross its own threshold on successive blocks. The
+            # shorter name can resemble "service", so also require weak evidence
+            # from the independent Hey Jarvis head within the same 320 ms.
+            score = max((v for name, v in scores.items() if name != "jarvis"), default=0)
+            bare = scores.get("jarvis", 0)
+            recent_hey.append(score)
+            bare_above = bare_above + 1 if bare >= .99 else 0
+            bare_match = bare_above >= 2 and max(recent_hey) >= threshold * .05
             matched = any(pattern.matches(pcm) for pattern in patterns)
             above = above + 1 if score >= threshold else 0
-            if above or matched:
+            if above or bare_above or matched:
                 onset.append(pcm.copy())
             else:
                 onset.clear()
                 floor.append(rms)
-            if above >= 2 or matched:
+            if above >= 2 or bare_match or matched:
                 if len(floor) >= 8:
                     gate = max(MIN_RMS, float(np.percentile(floor, 30))*2.1)
                 waiting = False
@@ -266,7 +280,7 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             heard += 1
         else:
             quiet += 1
-        if automatic and ((heard >= 3 and quiet >= 8) or (heard < 3 and count >= 50)):
+        if automatic and ((heard >= min_heard and quiet >= 8) or (heard < min_heard and count >= 50)):
             break
     emit("level", value=0)
     if probe:
@@ -277,7 +291,7 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
         return None
     if count == MAX_BLOCKS and timing is not None:
         timing["capped"] = True
-    if len(frames) < 3 or heard < (3 if automatic else 2):
+    if len(frames) < 3 or heard < min_heard:
         emit("silence", signal="short" if len(frames) < 3 else "weak" if peak else "silent")
         return None
     if automatic and timing is not None:
@@ -333,7 +347,8 @@ def capture(job, stopped, emit=send):
         stream, block, channels = open_input(sd, stack, ident, info)
         audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100,
                         emit=emit, channels=channels, probe=job["op"] == "probe", patterns=patterns,
-                        endpoint=job["op"] in ("enroll", "verify", "diagnostic"), timing=timing)
+                        endpoint=job["op"] in ("enroll", "verify", "diagnostic"), timing=timing,
+                        word_sample=job["op"] in ("enroll", "verify"))
     if audio is None:
         return
     if job["op"] in ("enroll", "verify"):

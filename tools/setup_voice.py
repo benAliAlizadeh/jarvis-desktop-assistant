@@ -46,7 +46,7 @@ def prepare_packages(packages):
 def prepare_models(groups):
     ready = set()
     pending = []
-    for group in (*RECOGNIZERS, "fa", "wake", "en"):
+    for group in (*RECOGNIZERS, "fa", "wake", "jarvis", "en"):
         if group not in groups:
             continue
         print(f"\nInstalling {group}...")
@@ -80,7 +80,7 @@ Close Jarvis before installing. Existing verified models will be reused.
 1  Push-to-talk, multilingual Whisper + Windows SAPI
 2  Option 1 + Persian Piper voice
 3  Option 1 + Persian and English Piper voices
-4  Option 1 + Hey Jarvis wake detection
+4  Option 1 + Jarvis and Hey Jarvis wake detection
 5  All features
 Q  Cancel
 Model sizes: Whisper Base ~148 MB, Small ~486 MB, Medium ~1.53 GB or Large-v3-Turbo ~1.62 GB, Piper ~63 MB per voice, wake ~4 MB.
@@ -104,7 +104,7 @@ Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
     if choice in ("4", "5"):
         print("The optional openWakeWord pretrained models are CC BY-NC-SA 4.0 (non-commercial).")
         if input("Download these models for non-commercial use? [y/N] ").strip().lower() == "y":
-            groups.add("wake")
+            groups.update(("wake", "jarvis"))
             packages.append("openwakeword==0.6.0")
         else:
             print("Skipping wake detection.")

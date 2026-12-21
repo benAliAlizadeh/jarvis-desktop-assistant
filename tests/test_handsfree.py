@@ -316,6 +316,36 @@ class Signals(unittest.TestCase):
             np.testing.assert_array_equal(data[::1280], values[20:])
             self.assertEqual(timing["tail_ms"], 640)
 
+    def test_bare_acoustic_head_needs_two_hits_and_independent_support(self):
+        for scores, expected in [
+            ([(.045, .998), (.015, .997)], True),
+            ([(.001, .998), (.002, .997)], False),
+            ([(.01, .997), (.6, .01)], False),
+            ([(.9, .001), (.8, .001)], True),
+        ]:
+            stop = threading.Event()
+            wake, stream = Mock(), Mock()
+            def read(n):
+                if wake.predict.call_count >= len(scores):
+                    stop.set()
+                return np.zeros(n, np.int16), False
+            stream.read.side_effect = read
+            wake.predict.side_effect = [{"hey_jarvis_v0.1": h, "jarvis": b} for h, b in scores] + [{}]
+            events = []
+            worker.collect(stream, 1280, stop, wake, emit=lambda e, **kw: events.append(e))
+            self.assertEqual(events.count("listening"), int(expected))
+
+    def test_fast_personal_name_can_be_enrolled_and_detected(self):
+        lengths = (850, 900, 950)
+        def name(n):
+            return np.concatenate([(4000*np.sin(2*np.pi*f*np.arange(n)/16000)).astype(np.int16)
+                                   for f in (340, 1200, 750, 2100)])
+        refs = [worker.template(np.pad(name(n), (1280, 1280))) for n in lengths]
+        self.assertLess(len(refs[1]), 15)
+        p = worker.Pattern(refs)
+        x = np.pad(name(900), (1280, 2560))
+        self.assertTrue(any(p.matches(x[i:i+1280]) for i in range(0,len(x)-1279,1280)))
+
     def test_no_decode_on_noise_overflow_clipping_or_duration_cap(self):
         for volume, overflow in ((350, False), (700, True), (32767, False), (4000, False)):
             stream, wake = Mock(), Mock()
