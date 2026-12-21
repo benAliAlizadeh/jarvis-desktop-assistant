@@ -221,24 +221,37 @@ def load_asr(folder, model_name):
 
 def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
     import numpy as np
-    if language not in ("en", "fa", "auto"):
+    if language not in ("en", "fa", "auto", "fa-en"):
         raise ValueError("Unknown recognition language")
     if model_name not in RECOGNIZERS:
         raise ValueError("Unsupported model")
     started = perf_counter()
     model = load_asr(folder, model_name)
     loaded = perf_counter()
-    segments, _ = model.transcribe(audio.astype(np.float32) / 32768,
-                                   language=None if language == "auto" else language,
-                                   beam_size=3, temperature=0, condition_on_previous_text=False,
-                                   max_new_tokens=96, without_timestamps=True,
-                                   vad_filter=True, vad_parameters={"min_silence_duration_ms": 400,
-                                                                   "min_speech_duration_ms": 120})
+    waveform = audio.astype(np.float32) / 32768
+    options = dict(beam_size=3, temperature=0, condition_on_previous_text=False,
+                   max_new_tokens=96, without_timestamps=True, vad_filter=True,
+                   vad_parameters={"min_silence_duration_ms": 400, "min_speech_duration_ms": 120})
+    fixed = None if language in ("fa-en", "auto") else language
+    segments, info = model.transcribe(waveform, language=fixed, **options)
+    uncertain_language = False
+    if language == "fa-en":
+        selected = info.language
+        if selected not in ("fa", "en"):
+            # Discard the lazy generator before decoding in an unrelated language.
+            probs = dict(info.all_language_probs or ())
+            selected = max(("fa", "en"), key=lambda lang: probs.get(lang, 0))
+            segments, _ = model.transcribe(waveform, language=selected, **options)
+            uncertain_language = True
+        if timing is not None:
+            timing["language"] = selected
     segments = list(segments)
     if audit is not None:
         audit["raw"] = " ".join(seg.text.strip() for seg in segments)[:500]
     if timing is not None:
         timing.update(load_ms=round((loaded-started)*1000), decode_ms=round((perf_counter()-loaded)*1000))
+    if strict and uncertain_language:
+        return ""
     if strict and any(seg.no_speech_prob >= .55 or seg.avg_logprob < -.85 or seg.compression_ratio > 2.4
                       for seg in segments):
         return ""

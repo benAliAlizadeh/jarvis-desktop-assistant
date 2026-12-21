@@ -416,7 +416,7 @@ class WhisperModel:
     def transcribe(self, data, **kw):
         assert 3*1280 <= len(data) < 150*1280
         assert abs(data[0] - 768/32768) < 0.0001
-        return [SimpleNamespace(text="ماشین حساب رو باز کن.", no_speech_prob=0.01)], None
+        return [SimpleNamespace(text="ماشین حساب رو باز کن.", no_speech_prob=0.01)], SimpleNamespace(language="fa")
 """, encoding="utf-8")
         self.enterContext(patch.dict(os.environ, {"PYTHONPATH": tmp}))
         self.enterContext(patch.object(cfg, "PYTHON", Path(sys.executable)))

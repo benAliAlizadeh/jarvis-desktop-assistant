@@ -464,7 +464,9 @@ class HandsFree:
         elif decision.route == "allowed" and self.memory.settings()["confirm"] == "yes":
             reason = tr("Launch confirmation is on", "تأیید عمومی اجرا روشن است")
         timing = data.get("timing", {})
-        self.diagnostic.setPlainText("\n".join([tr("Raw", "خام") + " • " + raw, tr("Corrected", "اصلاح‌شده") + " • " + decision.text,
+        lang = timing.get("language")
+        language_line = [tr("Detected language", "زبان تشخیص‌داده‌شده") + " • " + lang] if lang else []
+        self.diagnostic.setPlainText("\n".join([*language_line, tr("Raw", "خام") + " • " + raw, tr("Corrected", "اصلاح‌شده") + " • " + decision.text,
             tr("Target", "مقصد") + " • " + target, reason, self.voice_status.text(),
             tr("Worker start / endpoint / model load / decode (ms)", "شروع پردازش / سکوت انتهایی / بارگذاری مدل / تبدیل (میلی‌ثانیه)")
             + " • " + " / ".join(str(v) for v in (self.process_start_ms, timing.get("tail_ms", "—"),
@@ -517,8 +519,8 @@ class Voice(HandsFree):
 
         inp = tab(tr("Microphone", "میکروفن"))
         self.v_mic = device_box()
-        self.v_lang = combo([("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
-        option(self.v_lang, self.voice_prefs.get("voice_lang", current()))
+        self.v_lang = combo([("fa-en", tr("Persian and English", "فارسی و انگلیسی")), ("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
+        option(self.v_lang, self.voice_prefs.get("voice_lang", "fa-en"))
         self.v_model = combo([(model, "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
         option(self.v_model, self.voice_prefs.get("voice_model", "small"))
         self.v_pause = combo([(str(ms), tr(f"{ms / 1000:g} seconds", f"{ms / 1000:g} ثانیه")) for ms in config.PAUSE_TIMES])

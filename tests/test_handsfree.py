@@ -348,6 +348,24 @@ class SpeechPolicy(unittest.TestCase):
 
 @unittest.skipIf(np is None, "Signal tests require NumPy")
 class Signals(unittest.TestCase):
+    def test_bilingual_switches_each_turn_and_reviews_out_of_pair_detection(self):
+        from types import SimpleNamespace
+        audio = np.ones(16000, np.int16)
+        segment = SimpleNamespace(text="pause", no_speech_prob=.01, avg_logprob=-.2, compression_ratio=1)
+        model = Mock()
+        fa, en = (SimpleNamespace(language=c) for c in ("fa", "en"))
+        other = SimpleNamespace(language="fr", all_language_probs=[("en", .3), ("fa", .05)])
+        model.transcribe.side_effect = [([segment], fa), ([segment], en), ([], other), ([segment], en)]
+        with patch.object(worker, "load_asr", return_value=model):
+            for lang in ("fa", "en"):
+                timing = {}
+                self.assertEqual(worker.recognize(audio, "fa-en", strict=True, timing=timing), "pause")
+                self.assertEqual(timing["language"], lang)
+            audit = {}
+            self.assertEqual(worker.recognize(audio, "fa-en", strict=True, audit=audit), "")
+            self.assertEqual(audit["raw"], "pause")
+            self.assertEqual(model.transcribe.call_args.kwargs["language"], "en")
+
     def test_native_rate_stereo_speech_at_44100_and_48000(self):
         for rate in (44100, 48000):
             n = round(rate*.08)
