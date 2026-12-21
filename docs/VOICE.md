@@ -139,3 +139,7 @@ Say “pause the music”, “previous track”, “آهنگ رو عوض کن”
 با «آهنگ رو عوض کن»، «آهنگ قبلی» و «نام آهنگ فعلی» پخش‌کنندهٔ فعال ویندوز را کنترل کن. با «ساندکلود رو پاز کن» یا “resume SoundCloud” همان برنامه را هدف بگیر. اول یک آهنگ در SoundCloud پخش کن تا ویندوز آن را بشناسد.
 
 برای باز کردن مستقیم ویدیو، در «میانبرها» نوع «سایت» را انتخاب کن و لینک ویدیو را با نام آهنگ ذخیره کن. برای عنوان‌های تازه، کلید YouTube Data API v3 را در «تنظیمات ← موسیقی» ذخیره کن. اگر کلید یا نتیجهٔ مناسب پیدا نشود، جارویس صفحهٔ جست‌وجو را باز می‌کند. شروع خودکار پخش به تنظیم مرورگر بستگی دارد.
+
+In Persian and English mode, a short command with an uncertain language may receive a second local pass if both Large-v3-Turbo and Medium are installed. A command recovered by Medium always requires review before a hands-free action. This retry can take longer on CPU.
+
+در حالت «فارسی و انگلیسی»، اگر زبان یک فرمان کوتاه نامطمئن باشد و هر دو مدل Large-v3-Turbo و Medium نصب باشند، جارویس می‌تواند همان صدا را یک بار دیگر روی دستگاه بررسی کند. اجرای فرمانی که مدل دوم پیدا کرده، به تأیید تو نیاز دارد. این بررسی روی پردازنده زمان بیشتری می‌گیرد.

@@ -213,6 +213,17 @@ class Background(unittest.TestCase):
             w.submit()
             change.assert_not_called()
 
+    def test_secondary_speech_requires_review_even_when_auto_is_on(self):
+        w = self.w
+        w.show_mini()
+        w.start_listen(True)
+        self.event("result", text="YouTube باز کن.", review_only=True)
+        self.event("parked")
+        self.dispatch.assert_not_called()
+        self.assertEqual(w.pending_review[1].route, "confirm")
+        w.accept_voice_review()
+        self.dispatch.assert_called_once()
+
     def test_saved_video_and_keyless_search(self):
         from jarvis.cloud_api import Blocked
         w = self.w
@@ -441,6 +452,23 @@ class Signals(unittest.TestCase):
             self.assertEqual(worker.recognize(audio, "fa-en", strict=True, audit=audit), "")
             self.assertEqual(audit["raw"], "pause")
             self.assertEqual(model.transcribe.call_args.kwargs["language"], "en")
+
+    def test_second_model_can_offer_but_never_execute_a_short_uncertain_command(self):
+        from types import SimpleNamespace
+        def segment(text):
+            return [SimpleNamespace(text=text, no_speech_prob=.01, avg_logprob=-.55, compression_ratio=1)]
+        first, second = Mock(), Mock()
+        first.transcribe.side_effect = [([], SimpleNamespace(language="ru", all_language_probs=[("en", .2), ("fa", .08)])),
+                                      (segment("YouTube was gone."), None)]
+        second.transcribe.return_value = (segment("YouTube باز کن."), None)
+        with patch.object(worker, "load_asr", side_effect=[first, second]), patch.object(worker, "installed", return_value=True):
+            audit, timing = {}, {}
+            result = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",
+                                      strict=True, audit=audit, timing=timing)
+        self.assertEqual(result, "")
+        self.assertTrue(audit["review_command"])
+        self.assertEqual((audit["raw"], timing["language"]), ("YouTube باز کن.", "fa"))
+        self.assertEqual(second.transcribe.call_args.kwargs["language"], "fa")
 
     def test_native_rate_stereo_speech_at_44100_and_48000(self):
         for rate in (44100, 48000):

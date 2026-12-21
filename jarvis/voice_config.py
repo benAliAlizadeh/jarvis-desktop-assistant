@@ -81,6 +81,13 @@ class Decision:
 WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:hey[\s،,]+)?jarvis)(?:[\s،,]+|$)"
 
 
+def colloquial_command(raw):
+    """Normalize only complete imperatives with a split Persian object marker or noun."""
+    from .commands import YT
+    return re.sub(r"^(با هنگ|آ هنگ|اهنگ) (ر[وا] عوض کن)([.!]?)$", r"آهنگ \2\3",
+                  re.sub(rf"^({YT}) و (باز کن)([.!]?)$", r"\1 رو \2\3", raw, flags=re.I))
+
+
 def protected_speech(raw):
     from .commands import TRANSLATE
     raw = raw.strip().translate(TRANSLATE).replace("\u200c", " ")
@@ -99,6 +106,11 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     from .windows import chrome_path, WIN
     from pathlib import PureWindowsPath
     raw = raw.strip()
+    # The wake prefix is optional in transcripts and must not obscure an exact colloquial form.
+    without_wake = re.sub(WAKE_PREFIX, "", raw, count=1, flags=re.I)
+    normalized = colloquial_command(without_wake)
+    if normalized != without_wake:
+        raw = normalized
     protected = protected_speech(raw)
     if protected:
         return Decision(raw, None, protected)

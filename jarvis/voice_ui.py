@@ -396,11 +396,17 @@ class HandsFree:
         except ValueError:
             return config.Decision(raw, None, "repeat")
 
-    def background_result(self, raw, context, timing):
+    def background_result(self, raw, context, timing, *, review_only=False):
         if not self.valid_wake(context):
             self.set_phase("idle")
             return
         decision = self.assess_voice(raw)
+        if review_only:
+            if decision.route == "allowed":
+                decision = config.Decision(decision.text, decision.action, "confirm")
+            elif decision.route not in ("confirm", "review"):
+                self.set_phase("unclear")
+                return
         if not self.valid_wake(context):
             self.set_phase("idle")
             return
@@ -468,6 +474,8 @@ class HandsFree:
                   "review": tr("Requires review", "نیازمند بازبینی")}[decision.route]
         if data.get("event") != "result":
             reason = tr("Capture or recognition rejected", "رد شدن در ضبط یا تشخیص گفتار")
+        elif data.get("review_only"):
+            reason = tr("Recognition needs manual review", "نتیجهٔ تشخیص نیاز به تأیید دارد")
         elif decision.route == "allowed" and not self.v_auto.isChecked():
             reason = tr("Automatic execution is off", "مجوز اجرای خودکار خاموش است")
         elif decision.route == "allowed" and self.memory.settings()["confirm"] == "yes":
@@ -1105,7 +1113,7 @@ class Voice(HandsFree):
             self.pattern_result(op, data)
             self.set_phase("idle")
         elif kind == "result" and op == "wake":
-            self.background_result(data["text"], context, data.get("timing", {}))
+            self.background_result(data["text"], context, data.get("timing", {}), review_only=data.get("review_only", False))
         elif kind == "result" and self.voice_origin in ("F8", "button") and self.voice_view != self.view_mode():
             self.set_phase("idle")
         elif kind == "result":

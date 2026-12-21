@@ -219,6 +219,20 @@ def load_asr(folder, model_name):
                         cpu_threads=2, num_workers=1, local_files_only=True)
 
 
+def familiar_command(text):
+    from .commands import key, open_name, SERVICES
+    from .media_commands import transport
+    from .voice_config import colloquial_command, protected_speech
+    text = colloquial_command(text.strip(" .!"))
+    if protected_speech(text):
+        return False
+    if transport(text):
+        return True
+    name = key(open_name(text))
+    return name != key(text) and any(name in (key(word) for word in (*labels, *aliases.split("|")))
+                                     for labels, _, aliases in SERVICES)
+
+
 def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
     import numpy as np
     if language not in ("en", "fa", "auto", "fa-en"):
@@ -246,8 +260,36 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
         if timing is not None:
             timing["language"] = selected
     segments = list(segments)
+    raw = " ".join(seg.text.strip() for seg in segments)
+    weak_detection = uncertain_language or (strict and getattr(info, "language_probability", 1) < .45)
+    if (language == "fa-en" and weak_detection and model_name == "large-v3-turbo" and len(audio) <= 5 * RATE
+            and not familiar_command(raw) and installed("medium", folder)):
+        # Compare a short, uncertain turn in the other supported language. Keep only a
+        # complete command for review. The normal path loads just the selected model.
+        from .voice_config import protected_speech
+        if not protected_speech(raw):
+            other = "fa" if selected == "en" else "en"
+            hint = "یوتیوب، ساندکلود، آهنگ، YouTube، SoundCloud" if other == "fa" else "YouTube, SoundCloud"
+            del model
+            load_asr.cache_clear()
+            try:
+                second = load_asr(folder, "medium")
+                candidates, _ = second.transcribe(waveform, language=other, hotwords=hint, **options)
+                candidates = list(candidates)
+                alternate = " ".join(seg.text.strip() for seg in candidates)
+                if (familiar_command(alternate) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
+                        and seg.compression_ratio <= 2.4 for seg in candidates)):
+                    segments, raw, selected = candidates, alternate, other
+                    uncertain_language = True
+                    if timing is not None:
+                        timing["language"] = other
+            except (OSError, RuntimeError, ValueError):
+                pass  # A missing or unusable secondary model leaves the primary transcript intact.
     if audit is not None:
-        audit["raw"] = " ".join(seg.text.strip() for seg in segments)[:500]
+        audit["raw"] = raw[:500]
+        if (uncertain_language and familiar_command(raw) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
+                and seg.compression_ratio <= 2.4 for seg in segments)):
+            audit["review_command"] = True
     if timing is not None:
         timing.update(load_ms=round((loaded-started)*1000), decode_ms=round((perf_counter()-loaded)*1000))
     if strict and uncertain_language:
@@ -444,10 +486,14 @@ def capture(job, stopped, emit=send):
         return
     emit("decoding")
     quick = job["op"] == "listen" and job.get("quick", False)
-    audit = {} if quick or job.get("captions") or job["op"] in ("diagnostic", "wake_test") else None
+    audit = {} if quick or job.get("captions") or job["op"] in ("diagnostic", "wake_test") or job["lang"] == "fa-en" else None
     result = recognize(audio, job["lang"], model_name=job["model"], strict=quick or job["op"] != "listen", timing=timing, audit=audit)
     if quick and audit["raw"] and (not result or timing.get("clipped") or timing.get("capped")):
         emit("result", text=audit["raw"], review_only=True)
+        return
+    if (not result and audit and audit.get("review_command") and job["op"] in ("wake", "diagnostic", "wake_test")
+            and not timing.get("clipped") and not timing.get("capped")):
+        emit("result", text=audit["raw"], review_only=True, timing=timing)
         return
     if result:
         if len(result) <= 500:

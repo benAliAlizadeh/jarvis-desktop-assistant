@@ -50,3 +50,11 @@ class MediaCommands(unittest.TestCase):
             dest = self.planner.plan(cmd)
             self.assertEqual(urlsplit(dest.target).hostname, "soundcloud.com")
             self.assertEqual(parse_qs(urlsplit(dest.target).query), {"q": ["باران"]})
+
+    def test_complete_colloquial_commands_only(self):
+        for phrase, dest in (("با هنگ رو عوض کن", "active:next"),
+                             ("هی جارویس، یوتیوب و باز کن", "https://www.youtube.com/")):
+            decision = speech_decision(phrase, self.planner)
+            self.assertEqual((decision.route, decision.action.target), ("allowed", dest))
+        for phrase in ("یوتیوب و باز نکن", "یوتیوب و باز کن و کروم رو باز کن"):
+            self.assertNotEqual(speech_decision(phrase, self.planner).route, "allowed")
