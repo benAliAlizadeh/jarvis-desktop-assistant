@@ -70,8 +70,10 @@ try { Select-Player 'empty' @('empty', 'paused', 'queued') } catch { $_.Exceptio
 
     def test_complete_colloquial_commands_only(self):
         for phrase, dest in (("با هنگ رو عوض کن", "active:next"),
+                             ("و هنگ رو عوض کن", "active:next"),
                              ("هی جارویس، یوتیوب و باز کن", "https://www.youtube.com/")):
             decision = speech_decision(phrase, self.planner)
             self.assertEqual((decision.route, decision.action.target), ("allowed", dest))
-        for phrase in ("یوتیوب و باز نکن", "یوتیوب و باز کن و کروم رو باز کن"):
+        for phrase in ("یوتیوب و باز نکن", "یوتیوب و باز کن و کروم رو باز کن", "و هنگ رو عوض نکن",
+                       "و هنگ رو عوض کن و ساندکلود رو مکث کن"):
             self.assertNotEqual(speech_decision(phrase, self.planner).route, "allowed")

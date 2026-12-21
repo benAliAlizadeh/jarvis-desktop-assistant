@@ -89,7 +89,7 @@ def colloquial_command(raw):
     raw = re.sub(rf"^({YT})\s*[،,]\s*(ر[وا] باز کن)([.!]?)$", r"\1 \2\3", raw, flags=re.I)
     raw = re.sub(rf"^({YT})و (باز کن)([.!]?)$", r"\1 رو \2\3", raw, flags=re.I)
     raw = re.sub(rf"^({YT})(ر[وا]) (باز کن)([.!]?)$", r"\1 \2 \3\4", raw, flags=re.I)
-    return re.sub(r"^(با هنگ|آ هنگ|اهنگ) (ر[وا] عوض کن)([.!]?)$", r"آهنگ \2\3",
+    return re.sub(r"^(با هنگ|آ هنگ|و هنگ|اهنگ) (ر[وا] عوض کن)([.!]?)$", r"آهنگ \2\3",
                   re.sub(rf"^({YT}) و (باز کن)([.!]?)$", r"\1 رو \2\3", raw, flags=re.I))
 
 
