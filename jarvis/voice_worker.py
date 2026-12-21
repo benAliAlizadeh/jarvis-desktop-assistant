@@ -253,6 +253,15 @@ def heard_subject(text):
     return ""
 
 
+def needs_command_review(text):
+    from .commands import playback_title, search_request, strip_request
+    from .voice_config import protected_speech
+    request = strip_request(text).strip(" .!،,")
+    return bool(request and len(request.split()) <= 6 and not protected_speech(text)
+                and not command_target(request) and not playback_title(request)
+                and not search_request(request, "google"))
+
+
 def command_alternative(decoders, subject):
     """A protected reading or conflicting destinations veto the suggestion."""
     from .voice_config import protected_speech
@@ -311,9 +320,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
     raw = " ".join(seg.text.strip() for seg in segments)
     primary = raw
     weak_detection = uncertain_language or getattr(info, "language_probability", 1) < .45
-    from .voice_config import protected_speech
-    retry = (language == "fa-en" and len(audio) <= 5 * RATE and bool(raw)
-             and not command_target(raw) and not protected_speech(raw))
+    retry = language == "fa-en" and len(audio) <= 5 * RATE and needs_command_review(raw)
     subject = heard_subject(raw) if retry and review_decoders else ""
     imperative = raw.strip(" .!،").endswith((" کن", " کنید"))
     if subject and (weak_detection or imperative) and all(s.no_speech_prob < .55 for s in segments):

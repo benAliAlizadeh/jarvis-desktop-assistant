@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from jarvis.bilingual_asr import BilingualASR
+from jarvis.voice_worker import needs_command_review
 
 try:
     import numpy as np
@@ -34,6 +35,15 @@ class Backend:
 
 class CommandModel(BilingualASR, Backend):
     pass
+
+
+class ReviewScope(unittest.TestCase):
+    def test_named_search_and_playback_keep_the_original_query(self):
+        for text in ("search YouTube for piano", "play rain on YouTube",
+                     "توی یوتیوب باران رو سرچ کن", "توی یوتیوب باران رو پخش کن",
+                     "هی جارویس، یوتیوب رو باز نکن"):
+            with self.subTest(text=text):
+                self.assertFalse(needs_command_review(text))
 
 
 @unittest.skipIf(np is None, "Requires NumPy")
