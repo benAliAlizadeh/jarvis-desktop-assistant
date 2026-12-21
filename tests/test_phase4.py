@@ -274,6 +274,43 @@ class VoiceUI(unittest.TestCase):
         w.launch_audio({"op": "devices"})
         self.assertIsNone(w.audio)
 
+    def test_wake_uses_installed_recognizer_with_an_old_preference(self):
+        self.w.close()
+        self.db.save(voice_model="base")
+        available = {"small", "wake"}
+        with patch.object(cfg, "installed", side_effect=available.__contains__), \
+                patch.object(cfg, "PYTHON", Path(sys.executable)), \
+                patch("jarvis.voice_ui.ask", return_value=True):
+            self.w = w = Window(self.db, scan=False)
+            with patch.object(w, "launch_audio") as launch:
+                w.v_wake.click()
+                launch.assert_called_once()
+                self.assertEqual(launch.call_args.args[0]["op"], "wake")
+                self.assertEqual(launch.call_args.args[0]["model"], "small")
+            self.assertEqual(w.v_model.currentData(), "small")
+            self.assertEqual(self.db.settings()["voice_model"], "base")
+            w.save_voice()
+            self.assertEqual(self.db.settings()["voice_model"], "small")
+
+    def test_recognizer_choices_follow_installed_assets(self):
+        w = self.w
+        available = {"base", "small", "wake"}
+        with patch.object(cfg, "installed", side_effect=available.__contains__), \
+                patch.object(cfg, "PYTHON", Path(sys.executable)):
+            w.voice_info()
+            w.v_model.setCurrentIndex(w.v_model.findData("base"))
+            w.voice_info()
+            self.assertEqual(w.v_model.currentData(), "base")
+            w.v_model.setCurrentIndex(w.v_model.findData("small"))
+            available.remove("small")
+            w.voice_info()
+            self.assertEqual(w.v_model.currentData(), "base")
+            self.assertFalse(w.v_model.model().item(w.v_model.findData("small")).isEnabled())
+            available.remove("base")
+            w.voice_info()
+            self.assertFalse(w.v_wake.isEnabled())
+            self.assertIn("Whisper", w.sound_info.text())
+
     def test_review_is_default(self):
         w = self.w
         with patch.object(w, "submit") as submit:

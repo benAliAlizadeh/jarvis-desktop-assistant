@@ -467,7 +467,7 @@ class Voice(HandsFree):
         self.v_lang = combo([("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
         option(self.v_lang, self.voice_prefs.get("voice_lang", current()))
         self.v_model = combo([("base", "Whisper Base • INT8"), ("small", "Whisper Small • INT8")])
-        option(self.v_model, self.voice_prefs.get("voice_model", "small" if config.installed("small") else "base"))
+        option(self.v_model, self.voice_prefs.get("voice_model", "small"))
         self.v_threshold = QSpinBox()
         self.v_threshold.setRange(20, 90)
         self.v_threshold.setSuffix(" %")
@@ -569,22 +569,31 @@ class Voice(HandsFree):
 
     def voice_info(self):
         self.audio_ready = config.PYTHON.is_file() and not self.demo
-        parts = [name for code, name in (("base", "Base"), ("small", "Small"), ("wake", "Hey Jarvis"),
-                                         ("fa", "Piper FA"), ("en", "Piper EN")) if config.installed(code)]
-        ready = tr("Models", "مدل‌ها") + " • " + " / ".join(parts) if parts else ""
+        parts = {code: name for code, name in (("base", "Base"), ("small", "Small"), ("wake", "Hey Jarvis"),
+                                               ("fa", "Piper FA"), ("en", "Piper EN")) if config.installed(code)}
+        recognizers = [code for code in ("small", "base") if code in parts]
+        for index in range(self.v_model.count()):
+            self.v_model.model().item(index).setEnabled(self.v_model.itemData(index) in recognizers)
+        if recognizers and self.v_model.currentData() not in recognizers:
+            option(self.v_model, recognizers[0])
+        self.v_model.setEnabled(bool(recognizers))
         if self.demo:
             hint = tr("Voice is disabled in demo mode.", "گفتار در حالت نمایشی خاموش است.")
-        elif not self.audio_ready or not parts:
+        elif not self.audio_ready:
             hint = tr("Close Jarvis, run Setup-Voice.bat and reopen. No mic is opened automatically.",
                       "جارویس را ببند، Setup-Voice.bat را اجرا کن و دوباره باز کن. میکروفن خودکار روشن نمی‌شود.")
+        elif not recognizers:
+            hint = tr("To recognize speech, install Whisper Small or Base with Setup-Voice.bat and reopen Jarvis.",
+                      "برای تشخیص گفتار، Whisper Small یا Base را با Setup-Voice.bat نصب کن و جارویس را دوباره باز کن.")
         else:
+            ready = tr("Models", "مدل‌ها") + " • " + " / ".join(parts.values())
             hint = ready + tr("   •   Run Setup-Voice.bat to add more.", "   •   نصب بیشتر با Setup-Voice.bat")
         self.sound_info.setText(hint)
         self.speech_mode.setVisible(self.audio_ready)
         self.replay.setVisible(self.audio_ready)
         for field in (self.v_test, self.mic_test, self.refresh_sound, self.v_replies, self.v_auto):
             field.setEnabled(self.audio_ready)
-        self.v_wake.setEnabled(self.audio_ready and (config.installed("wake") or
+        self.v_wake.setEnabled(self.audio_ready and bool(recognizers) and ("wake" in parts or
                                len(self.patterns) == 3 or len(self.phrase_patterns) == 3))
 
     def populate(self):
