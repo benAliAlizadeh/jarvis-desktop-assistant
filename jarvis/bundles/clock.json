@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "jarvis.clock",
+  "version": "1.0.0",
+  "name": "Clock",
+  "permissions": ["clock.read"],
+  "commands": [
+    {"phrases": ["time", "ساعت", "ساعت چنده"], "action": "time"},
+    {"phrases": ["date", "تاریخ", "تاریخ امروز"], "action": "date"}
+  ]
+}

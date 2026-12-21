@@ -316,6 +316,11 @@ class Planner:
         if not text:
             return Action("info", tr("Enter a command.", "یک دستور بنویس."))
         k = key(text)
+        # Reserve an explicit local namespace, even for missing or disabled commands.
+        # Existing exact shortcuts, apps and routines retain priority.
+        if (k.split(" ", 1)[0] in ("plugin", "افزونه") and k not in self.memory.shortcuts()
+                and k not in self.apps and k not in self.memory.routines()):
+            return Action("plugin", k.partition(" ")[2])
         if k in ("reminders", "show reminders", "یادآورها", "یادآوریها"):
             return Action("inbox", text)
         if reminder_text(text):

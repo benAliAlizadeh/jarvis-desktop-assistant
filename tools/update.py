@@ -79,15 +79,19 @@ def check_commit(root):
     return version
 
 
-def update(root, patch, backup_dir):
+def update(root, patch, backup_dir, *, reverse=False):
     git = shutil.which("git")
     if not git:
         raise RuntimeError("Install Git for Windows (git-scm.com) before applying patches.")
     before, old = verify(root)
     match = re.fullmatch(r"Jarvis-([0-9]+\.[0-9]+\.[0-9]+)-to-([0-9]+\.[0-9]+\.[0-9]+)\.patch",
                          patch.name, re.I)
-    if not match or match[1] != before or match[2] == before:
-        raise ValueError(f"Expected Jarvis-{before}-to-X.Y.Z.patch. Check the installed version.")
+    origin, target = (2, 1) if reverse else (1, 2)
+    if not match or match[origin] != before or match[target] == before:
+        expected = f"X.Y.Z-to-{before}" if reverse else f"{before}-to-X.Y.Z"
+        raise ValueError(f"Expected Jarvis-{expected}.patch. Check the installed version.")
+    if reverse and tuple(map(int, match[target].split("."))) >= tuple(map(int, before.split("."))):
+        raise ValueError("Rollback must target an earlier version.")
     with tempfile.TemporaryDirectory(prefix="jarvis-update-") as temp:
         stage = Path(temp).resolve()
         for name in old:
@@ -96,11 +100,12 @@ def update(root, patch, backup_dir):
             path.write_bytes(normalized(name, (root / name).read_bytes()))
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_CEILING_DIRECTORIES"] = str(stage.parent)
+        direction = ["--reverse"] if reverse else []
         for flags in (["--check"], []):
             subprocess.run([git, "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn",
-                            *flags, str(patch.resolve())], cwd=stage, env=env, check=True)
+                            *direction, *flags, str(patch.resolve())], cwd=stage, env=env, check=True)
         after, new = verify(stage)
-        if after != match[2] or new != {p.relative_to(stage).as_posix()
+        if after != match[target] or new != {p.relative_to(stage).as_posix()
                                        for p in stage.rglob("*") if p.is_file()}:
             raise ValueError("Patched release does not match the target manifest.")
         for name in new:
@@ -144,7 +149,8 @@ def update(root, patch, backup_dir):
                     else:
                         (root / name).unlink(missing_ok=True)
             raise
-        print(f"Updated {before} -> {after}. Run Start.bat.")
+        status = "Rolled back" if reverse else "Updated"
+        print(f"{status} {before} -> {after}. Run Start.bat.")
 
 
 def main():
@@ -157,14 +163,17 @@ def main():
     if sys.argv[1:] == ["--release"]:
         write_manifest(ROOT, tracked_files(ROOT))
         return
-    filename = sys.argv[1] if len(sys.argv) > 1 else ""
+    reverse = sys.argv[1:2] == ["--rollback"]
+    if reverse and (len(sys.argv) != 3 or not sys.argv[2]):
+        raise ValueError("Close Jarvis and specify --rollback followed by the original trusted patch.")
+    filename = sys.argv[2] if reverse else sys.argv[1] if len(sys.argv) > 1 else ""
     if not filename:
         from PySide6.QtWidgets import QApplication, QFileDialog
         app = QApplication([])
         filename = QFileDialog.getOpenFileName(None, "Choose a trusted patch", "", "Patches (*.patch)")[0]
     if filename:
         backups = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "JarvisDesktop" / "backups"
-        update(ROOT, Path(filename), backups)
+        update(ROOT, Path(filename), backups, reverse=reverse)
 
 
 if __name__ == "__main__":

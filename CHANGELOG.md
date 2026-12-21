@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — Plugins and local performance tests
+
+- Added opt-in Clock and Device packs, JSON import, per-permission controls, version checks and an example pack. A command uses the explicit plugin prefix. Link launches always require confirmation.
+- Added an on-demand performance dialog for the idle app, synthetic speech and local model response. Copy an aggregate report without chat, audio or credentials.
+- Added reverse application of a trusted release patch with verification and a source backup. Expanded failure, recovery and offline tests. No dependency changes.
+
+در ۰٫۹٫۰ از بخش «تنظیمات» افزونه‌ها را مدیریت کن و در بخش «ویندوز» عملکرد برنامه را بسنج. افزونه‌ها در شروع خاموش‌اند و آزمون صدا از میکروفن استفاده نمی‌کند. روش برگشت به ۰٫۸٫۰ در [راهنمای به‌روزرسانی](docs/RELEASE.md) آمده است.
+
 ## 0.8.0 — Personalization and dashboard
 
 - Choose an assistant name, reply style, greeting and startup view. The user's name, form of address and installed wake phrase are independent.

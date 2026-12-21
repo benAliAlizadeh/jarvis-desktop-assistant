@@ -6,11 +6,21 @@ Use the same checkout for running Jarvis and publishing changes. The app keeps e
 
 1. Review `git status --short` and save your own source changes first. Close Jarvis, including the tray icon. Place a trusted patch beside **Apply-Patch.bat**. Run **Start.bat** once before the first update to set up Python.
 2. Apply the patch and wait for the success message. The updater verifies both releases and saves the previous source files in the profile's backups folder. It preserves the repository and local profile.
-3. Run **Start.bat**, test the change and review the diff in your usual Git client. Stage the updated project files, including the new Python modules, tests, guide, screenshots and `RELEASE.json`. The 0.7.2 dependencies, voice and vision environments and installed models can be reused. The patch already includes the new manifest.
+3. Run **Start.bat**, test the change and review the diff in your usual Git client. Stage the updated project files, including the new Python modules, tests, guide, screenshots and `RELEASE.json`. The 0.8.0 dependencies, voice and vision environments and installed models can be reused. The patch already includes the new manifest.
 
 ~~~powershell
-.\Apply-Patch.bat .\Jarvis-0.7.2-to-0.8.0.patch
+.\Apply-Patch.bat .\Jarvis-0.8.0-to-0.9.0.patch
 ~~~
+
+## Roll back the 0.9.0 source
+
+Before staging, close Jarvis completely. Use the original trusted patch from this upgrade. The 0.9.0 updater verifies the current release, applies the patch in reverse in a temporary directory and verifies the old manifest. It backs up the current source before installing the old files. Local edits to release files and collisions with local files block the operation.
+
+~~~powershell
+.\.venv\Scripts\python.exe -X utf8 tools\update.py --rollback .\Jarvis-0.8.0-to-0.9.0.patch
+~~~
+
+Check for **Rolled back 0.9.0 -> 0.8.0** before starting. This command leaves the Git index and history unchanged. It does not revert profile data, uninstall dependencies or erase the separate plugin store. Both releases support the same profile schema. When upgrading again, previously granted plugin permissions can still be present. Disable plugins first if you want to revoke permissions.
 
 ## Check the staged changes
 
@@ -37,3 +47,9 @@ The profile schema is unchanged. Install the optional voice environment in the t
 ## Profile migration in 0.3.0
 
 The first normal launch snapshots the v1 database before the transactional upgrade to schema v2. To roll back, exit the app, keep a separate copy of the current profile, restore the older source and replace memory.sqlite3 with the matching pre-upgrade snapshot. Version 0.2.0 cannot read schema v2. Git apply does not back up source files.
+
+## بازگشت از ۰٫۹٫۰ به ۰٫۸٫۰
+
+اگر قصد بازگشت داری، قبل از انتخاب فایل‌ها برای کامیت، جارویس را کامل ببند. دستور بخش Roll back را با همان فایل پچ اصلی و معتبر اجرا کن. ابزار ابتدا نسخه‌ها را بررسی می‌کند و قبل از تغییر فایل‌ها از سورس ۰٫۹٫۰ پشتیبان می‌گیرد. پس از پیام موفقیت، برنامه را اجرا کن. تغییر محلی در فایل‌های نسخه یا تداخل نام فایل مانع بازگشت می‌شود.
+
+این دستور سورس برنامه را برمی‌گرداند و به تاریخچه و فایل‌های انتخاب‌شدهٔ گیت، مدل‌ها و پروفایل کاری ندارد. بانک افزونه‌ها حفظ می‌شود و با ارتقای مجدد امکان فعال بودن دسترسی‌های قبلی وجود دارد. اگر می‌خواهی مجوزها لغو شوند، پیش از بازگشت افزونه‌ها را غیرفعال کن.

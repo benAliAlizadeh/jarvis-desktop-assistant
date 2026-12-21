@@ -21,6 +21,7 @@ from .orb import Orb
 from . import personal
 from .personal_ui import Personalization
 from .dashboard import Dashboard
+from .plugin_ui import PluginSettings
 
 
 from .widgets import label, button, line, row, combo, ask
@@ -41,7 +42,7 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalization):
+class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalization, PluginSettings):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
@@ -197,6 +198,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                            button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None,
                            self.suggest_btn, self.note_btn, self.summary_btn))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
+        self.benchmark = None
         self.vision_dialog = None
         self.vision_btn = button(tr("Vision", "بینایی"), self.open_vision, "alert")
         self.vision_btn.setEnabled(not self.demo)
@@ -219,6 +221,24 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.later_wake.stop()
         return True
 
+    def open_performance(self):
+        if self.ai.operation or self.worker and self.worker.isRunning():
+            self.status.setText(tr("Finish indexing or the current model request first.", "صبر کن تا اسکن یا درخواست مدل تمام شود."))
+            return
+        if self.benchmark is not None or not self.workspace_ready():
+            return
+        from .performance_ui import PerformanceDialog
+        try:
+            self.benchmark = PerformanceDialog(self)
+            self.benchmark.exec()
+        finally:
+            if self.benchmark is not None:
+                self.benchmark.stop()
+                self.benchmark.deleteLater()
+                self.benchmark = None
+            if not self.exiting:
+                self.maybe_resume()
+
     def open_vision(self):
         if not self.workspace_ready():
             return
@@ -234,7 +254,9 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             self.maybe_resume()
 
     def emergency_stop(self):
-        if self.vision_dialog is not None:
+        if self.benchmark is not None:
+            self.benchmark.stop()
+        elif self.vision_dialog is not None:
             self.vision_dialog.stop()
         elif self.online_dialog is not None:
             self.online_dialog.stop()
@@ -477,8 +499,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             page.addWidget(field)
             page.addWidget(label(hint, "tiny"))
         page.addStretch()
+        self.performance_btn = button(tr("Performance", "آزمون عملکرد"), self.open_performance, "alert")
+        self.performance_btn.setEnabled(not self.demo)
         page.addLayout(row(button(tr("Save permissions", "ذخیرهٔ دسترسی‌ها"), self.save_system, "primary"), None,
-                           button(tr("System status", "وضعیت سیستم"), self.show_stats)))
+                           self.performance_btn, button(tr("System status", "وضعیت سیستم"), self.show_stats)))
         self.hotkeys = desktop.Hotkeys(self.show_main, self.emergency_stop)
         if self.native:
             QApplication.instance().installNativeEventFilter(self.hotkeys)
@@ -603,10 +627,16 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         page.addWidget(self.confirm)
         page.addStretch()
         self.personal_settings(prefs)
+        self.plugin_settings()
+        self.settings_save = button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary")
+        self.settings_tabs.currentChanged.connect(self.settings_selected)
         self.prefs_message = label("", "tiny")
         self.prefs_message.setWordWrap(True)
-        shell.addLayout(row(button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary"),
-                            self.prefs_message, None))
+        shell.addLayout(row(self.settings_save, self.prefs_message, None))
+
+    def settings_selected(self, index):
+        self.settings_save.setVisible(index != 3)
+        self.prefs_message.setVisible(index != 3)
 
     def save_prefs(self):
         extra = {**self.persona_draft(), **self.ring_draft()}
@@ -781,6 +811,9 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "plugin":
+            self.run_plugin(action.label)
+            return
         if action.kind == "proposal":
             self.offer(action.label, self.entry.text().strip(), self.voice_turn)
             return
@@ -903,6 +936,8 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.exiting = True
         self.state_timer.stop()
         self.screen_timer.stop()
+        if self.benchmark is not None:
+            self.benchmark.reject()
         if self.vision_dialog is not None:
             self.vision_dialog.shutdown()
             self.vision_dialog.reject()
@@ -928,6 +963,11 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
 
 
 def configure(app):
+    # Changing the global style repolishes every existing Qt widget, including
+    # closed windows awaiting disposal when several tests share one application.
+    if app.property("jarvisThemeApplied"):
+        return
     app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI" if os.name == "nt" else "DejaVu Sans"))
     app.setStyleSheet(Path(__file__).with_name("theme.qss").read_text(encoding="utf-8"))
+    app.setProperty("jarvisThemeApplied", True)

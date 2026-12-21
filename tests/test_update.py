@@ -2,6 +2,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 from tools.update import check_commit, tracked_files, update, verify, write_manifest
@@ -48,6 +49,55 @@ class Update(unittest.TestCase):
             self.assertEqual(archive.read("VERSION"), b"0.1.0\n")
         with self.assertRaises(ValueError):
             update(self.src, self.patch, self.backup)
+
+    def test_reverse_original_patch_with_backup_and_reapply(self):
+        original = (self.src / "RELEASE.json").read_bytes()
+        update(self.src, self.patch, self.backup)
+        update(self.src, self.patch, self.backup, reverse=True)
+        self.assertEqual(verify(self.src)[0], "0.1.0")
+        self.assertEqual((self.src / "RELEASE.json").read_bytes(), original)
+        self.assertFalse((self.src / "new.py").exists())
+        self.assertEqual((self.src / "a.bat").read_bytes(), b"echo old\r\n")
+        self.assertEqual((self.src / "personal.txt").read_bytes(), b"preserve")
+        with zipfile.ZipFile(next(self.backup.glob("Jarvis-0.2.0-*.zip"))) as archive:
+            self.assertEqual(archive.read("new.py"), b"# added\n")
+            self.assertNotIn("personal.txt", archive.namelist())
+        with self.assertRaises(ValueError):
+            update(self.src, self.patch, self.backup, reverse=True)
+        update(self.src, self.patch, self.backup)
+        self.assertEqual(verify(self.src)[0], "0.2.0")
+
+    def test_rollback_refuses_local_edits_and_conflicts(self):
+        update(self.src, self.patch, self.backup)
+        (self.src / "a.py").write_bytes(b"local")
+        with self.assertRaisesRegex(ValueError, "replace a local"):
+            update(self.src, self.patch, self.backup, reverse=True)
+        self.assertEqual((self.src / "a.py").read_bytes(), b"local")
+        (self.src / "new.py").write_bytes(b"custom")
+        with self.assertRaisesRegex(ValueError, "local edits"):
+            update(self.src, self.patch, self.backup, reverse=True)
+        self.assertEqual((self.src / "new.py").read_bytes(), b"custom")
+
+    def test_write_failure_recovers_deleted_changed_and_new_files(self):
+        def snapshot():
+            return {f.name: f.read_bytes() for f in self.src.iterdir()}
+        for reverse in (False, True):
+            before = snapshot()
+            import os
+            replace = os.replace
+
+            def fail_last(src, dest):
+                if Path(dest).name == "RELEASE.json":
+                    raise OSError("simulated failure")
+                replace(src, dest)
+
+            with patch("tools.update.os.replace", side_effect=fail_last):
+                with self.assertRaisesRegex(OSError, "simulated failure"):
+                    update(self.src, self.patch, self.backup, reverse=reverse)
+            self.assertEqual(snapshot(), before)
+            verify(self.src)
+            if not reverse:
+                update(self.src, self.patch, self.backup)
 
     def test_refuse_local_edits(self):
         (self.src/"a.py").write_bytes(b"# custom\n")

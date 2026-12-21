@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "example.reading",
+  "version": "1.0.0",
+  "name": "Reading",
+  "permissions": ["browser.open", "text.show"],
+  "commands": [
+    {"phrases": ["python docs", "راهنمای پایتون"], "action": "link", "value": "https://docs.python.org/3/"},
+    {"phrases": ["take a break"], "action": "text", "value": "Time for a short break."},
+    {"phrases": ["استراحت"], "action": "text", "value": "وقت یک استراحت کوتاهه."}
+  ]
+}

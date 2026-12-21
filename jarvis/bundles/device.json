@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "jarvis.device",
+  "version": "1.0.0",
+  "name": "Device",
+  "permissions": ["battery.read", "memory.read"],
+  "commands": [
+    {"phrases": ["battery", "باتری", "شارژ باتری"], "action": "battery"},
+    {"phrases": ["free memory", "رم آزاد"], "action": "memory"}
+  ]
+}

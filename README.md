@@ -2,11 +2,11 @@
 
 **A Windows desktop assistant with offline voice commands, reminders, notes and routines.** Type or speak a short English or Persian command to launch an app, find a video or draft a reminder. Your profile stays in SQLite on your computer.
 
-[Quick start](#quick-start) · [Local voice](docs/VOICE.md) · [Vision](docs/VISION.md) · [Online AI](docs/ONLINE.md) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
+[Quick start](#quick-start) · [Plugins](docs/PLUGINS.md) · [Performance](docs/PERFORMANCE.md) · [Local voice](docs/VOICE.md) · [Vision](docs/VISION.md) · [Online AI](docs/ONLINE.md) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.8.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.9.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
@@ -42,6 +42,12 @@ Open **Dashboard** to see the microphone, model and reminder status. Choose **Se
 **Sleep** pauses commands and voice while keeping reminders active. **Hide** keeps Jarvis running in the tray with the current voice permissions. Read the [personalization guide](docs/PERSONALIZATION.md) to adjust the ring and compare resource use.
 
 ![Dashboard with a greeting and links to reminders, shortcuts and routines](docs/dashboard.png)
+
+## Plugins and performance
+
+In **Settings → Plugins**, select **Device**, check **Battery status** and choose **Apply access**. Confirm, then type **plugin battery** in Assistant and press Enter. Plugins start disabled. You can also [import a command pack](docs/PLUGINS.md) without installing more Python packages.
+
+Open **Windows → Performance** to [measure the app on your PC](docs/PERFORMANCE.md). The idle test works without voice or a local model. The optional voice test uses synthetic audio and the optional model test uses a fixed prompt. Results stay in the dialog until you copy them or close it.
 
 ## Local voice
 
@@ -149,17 +155,17 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.7.2
+## Upgrade from 0.8.0
 
-Exit Jarvis first. From a clean 0.7.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.8.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.7.2-to-0.8.0.patch
-git apply Jarvis-0.7.2-to-0.8.0.patch
+git apply --check Jarvis-0.8.0-to-0.9.0.patch
+git apply Jarvis-0.8.0-to-0.9.0.patch
 .\Start.bat
 ~~~
 
-Alternatively use **Apply-Patch.bat** with the same patch once. The updater checks the patch and backs up the old source. Your Git index stays unchanged. Apply only trusted patches. The profile schema is unchanged. If a voice download was interrupted, repeat **Setup-Voice.bat** with the same choices before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
+Alternatively use **Apply-Patch.bat** with the same patch once. The updater checks the patch and backs up the old source. Your Git index stays unchanged. Apply only trusted patches. The profile schema is unchanged. Plugin grants are local to the Windows user and stored alongside the profile in plugins.sqlite3. If a voice download was interrupted, repeat **Setup-Voice.bat** with the same choices before starting Jarvis. [Upgrade and release notes](docs/RELEASE.md)
 
 **Using Git?** You can commit the patched checkout directly. After staging the changes, optionally run `python tools/update.py --check-commit` to compare the staged files with the release.
 
@@ -171,6 +177,6 @@ Alternatively use **Apply-Patch.bat** with the same patch once. The updater chec
 
 برای فرمان صوتی، برنامه را ببند و Setup-Voice.bat را اجرا کن. پس از نصب، زبان گفتار را در «صدا» روی فارسی بگذار و در صفحهٔ دستیار F8 را نگه دار.
 
-[راهنمای کامل فارسی](README.fa.md) · [هوش آنلاین اختیاری](docs/ONLINE.md) · [بینایی](docs/VISION.md) · [نصب و تنظیم صدا](docs/VOICE.md)
+[راهنمای کامل فارسی](README.fa.md) · [افزونه‌ها](docs/PLUGINS.md) · [آزمون عملکرد](docs/PERFORMANCE.md) · [هوش آنلاین اختیاری](docs/ONLINE.md) · [بینایی](docs/VISION.md) · [نصب و تنظیم صدا](docs/VOICE.md)
 
 This independent project has no selected project license yet. Third-party dependencies retain their own licenses.
