@@ -83,14 +83,14 @@ Close Jarvis before installing. Existing verified models will be reused.
 4  Option 1 + Hey Jarvis wake detection
 5  All features
 Q  Cancel
-Model sizes: Whisper Base ~148 MB, Small ~486 MB or Medium ~1.53 GB, Piper ~63 MB per voice, wake ~4 MB.
+Model sizes: Whisper Base ~148 MB, Small ~486 MB, Medium ~1.53 GB or Large-v3-Turbo ~1.62 GB, Piper ~63 MB per voice, wake ~4 MB.
 Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
     choice = input("Choose 1-5: ").strip()
     if choice not in ("1", "2", "3", "4", "5"):
         print("Cancelled.")
         return
-    size = input("Whisper: 1 Base (lighter), 2 Small, 3 Medium (larger, slower on CPU) [2]: ").strip()
-    sizes = {"1": "base", "2": "small", "3": "medium", "": "small"}
+    size = input("Whisper: 1 Base (lighter), 2 Small, 3 Medium or 4 Large-v3-Turbo (more memory) [2]: ").strip()
+    sizes = {"1": "base", "2": "small", "3": "medium", "4": "large-v3-turbo", "": "small"}
     if size not in sizes:
         print("Unknown model. Cancelled.")
         return
