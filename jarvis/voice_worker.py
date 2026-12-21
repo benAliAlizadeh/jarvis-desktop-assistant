@@ -277,15 +277,25 @@ def load_asr(folder, model_name):
 
 
 def command_target(text):
-    from .commands import key, open_name, SERVICES
+    from .commands import key, open_name, strip_request, playback_title, search_request, DIRECT_COMMANDS, SERVICES
     from .media_commands import transport
     from .voice_config import colloquial_command, protected_speech
     text = colloquial_command(text.strip(" .!،,"))
     if protected_speech(text):
         return None
+    text = strip_request(text)
     media = transport(text)
     if media:
         return media
+    for kind, phrases in DIRECT_COMMANDS.items():
+        if kind in ("up", "down", "mute", "status") and key(text) in phrases:
+            return ("system", kind)
+    title = playback_title(text)
+    if title:
+        return ("youtube_play", title)
+    search = search_request(text, "google")
+    if search and search.kind == "search":
+        return ("search", search.target)
     name = key(open_name(text))
     if name != key(text):
         for labels, _, aliases in SERVICES:
@@ -305,12 +315,10 @@ def heard_subject(text):
 
 
 def needs_command_review(text):
-    from .commands import playback_title, search_request, strip_request
+    from .commands import strip_request
     from .voice_config import protected_speech
     request = strip_request(text).strip(" .!،,")
-    return bool(request and len(request.split()) <= 6 and not protected_speech(text)
-                and not command_target(request) and not playback_title(request)
-                and not search_request(request, "google"))
+    return bool(request and len(request.split()) <= 6 and not protected_speech(text) and not command_target(request))
 
 
 def command_alternative(decoders, subject):
@@ -327,12 +335,15 @@ def command_alternative(decoders, subject):
             return None, True
         dest = command_target(text)
         if dest:
-            matches = (dest == ("open", subject) or dest[0] == "active" and subject == "music" or
-                       dest[0] == "soundcloud" and subject == "SoundCloud")
-            if not matches:
+            if not matches_subject(dest, subject):
                 return None, True
             choices.setdefault(dest, (parts, text, lang))
     return (next(iter(choices.values())), False) if len(choices) == 1 else (None, bool(choices))
+
+
+def matches_subject(dest, subject):
+    return (dest == ("open", subject) or dest[0] == "active" and subject == "music" or
+            dest[0] == "soundcloud" and subject == "SoundCloud")
 
 
 def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
@@ -370,6 +381,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
     segments = list(segments)
     raw = " ".join(seg.text.strip() for seg in segments)
     primary = raw
+    aligned_reading = False
     weak_detection = uncertain_language or getattr(info, "language_probability", 1) < .45
     retry = language == "fa-en" and len(audio) <= 5 * RATE and needs_command_review(raw)
     subject = heard_subject(raw) if retry and review_decoders else ""
@@ -378,6 +390,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
         choice, veto = command_alternative(review_decoders, subject)
         if choice:
             segments, raw, selected = choice
+            aligned_reading = True
             uncertain_language = True
             if timing is not None:
                 timing["language"] = selected
@@ -396,14 +409,33 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
             candidates, _ = second.transcribe(waveform, language=other, hotwords=hint, **options)
             candidates = list(candidates)
             alternate = " ".join(seg.text.strip() for seg in candidates)
-            if (command_target(alternate) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
+            dest = command_target(alternate)
+            if (dest and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
                     and seg.compression_ratio <= 2.4 for seg in candidates)):
+                if matches_subject(dest, heard_subject(primary)):
+                    # A vocabulary hint alone can turn the name of a service into
+                    # an imperative. Check the same audio again without that hint.
+                    unprompted, _ = second.transcribe(waveform, language=other, **options)
+                    unprompted = list(unprompted)
+                    aligned_reading = (command_target(" ".join(seg.text.strip() for seg in unprompted)) == dest
+                                       and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -.85 and
+                                               seg.compression_ratio <= 2.4 for seg in unprompted))
                 segments, raw, selected = candidates, alternate, other
                 uncertain_language = True
                 if timing is not None:
                     timing["language"] = other
         except (OSError, RuntimeError, ValueError):
             pass  # A missing or unusable secondary model leaves the primary transcript intact.
+    # Language ID alone is weak evidence on a short bilingual utterance. A
+    # complete primary command, or a clear imperative about the same subject
+    # as the first reading, can continue to the normal desktop action policy.
+    if uncertain_language and segments:
+        dest = command_target(raw)
+        clean_audio = all(seg.no_speech_prob < .4 and seg.avg_logprob >= -.85
+                          and seg.compression_ratio <= 2.4 for seg in segments)
+        if dest and clean_audio and len(raw.split()) >= 2:
+            if raw == primary or aligned_reading:
+                uncertain_language = False
     if audit is not None:
         audit["raw"] = raw[:500]
         if raw != primary:
@@ -624,7 +656,8 @@ def capture(job, stopped, emit=send):
         return
     if result:
         if len(result) <= 500:
-            emit("result", text=result, timing=timing)
+            emit("result", text=result, timing=timing,
+                 **({"first_pass": audit["first_pass"]} if audit and audit.get("first_pass") and job["op"] != "wake" else {}))
         else:
             emit("silence", signal="incomplete", timing=timing)
     else:

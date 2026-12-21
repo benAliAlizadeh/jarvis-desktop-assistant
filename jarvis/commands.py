@@ -103,6 +103,15 @@ PERSONAL_COMMANDS = (
 )
 
 
+DIRECT_COMMANDS = {
+    "status": ("وضعیت سیستم", "وضعیت سیستم چطوره", "مصرف رم", "system status"),
+    "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "turn up the volume", "turn the volume up", "volume up"),
+    "down": ("صدا رو کم کن", "صدا را کم کن", "turn down the volume", "turn the volume down", "volume down"),
+    "mute": ("قطع و وصل صدا", "تغییر وضعیت صدا", "toggle mute"),
+    "shutdown": ("سیستم رو خاموش کن", "کامپیوتر رو خاموش کن", "shutdown computer"),
+}
+
+
 def device_action(text):
     media = transport(text)
     if media:
@@ -396,14 +405,7 @@ class Planner:
             return Action("inbox", text)
         if reminder_text(text):
             return Action("reminder", text)
-        direct = {
-            "status": ("وضعیت سیستم", "وضعیت سیستم چطوره", "مصرف رم", "system status"),
-            "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "turn up the volume", "turn the volume up", "volume up"),
-            "down": ("صدا رو کم کن", "صدا را کم کن", "turn down the volume", "turn the volume down", "volume down"),
-            "mute": ("قطع و وصل صدا", "تغییر وضعیت صدا", "toggle mute"),
-            "shutdown": ("سیستم رو خاموش کن", "کامپیوتر رو خاموش کن", "shutdown computer"),
-        }
-        for op, phrases in direct.items():
+        for op, phrases in DIRECT_COMMANDS.items():
             if k in phrases:
                 return Action(op, tr(phrases[-1], phrases[0]))
         close = re.fullmatch(r"(.+?)(?: رو| را)? ببند", k) or re.fullmatch(r"close (.+)", k)

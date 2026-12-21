@@ -493,7 +493,7 @@ class SpeechPolicy(unittest.TestCase):
 
 @unittest.skipIf(np is None, "Signal tests require NumPy")
 class Signals(unittest.TestCase):
-    def test_same_window_second_reading_needs_review(self):
+    def test_clear_bilingual_imperative_with_matching_subject_can_run(self):
         from types import SimpleNamespace
         def segments(text):
             return [SimpleNamespace(text=text, no_speech_prob=.02, avg_logprob=-.25, compression_ratio=1)]
@@ -507,15 +507,16 @@ class Signals(unittest.TestCase):
             result = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",
                                       strict=True, audit=audit, timing=timing)
         load.assert_called_once()
-        self.assertEqual(result, "")
-        self.assertEqual((audit["review_command"], audit["first_pass"], timing["language"]), (True, "YouTube example.", "fa"))
+        self.assertEqual(result, "یوتیوب، رو باز کن")
+        self.assertEqual((audit["first_pass"], timing["language"]), ("YouTube example.", "fa"))
+        self.assertNotIn("review_command", audit)
         self.assertEqual(worker.command_target(audit["raw"]), ("open", "YouTube"))
         audit.clear()
         with patch.object(worker, "load_asr", return_value=model):
             manual = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",
                                       audit=audit)
         self.assertEqual(worker.command_target(manual), ("open", "YouTube"))
-        self.assertTrue(audit["review_command"])
+        self.assertNotIn("review_command", audit)
 
     def test_disagreement_or_negation_vetoes_a_suggestion(self):
         from types import SimpleNamespace
@@ -551,7 +552,7 @@ class Signals(unittest.TestCase):
         first, second = Mock(), Mock()
         first.transcribe.side_effect = [([], SimpleNamespace(language="ru", all_language_probs=[("en", .2), ("fa", .08)])),
                                       (segment("YouTube was gone."), None)]
-        second.transcribe.return_value = (segment("YouTube باز کن."), None)
+        second.transcribe.side_effect = [(segment("YouTube باز کن."), None), (segment("YouTube."), None)]
         with patch.object(worker, "load_asr", side_effect=[first, second]), patch.object(worker, "installed", return_value=True):
             audit, timing = {}, {}
             result = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",

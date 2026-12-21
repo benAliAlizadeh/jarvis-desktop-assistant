@@ -9,8 +9,7 @@ output. The worker processes one utterance at a time.
 from dataclasses import replace
 
 
-# Include opposing verbs. A vocabulary-assisted transcript only proposes an
-# action for review, even when automatic hands-free execution is enabled.
+# Include opposing verbs so a negative or conflicting reading can veto a command.
 COMMAND_WORDS = {
     "fa": "یوتیوب، ساندکلود، باز کن، باز نکن، ببند، نبند، پخش کن، مکث کن، بعدی، قبلی",
     "en": "YouTube, SoundCloud, open, close, don't open, play, pause, previous, next",
