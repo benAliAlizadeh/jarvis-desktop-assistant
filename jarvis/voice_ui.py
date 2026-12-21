@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import ROOT, voice_config as config
+from .audio_duck import PlaybackDucker
 from .language import current, tr
 from .widgets import ask, button, combo, label, row
 from .chat import chat_body
@@ -116,6 +117,10 @@ class HandsFree:
         self.grants = stored_list("voice_grants")
         self.official = QCheckBox(tr("Always use the official YouTube website for voice", "برای فرمان صوتی همیشه وب رسمی یوتیوب را باز کن"))
         self.official.setChecked(prefs.get("voice_official", "yes") == "yes")
+        self.playback_ducker = PlaybackDucker()
+        self.duck_audio = QCheckBox(tr("Lower playback while listening to a wake command",
+                                       "کم کردن صدای موسیقی و ویدیو هنگام شنیدن فرمان"))
+        self.duck_audio.setChecked(prefs.get("voice_duck", "yes") == "yes")
         self.show_heard = QCheckBox(tr("Briefly show what Jarvis heard", "متنی را که جارویس شنیده چند ثانیه نشان بده"))
         self.show_heard.setChecked(prefs.get("voice_captions") == "yes")
         self.heard_label = QLabel(self.mini, Qt.ToolTip | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
@@ -132,6 +137,7 @@ class HandsFree:
                                            "مجوزهای فعلی شنیدن و اجرا را هنگام شروع جارویس بازیابی کن"))
         self.remember_voice.setChecked(prefs.get("voice_remember") == "yes")
         page.addWidget(self.v_wake)
+        page.addWidget(self.duck_audio)
         page.addWidget(self.v_auto)
         threshold = QFormLayout()
         threshold.addRow(tr("Wake threshold", "آستانهٔ بیدارباش"), self.v_threshold)
@@ -146,7 +152,7 @@ class HandsFree:
                            button(tr("Revoke", "لغو مجوز"), self.revoke_target)))
         self.refresh_voice_targets()
         self.remember_voice.clicked.connect(self.persist_voice)
-        for box, name in ((self.official, "voice_official"), (self.show_heard, "voice_captions"),
+        for box, name in ((self.official, "voice_official"), (self.duck_audio, "voice_duck"), (self.show_heard, "voice_captions"),
                           (self.allow_questions, "voice_questions")):
             box.clicked.connect(lambda enabled, k=name: self.save_voice_choice(k, enabled))
         page.addStretch()
@@ -1047,6 +1053,11 @@ class Voice(HandsFree):
             event = data.get("event")
             if self.op == "wake" and data.get("turn") != self.voice_serial:
                 continue
+            if self.op == "wake":
+                if event == "listening" and self.duck_audio.isChecked():
+                    self.playback_ducker.begin(config.PYTHON)
+                elif event in ("decoding", "silence", "result", "error", "parked"):
+                    self.playback_ducker.end()
             if event == "parked" and self.op == "wake":
                 self.parked = worker
                 self.finish_audio(0)
@@ -1095,6 +1106,7 @@ class Voice(HandsFree):
             self.parked = None
 
     def finish_audio(self, code):
+        self.playback_ducker.end()
         self.deadline.stop()
         op, context = self.op, self.turn_context
         self.audio = None
@@ -1180,6 +1192,7 @@ class Voice(HandsFree):
                 self.set_phase("idle")
 
     def abort_job(self):
+        self.playback_ducker.end()
         self.review_clock.stop()
         self.review_action.setVisible(False)
         self.pending_review = None
@@ -1227,5 +1240,6 @@ class Voice(HandsFree):
 
     def close_voice(self):
         self.closing_audio = True
+        self.playback_ducker.close()
         QApplication.instance().removeEventFilter(self)
         self.mute_audio()

@@ -30,6 +30,7 @@ class Background(unittest.TestCase):
         self.db = Memory(":memory:")
         self.addCleanup(self.db.close)
         self.w = Window(self.db, scan=False)
+        self.w.playback_ducker = Mock()
         self.addCleanup(self.w.close)
         self.w.audio_ready = True
         self.w.v_wake.setChecked(True)
@@ -66,6 +67,24 @@ class Background(unittest.TestCase):
                         self.assertEqual(w.pages.currentIndex(), 2)
                 w.abort_job()
                 w.entry.clear()
+
+    def test_duck_only_for_live_wake_capture_and_release_before_dispatch(self):
+        w = self.w
+        self.assertTrue(w.duck_audio.isChecked())
+        w.start_listen(True)
+        self.event("armed")
+        w.playback_ducker.begin.assert_not_called()
+        self.event("listening")
+        w.playback_ducker.begin.assert_called_once_with(config.PYTHON)
+        self.event("decoding")
+        w.playback_ducker.end.assert_called_once()
+        self.dispatch.assert_not_called()
+        w.abort_job()
+        w.playback_ducker.reset_mock()
+        w.duck_audio.setChecked(False)
+        w.start_listen(True)
+        self.event("listening")
+        w.playback_ducker.begin.assert_not_called()
 
     def test_exactly_once_warm_turns_keep_draft_and_destination(self):
         w = self.w
@@ -756,6 +775,7 @@ class WhisperModel:
         self.enterContext(patch.object(config, "installed", return_value=True))
         w = Window(db, scan=False)
         self.addCleanup(w.close)
+        w.playback_ducker = Mock()
         w.v_lang.setCurrentIndex(w.v_lang.findData("fa"))
         w.show_mini()
         w.v_wake.setChecked(True)
