@@ -3,6 +3,7 @@ from .language import tr
 from .personal import welcome, assistant
 from .schedule import reminder_text
 from .intents import local_intent
+from .media_commands import transport, media_label
 import difflib
 import re
 import unicodedata
@@ -22,6 +23,7 @@ SERVICES = (
     (("YouTube", "You Tube"), "https://www.youtube.com/", "یوتیوب|یو تیوب|یوتوب|یو توب"),
     (("Telegram Desktop", "Telegram"), "https://web.telegram.org/", "تلگرام"),
     (("WhatsApp",), "https://web.whatsapp.com/", "واتساپ|واتس اپ"),
+    (("SoundCloud", "Sound Cloud"), "https://soundcloud.com/", "ساندکلود|ساند کلود|ساندکلاود|سان کلود|ساوندکلاود"),
     (("Spotify",), "https://open.spotify.com/", "اسپاتیفای|اسپاتی فای"),
     (("Gmail",), "https://mail.google.com/", "جیمیل|جی میل"),
     (("Google",), "https://www.google.com/", "گوگل"),
@@ -106,7 +108,7 @@ def strip_request(text, prefs=None):
         prefix = re.escape(clean(prefs["assistant_name"]))
         if prefix:
             text = re.sub(r"^" + prefix + r"\s*[,،]\s*", "", clean(text), count=1, flags=re.I)
-    text = re.sub(r"^(?:جارویس|جرویس|(?:hey )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
+    text = re.sub(r"^(?:(?:هی )?جارویس|جرویس|(?:hey )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
     return re.sub(r"^(?:لطفا|میشه|please)\s+", "", text, flags=re.I).strip()
 
 
@@ -376,6 +378,9 @@ class Planner:
             return Action("teach", *pair)
         if key(text) in self.memory.shortcuts() or key(text) in self.apps:
             return self.resolve(text)
+        media = transport(k)
+        if media:
+            return Action("media", media_label(*media), ":".join(media))
         intent = local_intent(spoken_words(text))
         if intent:
             return Action("proposal", intent)

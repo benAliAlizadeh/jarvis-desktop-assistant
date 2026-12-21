@@ -127,3 +127,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 نام‌های فنی مدل‌های Piper در فهرست منابع، شناسهٔ صدای مصنوعی هستند. نام و نحوهٔ خطاب کاربر را در «تنظیمات» وارد کن.
 
 اگر صدایی دریافت نشد دسترسی میکروفن برنامه‌های دسکتاپ ویندوز را بررسی کن. «پیش‌فرض سیستم» را امتحان کن. برای حذف کامل بخش صوتی پس از بستن برنامه فقط پوشهٔ `.venv-voice` پروژه و `%LOCALAPPDATA%\JarvisDesktop\voice-models` را پاک کن. فایل بانک اطلاعاتی را نگه دار.
+
+## Music controls
+
+Say “pause the music”, “previous track”, “آهنگ رو عوض کن” or “نام آهنگ فعلی”. Windows routes these commands to the current media session. To address the installed SoundCloud player, say “pause SoundCloud”, “resume SoundCloud”, “next track on SoundCloud” or “ساندکلود رو پاز کن”. Start a track in that app once so it registers a media session. A named request only uses a session registered to SoundCloud. Support for skipping depends on the player and queue.

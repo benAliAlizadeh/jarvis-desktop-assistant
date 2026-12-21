@@ -42,11 +42,15 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalization, PluginSettings):
+from .media_ui import MediaControl
+
+
+class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard, Personalization, PluginSettings):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
         self.asleep = self.exiting = self.transient_mode = False
+        self.media_job = None
         self.demo = demo
         self.native = os.name == "nt" and not demo and scan
         self.planner = Planner(memory)
@@ -459,7 +463,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.say(reason)
 
     def stop_current(self):
-        if self.question:
+        if self.media_job:
+            self.cancel_media()
+            self.maybe_resume()
+        elif self.question:
             self.cancel_chat()
         elif self.proposal:
             self.dismiss_proposal()
@@ -897,6 +904,13 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "media":
+            if self.media_job:
+                return
+            if self.memory.settings()["confirm"] != "yes" or ask(self, tr("Media control", "کنترل پخش"), action.label):
+                self.entry.clear()
+                self.start_media(action, self.voice_turn)
+            return
         if action.kind == "plugin":
             self.run_plugin(action.label)
             return

@@ -326,7 +326,7 @@ class HandsFree:
                     grants=tuple(map(tuple, self.grants)))
 
     def voice_busy(self):
-        return bool(self.active or self.question or self.proposal or self.ai.operation or self.vision_dialog or
+        return bool(self.media_job or self.active or self.question or self.proposal or self.ai.operation or self.vision_dialog or
                     self.online_dialog or self.benchmark or QApplication.activeModalWidget() or
                     (self.worker and self.worker.isRunning()))
 
@@ -356,6 +356,7 @@ class HandsFree:
         self.sync_state()
 
     def invalidate_voice(self):
+        self.cancel_media()
         self.clear_caption()
         if self.background_chat is not None:
             self.cancel_chat()
@@ -415,7 +416,7 @@ class HandsFree:
         elif decision.route in ("allowed", "confirm", "review"):
             self.pending_review = (context, decision)
             title = tr("Review in Jarvis", "بازبینی در جارویس") if decision.route == "review" else tr("Allow once", "یک بار اجازه بده")
-            destination = decision.action.label if decision.action.kind == "search" else decision.action.target or decision.action.label
+            destination = decision.action.label if decision.action.kind in ("search", "media") else decision.action.target or decision.action.label
             self.review_action.setText(title + " • " + destination[:100])
             self.review_action.setVisible(True)
             self.review_clock.start()
@@ -426,6 +427,9 @@ class HandsFree:
     def run_spoken(self, decision, browser, timing=None):
         action = decision.action
         self.set_phase("idle")
+        if action.kind == "media":
+            self.start_media(action, spoken=True)
+            return
         if action.kind == "status":
             from .desktop import stats
             message = stats()
@@ -1159,6 +1163,7 @@ class Voice(HandsFree):
         self.op = ""
 
     def mute_audio(self):
+        self.cancel_media()
         self.clear_caption()
         self.passive_answer = ""
         self.diagnostic.clear()

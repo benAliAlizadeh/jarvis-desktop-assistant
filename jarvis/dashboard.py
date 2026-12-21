@@ -133,7 +133,7 @@ class Dashboard:
             state = "running"
         elif self.phase in ("loading", "devices", "synthesis", "decoding") or self.question or self.ai.operation:
             state = "thinking"
-        elif self.active:
+        elif self.active or self.media_job:
             state = "running"
         elif self.state_timer.isActive():
             state = self.flash_state
@@ -156,7 +156,7 @@ class Dashboard:
                     self.place_ring()
                     self.mini.show()
             elif self.mini.isVisible():
-                busy = (self.phase in ("decoding", "speaking", "synthesis") or self.pending_review
+                busy = (self.media_job or self.phase in ("decoding", "speaking", "synthesis") or self.pending_review
                         or self.background_chat is not None or self.caption_clock.isActive())
                 if busy:
                     self.ring_rest.stop()
