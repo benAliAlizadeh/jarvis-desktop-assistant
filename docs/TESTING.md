@@ -155,3 +155,17 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 2. Grant only Battery status to Device. Check that the memory command is blocked, disable the plugin and try both commands. Restart and verify the result. Use the [example pack](example-plugin.json) to cancel a link and verify no browser window opens.
 3. Run each [performance test](PERFORMANCE.md) separately and repeat with Run all. Stop early during synthesis and during a local request. Test with no battery, with a charger and on battery where available. Close the dialog and verify F8, local chat and routine cancellation.
 4. Use the [rollback command](RELEASE.md) with the same trusted patch, verify the 0.8.0 release and compare the Git status and local data. Apply the patch again. Ensure profile data and plugin choices persist. Confirm that a changed source file blocks rollback without losing the edit.
+
+## Bilingual voice and media
+
+1. In Voice → Microphone choose Persian and English. Under local recognition diagnostics alternate «یوتیوب رو باز کن» and “pause SoundCloud”. Check the detected language, transcript and proposed action for each.
+2. Select Ring on wake only. With hands-free permissions enabled, say “Jarvis” and then “Hey Jarvis” on separate turns. Check that the desktop app keeps focus and the ring disappears after each turn.
+3. While SoundCloud is playing, pause it by name, pause again, then resume. Check that a second pause keeps it paused. Search for a title on YouTube and then play a saved YouTube shortcut. Confirm that these open different browser destinations.
+
+### آزمون فارسی روی ویندوز
+
+۱. در «صدا ← میکروفن»، «فارسی و انگلیسی» را انتخاب کن. در تشخیص محلی، یک بار «یوتیوب رو باز کن» و بار بعد «pause SoundCloud» بگو. زبان، متن شنیده‌شده و مقصد هر فرمان را ببین.
+
+۲. «نمایش حلقه فقط هنگام فراخوانی» را انتخاب کن. با مجوز بی‌دست، «جارویس» و «هی جارویس» را در دو نوبت بگو. بعد از هر فرمان، حلقه باید کنار برود و پنجره‌ای که در آن کار می‌کنی فعال بماند.
+
+۳. وقتی ساندکلود آهنگ پخش می‌کند، دو بار «ساندکلود رو پاز کن» و سپس «resume SoundCloud» بگو. برای یوتیوب یک عنوان را جست‌وجو کن و سپس یک آهنگ ذخیره‌شده در میانبرها را پخش کن. نشانی صفحهٔ نتایج و صفحهٔ ویدیو را مقایسه کن.

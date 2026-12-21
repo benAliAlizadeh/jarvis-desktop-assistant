@@ -46,7 +46,7 @@ Choose **Preferences → Personality → Start in → Ring on wake only** or swi
 
 Under **Hands-free**, enable **Briefly show what Jarvis heard** for a five-second transcript next to the ring or in the tray tooltip. The caption does not take focus. Mute clears it immediately.
 
-6. Say «لطفاً یوتیوبو باز کن» to open YouTube. With «برو توی یوتیوب، آهنگ باران رو پیدا کن» or «توی یوتیوب آهنگ باران رو پخش کن», review the song title in the ring or tray menu. Allow once to open the results and choose a recording. Parsing runs locally. Opening the results sends the search words to YouTube.
+6. Say «لطفاً یوتیوبو باز کن» to open YouTube. To search, say «برو توی یوتیوب، آهنگ باران رو پیدا کن» and allow the displayed search once. For playback, say «توی یوتیوب آهنگ باران رو پخش کن». Saved video shortcuts, catalogue lookup and the browser’s autoplay setting determine the result. See Music controls below.
 7. For the experimental standalone Persian wake word open **Voice → Persian wake**. Press **Sample**, consent to saving local features, wait for green and clearly say only «جارویس». Repeat until three consistent samples are accepted. For the joined Persian prefix, select «هی جارویس» and enroll three samples of that pronunciation too. Press **Test word**, repeat the word, and try an unrelated word. Enroll again to replace all three or select **Delete patterns**. An enrolled pronunciation can also combine a partial personal match with the acoustic detector when the name runs into a command. This acoustic match provides no speaker authentication. Raw audio stays in RAM. Derived templates are local profile data and can also be present in previously created backups.
 8. **Voice → Diagnostics** can test one utterance or the whole wake → command path without launching anything. It shows the temporary raw and corrected text, target, decision and available timings. Leaving the test page clears the text. Last-launch timing is a content-free summary. F8 and the Record button still provide editable dictation; keep quick actions off for review before Enter.
 
@@ -117,7 +117,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 در زبانهٔ «بی‌دست» می‌توانی «متنی را که جارویس شنیده چند ثانیه نشان بده» را فعال کنی. متن پنج ثانیه کنار حلقه دیده می‌شود. در حالت کنار ساعت، روی آیکن مکث کن. با قطع میکروفن متن فوراً پاک می‌شود.
 
-۷. بگو «لطفاً یوتیوبو باز کن». برای یک آهنگ بگو «برو توی یوتیوب، آهنگ باران رو پیدا کن» یا «توی یوتیوب آهنگ باران رو پخش کن». عنوان را در منوی حلقه یا کنار ساعت می‌بینی. با «یک بار اجازه بده» نتایج یوتیوب باز می‌شود تا ضبط دلخواهت را انتخاب کنی. تفسیر فرمان محلی است و جست‌وجوی تأییدشده عنوان را به یوتیوب می‌فرستد.
+۷. برای باز کردن یوتیوب بگو «لطفاً یوتیوبو باز کن». برای جست‌وجو بگو «برو توی یوتیوب، آهنگ باران رو پیدا کن» و جست‌وجوی نمایش‌داده‌شده را یک‌بار تأیید کن. برای پخش بگو «توی یوتیوب آهنگ باران رو پخش کن». جزئیات انتخاب ویدیو در بخش کنترل موسیقی آمده است.
 ۸. برای واژهٔ تنها به «صدا ← بیدارباش فارسی · آزمایشی» برو. «نمونه» را بزن و ذخیرهٔ ویژگی‌های محلی را تأیید کن. بعد از سبز شدن حلقه، فقط «جارویس» را واضح بگو. تا پذیرفته‌شدن سه نمونه تکرار کن. برای تلفظ پیوسته، «هی جارویس» را هم از فهرست انتخاب و سه نمونهٔ آن را جدا ثبت کن. با «آزمون واژه» هم تلفظ خودت و هم یک واژهٔ دیگر را امتحان کن. سه نمونهٔ تازه جای الگوی قبلی را می‌گیرند و «پاک کردن الگوها» نمونه‌های ذخیره‌شده را از پروفایل فعلی حذف می‌کند. صدا در حافظهٔ موقت است. الگو ممکن است در پشتیبان قبلی پروفایل هم وجود داشته باشد. برای گفتار پیوسته، تشخیص صوتی دوم می‌تواند تطبیق نسبی با الگوی ثبت‌شده را تأیید کند. این ویژگی برای تشخیص هویت گوینده نیست.
 
 ۹. در «صدا ← تشخیص محلی» یک فرمان یا یک بیدارباش همراه فرمان را بدون اجرا آزمایش کن. متن خام و اصلاح‌شده، مقصد، تصمیم و زمان‌های موجود موقتاً نمایش داده می‌شوند. با خروج از صفحه، متن پاک می‌شود. خلاصهٔ زمان آخرین اجرا محتوای گفتار را ندارد. برای بازبینی و ویرایش متن با F8 یا دکمهٔ ضبط، اجرای سریع را خاموش بگذار.
@@ -133,3 +133,9 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 Say “pause the music”, “previous track”, “آهنگ رو عوض کن” or “نام آهنگ فعلی”. Windows routes these commands to the current media session. To address the installed SoundCloud player, say “pause SoundCloud”, “resume SoundCloud”, “next track on SoundCloud” or “ساندکلود رو پاز کن”. Start a track in that app once so it registers a media session. A named request only uses a session registered to SoundCloud. Support for skipping depends on the player and queue.
 
 “Search SoundCloud for rain” opens SoundCloud results. “Play Rain on YouTube” or «آهنگ باران رو از یوتیوب پخش کن» opens a matching saved YouTube video shortcut. For other titles, enter a [YouTube Data API v3](https://developers.google.com/youtube/data/reference/rest/v3/search/list) key in Settings → Music to open the first matching video. Only the requested title is sent to the catalogue. Keys are stored in Windows Credential Manager. With no key or no usable result, Jarvis opens the search results and says so. The browser controls autoplay.
+
+### کنترل موسیقی
+
+با «آهنگ رو عوض کن»، «آهنگ قبلی» و «نام آهنگ فعلی» پخش‌کنندهٔ فعال ویندوز را کنترل کن. با «ساندکلود رو پاز کن» یا “resume SoundCloud” همان برنامه را هدف بگیر. اول یک آهنگ در SoundCloud پخش کن تا ویندوز آن را بشناسد.
+
+برای باز کردن مستقیم ویدیو، در «میانبرها» نوع «سایت» را انتخاب کن و لینک ویدیو را با نام آهنگ ذخیره کن. برای عنوان‌های تازه، کلید YouTube Data API v3 را در «تنظیمات ← موسیقی» ذخیره کن. اگر کلید یا نتیجهٔ مناسب پیدا نشود، جارویس صفحهٔ جست‌وجو را باز می‌کند. شروع خودکار پخش به تنظیم مرورگر بستگی دارد.
