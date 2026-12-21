@@ -160,19 +160,45 @@ class Pattern:
         if len(self.refs) != 3 or any(r.ndim != 2 or not 9 <= len(r) <= 80 or r.shape[1] != width
                                       or not np.isfinite(r).all() for r in self.refs):
             raise ValueError("Invalid pronunciation templates")
-        self.recent = deque(maxlen=100)
+        self.windows = []
+        for ref in self.refs:
+            # An 80 ms input block contains four possible word endings. Prepare
+            # the time alignments once so that two enrolled words fit in real time.
+            indices = []
+            for scale in (.7, .8, .9, 1, 1.1, 1.2, 1.35):
+                n = round(len(ref)*scale)
+                centers = np.linspace(0, n-1, len(ref)).round().astype(int)
+                shifts = np.clip(centers + np.arange(-2, 3)[:, None], 0, n-1)
+                indices.extend(shifts - n - lag for lag in range(4))
+            self.windows.append(np.array(indices))
+        self.recent = deque(maxlen=int(max(-index.min() for index in self.windows)))
+        self.support = self.phrase_support = False
 
     def matches(self, pcm):
         import numpy as np
         self.recent.extend(features(pcm))
         frames = np.asarray(self.recent)
-        votes = 0
-        for ref in self.refs:
-            sizes = [round(len(ref)*factor) for factor in (.8, .9, 1, 1.1, 1.2)]
-            if any(similarity(frames[end-n:end], ref) >= (.91 if len(ref) < 15 else .86)
-                   for end in range(len(frames), len(frames)-4, -1) for n in sizes if n <= end):
-                votes += 1
-        return votes >= 2
+        strong = soft = long_votes = 0
+        for ref, indices in zip(self.refs, self.windows):
+            valid = indices[indices[:, 0, 0] >= -len(frames)]
+            if not len(valid):
+                continue
+            # Compare in order, allowing up to 40 ms of local timing variation.
+            candidates = frames[valid]
+            dots = np.einsum("dsfw,fw->dsf", candidates, ref)
+            chosen = dots.argmax(axis=1)
+            left = candidates[np.arange(len(valid))[:, None], chosen, np.arange(len(ref))]
+            left -= left.mean(axis=1, keepdims=True)
+            right = ref - ref.mean(axis=0)
+            norm = np.linalg.norm(left, axis=(1, 2)) * np.linalg.norm(right)
+            trajectory = np.einsum("dfw,fw->d", left, right) / np.maximum(norm, .01)
+            score = (.60*dots.max(axis=1).mean(axis=1) + .40*trajectory).max()
+            strong += score >= (.91 if len(ref) < 15 else .86)
+            soft += score >= .77
+            long_votes += len(ref) >= 20 and score >= .82
+        self.phrase_support = long_votes >= 2
+        self.support = soft >= 2
+        return strong >= 2
 
 
 def wake_model(folder=MODELS):
@@ -231,6 +257,8 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
     quiet = 0
     above = bare_above = 0
     recent_hey = deque(maxlen=4)
+    neural_support = deque(maxlen=4)
+    personal_tail = deque(maxlen=5)
     peak = 0
     triggered = detector is not None or bool(patterns)
     waiting = triggered
@@ -267,19 +295,35 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             recent_hey.append(score)
             bare_above = bare_above + 1 if bare >= .99 else 0
             bare_match = bare_above >= 2 and max(recent_hey) >= threshold * .05
-            matched = any(pattern.matches(pcm) for pattern in patterns)
+            # Feed all enrolled words every frame, even when one matches.
+            matches = [pattern.matches(pcm) for pattern in patterns]
+            matched = any(matches)
+            neural_support.append(bare >= .35 or score >= threshold)
+            personal_votes = sum(bool(pattern.support) for pattern in patterns)
+            personal = personal_votes > 0
+            # Separately enrolled "Jarvis" and "Hey Jarvis" end on the same
+            # syllable. Agreement with the longer phrase adds a second check.
+            joint = personal_votes >= 2 and any(pattern.phrase_support for pattern in patterns)
+            if personal or personal_tail:
+                personal_tail.append((personal, pcm.copy()))
+                while personal_tail and not personal_tail[0][0]:
+                    personal_tail.popleft()
+            paired = bool(personal_tail) and (sum(neural_support) >= 2 or joint)
             above = above + 1 if score >= threshold else 0
             if above or bare_above or matched:
                 onset.append(pcm.copy())
             else:
                 onset.clear()
                 floor.append(rms)
-            if above >= 2 or bare_match or matched:
+            if above >= 2 or bare_match or matched or paired:
                 if len(floor) >= 8:
                     gate = max(MIN_RMS, float(np.percentile(floor, 30))*2.1)
                 waiting = False
                 # Only candidate blocks, never audio preceding the detector signal.
-                frames.extend(onset)
+                if paired:
+                    frames.extend(chunk for _, chunk in personal_tail)
+                else:
+                    frames.extend(onset)
                 emit("listening")
             continue
         count += 1
