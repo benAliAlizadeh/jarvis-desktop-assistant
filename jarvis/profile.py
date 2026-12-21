@@ -121,7 +121,7 @@ class Profile:
         protected = {"voice_remember", "voice_wake", "voice_auto", "voice_grants", "voice_patterns",
                      "voice_phrase_patterns", "voice_official", "voice_questions"}
         if local.get("voice_wake") == "yes":
-            protected.update(("voice_mic", "voice_lang", "voice_model", "voice_threshold", "voice_rules"))
+            protected.update(("voice_mic", "voice_lang", "voice_model", "voice_threshold", "voice_pause", "voice_rules"))
         rows["prefs"] = [row for row in rows["prefs"] if row[0] not in protected]
         keep.update({k: local[k] for k in protected if k in local})
         with self.db:

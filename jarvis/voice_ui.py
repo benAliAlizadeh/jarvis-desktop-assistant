@@ -246,7 +246,8 @@ class HandsFree:
                                lang=self.v_lang.currentData(), references=refs if op == "verify" else self.samples_in_progress,
                                patterns=self.patterns if op == "wake_test" else [], english=config.installed("wake"),
                                phrase_patterns=self.phrase_patterns if op == "wake_test" else [],
-                               sensitivity=self.v_threshold.value()))
+                               sensitivity=self.v_threshold.value(),
+                               pause_ms=int(self.v_pause.currentData()) if op in ("wake_test", "diagnostic") else 640))
 
     def leave_voice_experiment(self, *_):
         self.diagnostic.clear()
@@ -470,6 +471,8 @@ class Voice(HandsFree):
         option(self.v_lang, self.voice_prefs.get("voice_lang", current()))
         self.v_model = combo([(model, "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
         option(self.v_model, self.voice_prefs.get("voice_model", "small"))
+        self.v_pause = combo([(str(ms), tr(f"{ms / 1000:g} seconds", f"{ms / 1000:g} ثانیه")) for ms in config.PAUSE_TIMES])
+        option(self.v_pause, self.voice_prefs.get("voice_pause", "960"))
         self.v_threshold = QSpinBox()
         self.v_threshold.setRange(20, 90)
         self.v_threshold.setSuffix(" %")
@@ -483,6 +486,7 @@ class Voice(HandsFree):
         form.addRow(tr("Input", "ورودی"), inputs)
         form.addRow(tr("Recognition", "تشخیص گفتار"), self.v_lang)
         form.addRow(tr("CPU model", "مدل پردازنده"), self.v_model)
+        form.addRow(tr("Pause at end of request", "مکث برای پایان فرمان"), self.v_pause)
         form.addRow(tr("Wake threshold", "آستانهٔ بیدارباش"), self.v_threshold)
         inp.addLayout(form)
         self.v_wake = QCheckBox(tr("Listen locally for a wake word, including in the background", "شنیدن محلی بیدارباش، حتی در پس‌زمینه"))
@@ -621,6 +625,7 @@ class Voice(HandsFree):
         options = dict(voice_lang=self.v_lang.currentData(), voice_mic=self.v_mic.currentData(),
                        voice_model=self.v_model.currentData(), voice_speaker=self.v_speaker.currentData(),
                        voice_engine=self.v_engine.currentData(), voice_threshold=str(self.v_threshold.value()),
+                       voice_pause=self.v_pause.currentData(),
                        voice_speed=str(self.v_speed.value()), voice_rules=self.v_rules.toPlainText())
         options["voice_sapi_out" if self.v_engine.currentData() == "sapi" else "voice_piper_out"] = self.v_output.currentData()
         self.memory.save(**options)
@@ -813,6 +818,7 @@ class Voice(HandsFree):
                                quick=self.v_auto.isChecked() and not wake,
                                lang=self.v_lang.currentData(), model=self.v_model.currentData(),
                                sensitivity=self.v_threshold.value(), english=config.installed("wake"),
+                               pause_ms=int(self.v_pause.currentData()),
                                phrase_patterns=self.phrase_patterns if wake else [],
                                patterns=self.patterns if wake else []))
         return True

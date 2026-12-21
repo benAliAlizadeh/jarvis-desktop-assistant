@@ -337,6 +337,25 @@ class Signals(unittest.TestCase):
             audio = worker.collect(stream, n, threading.Event(), endpoint=True, channels=2, emit=Mock())
             np.testing.assert_array_equal(audio, np.repeat([0]*5+[600]*4+[0]*8, worker.BLOCK))
 
+    def test_user_pause_keeps_both_halves_of_request(self):
+        for pause in config.PAUSE_TIMES:
+            stream = Mock()
+            tail = pause // 80
+            levels = [800]*4 + [0]*(tail-1) + [900]*3 + [0]*tail
+            stream.read.side_effect = [(np.full(1280, v, np.int16), False) for v in levels]
+            audio = worker.collect(stream, 1280, threading.Event(), endpoint=True, pause_ms=pause, emit=Mock())
+            np.testing.assert_array_equal(audio[::1280], levels)
+
+    def test_native_rates_suppress_aliases_and_preserve_speech_band(self):
+        for rate in (44100, 48000):
+            t = np.arange(round(rate*.08)) / rate
+            def rms_after(hz):
+                x = (12000*np.sin(2*np.pi*hz*t)).astype(np.int16)
+                y = worker.resample(x,1280)[32:-32].astype(float)
+                return np.sqrt(np.mean(y**2))
+            self.assertGreater(rms_after(1000), 8000)
+            self.assertLess(rms_after(12000), 40)
+
     def test_pause_and_contiguous_command_preserve_first_syllable(self):
         for pause in (0, 9):
             values = [8000]*8 + [0]*12 + [210, 380] + [0]*pause + [600]*5 + [0]*4 + [690]*3 + [0]*8
@@ -445,7 +464,7 @@ class WhisperModel:
     def transcribe(self, pcm, **kw):
         self.n += 1
         assert kw['language'] == 'fa' and kw['vad_filter']
-        assert len(pcm) == (21 if self.n == 1 else 15)*1280
+        assert len(pcm) == (25 if self.n == 1 else 19)*1280
         text = "یوتیوب رو باز کن" if self.n == 1 else "هی جارویس یو تیوب رو باز بکن"
         return [SimpleNamespace(text=text, no_speech_prob=.01, avg_logprob=-.15, compression_ratio=1)], None
 """, encoding="utf-8")

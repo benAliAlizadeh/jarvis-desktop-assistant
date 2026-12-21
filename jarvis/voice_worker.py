@@ -13,7 +13,7 @@ from time import perf_counter, sleep
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
                   OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
-from .voice_config import MODELS, PIPER, RECOGNIZERS, installed
+from .voice_config import MODELS, PAUSE_TIMES, PIPER, RECOGNIZERS, installed
 
 RATE = 16000
 BLOCK = 1280  # openWakeWord uses 80 ms windows.
@@ -92,11 +92,25 @@ def enumerate_devices():
          voices=voices, sapi_outputs=outputs)
 
 
+@lru_cache(maxsize=8)
+def lowpass(ratio):
+    import numpy as np
+    half = 32
+    cutoff = .94 * ratio
+    kernel = cutoff * np.sinc(cutoff * np.arange(-half, half + 1)) * np.kaiser(2*half + 1, 7)
+    return kernel / kernel.sum()
+
+
 def resample(samples, size):
     import numpy as np
     if len(samples) == size:
         return samples
-    return np.interp(np.arange(size) * (len(samples) / size), np.arange(len(samples)), samples).astype(np.int16)
+    if size < len(samples):
+        # Remove frequencies above the output Nyquist limit before decimation.
+        kernel = lowpass(size / len(samples))
+        samples = np.convolve(np.pad(samples, len(kernel)//2, mode="edge"), kernel, mode="valid")
+    signal = np.interp(np.arange(size) * (len(samples) / size), np.arange(len(samples)), samples)
+    return np.rint(signal).clip(-32768, 32767).astype(np.int16)
 
 
 def features(pcm):
@@ -206,8 +220,11 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
 
 
 def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False,
-            patterns=(), endpoint=False, timing=None, word_sample=False):
+            patterns=(), endpoint=False, timing=None, word_sample=False, pause_ms=640):
     import numpy as np
+    if pause_ms not in PAUSE_TIMES:
+        raise ValueError("Unknown speech pause")
+    tail_blocks = pause_ms // 80
     frames = []
     count = 0
     heard = 0
@@ -280,7 +297,7 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             heard += 1
         else:
             quiet += 1
-        if automatic and ((heard >= min_heard and quiet >= 8) or (heard < min_heard and count >= 50)):
+        if automatic and ((heard >= min_heard and quiet >= tail_blocks) or (heard < min_heard and count >= 50)):
             break
     emit("level", value=0)
     if probe:
@@ -348,7 +365,7 @@ def capture(job, stopped, emit=send):
         audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100,
                         emit=emit, channels=channels, probe=job["op"] == "probe", patterns=patterns,
                         endpoint=job["op"] in ("enroll", "verify", "diagnostic"), timing=timing,
-                        word_sample=job["op"] in ("enroll", "verify"))
+                        word_sample=job["op"] in ("enroll", "verify"), pause_ms=job.get("pause_ms", 640))
     if audio is None:
         return
     if job["op"] in ("enroll", "verify"):
