@@ -53,3 +53,9 @@ QFrame#hero {
 }
 QLabel#dashWelcome { color: #e7f5ff; font-size: 23px; font-weight: bold; }
 QLabel#dashValue { color: #7ce6d7; font-size: 26px; font-weight: 600; }
+
+QFrame#sidebar { background: #101d30; border: 1px solid #243448; }
+QLabel#navGroup { color: #a0b6c9; font-weight: 600; font-size: 12px; padding: 3px 7px; }
+QFrame#sidebar QPushButton#nav { min-height: 19px; padding: 6px 8px; }
+QScrollArea#pageScroll, QScrollArea#pageScroll > QWidget > QWidget { background: #0a1322; }
+QTabBar::tab { padding: 6px 10px; margin-right: 3px; }

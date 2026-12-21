@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, Qt, QThread, Signal, QTimer, QFileSystemWatch
 from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QPlainTextEdit, QButtonGroup, QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout,
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QScrollArea, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
     QMessageBox, QPushButton, QStackedWidget, QTabWidget, QSystemTrayIcon, QVBoxLayout, QWidget,
 )
 
@@ -54,28 +54,46 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.setObjectName("surface")
         self.setWindowTitle(f"JARVIS   /   {VERSION}")
         self.setLayoutDirection(Qt.RightToLeft if current() == "fa" else Qt.LeftToRight)
-        self.resize(938, 660)
-        self.setMinimumWidth(800)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(26, 18, 26, 18)
-        layout.setSpacing(14)
-        self.pages = QStackedWidget()
-        self.nav = QButtonGroup(self)
-        top = QHBoxLayout()
-        top.setSpacing(3)
-        for i, text in enumerate((tr("Assistant", "دستیار"), tr("Shortcuts", "میانبرها"), tr("Settings", "تنظیمات"), tr("Routines", "روال‌ها"), tr("Windows", "ویندوز"), tr("Memory", "حافظه"), tr("Voice", "صدا"), tr("Local AI", "هوش محلی"))):
-            b = button(text, partial(self.go, i), "nav")
-            b.setCheckable(True)
-            self.nav.addButton(b, i)
-            top.addWidget(b)
-        dash = button(tr("Dashboard", "داشبورد"), partial(self.go, 8), "nav")
-        dash.setCheckable(True)
-        self.nav.addButton(dash, 8)
-        top.insertWidget(0, dash)
-        top.addStretch()
+        self.resize(1080, 720)
+        self.setMinimumSize(720, 500)
+        frame = QHBoxLayout(self)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(0)
+        self.sidebar = QFrame(objectName="sidebar")
+        self.sidebar.setFixedWidth(170)
+        rail = QVBoxLayout(self.sidebar)
+        rail.setContentsMargins(14, 20, 14, 14)
+        rail.setSpacing(3)
         self.brand = label("JARVIS", "brand")
-        top.addWidget(self.brand)
-        layout.addLayout(top)
+        rail.addWidget(self.brand)
+        self.nav = QButtonGroup(self)
+        self.compact_nav = QComboBox()
+        self.compact_nav.setAccessibleName(tr("Navigation", "مسیرهای برنامه"))
+        sections = (
+            (tr("Workspace", "میز کار"), [(0, tr("Assistant", "دستیار")), (8, tr("Overview", "نمای کلی")),
+                                          (5, tr("Notes & reminders", "یادداشت و یادآور"))]),
+            (tr("Commands", "فرمان‌ها"), [(1, tr("Shortcuts", "میانبرها")), (3, tr("Routines", "روال‌ها"))]),
+            (tr("Settings", "تنظیمات"), [(2, tr("Preferences", "ترجیحات")), (6, tr("Voice & wake", "صدا و بیدارباش")),
+                                        (4, tr("Windows", "ویندوز")), (7, tr("Local AI", "هوش محلی"))]))
+        for heading, items in sections:
+            rail.addSpacing(13)
+            rail.addWidget(label(heading, "navGroup"))
+            for index, title in items:
+                b = button(title, partial(self.go, index), "nav")
+                b.setCheckable(True)
+                self.nav.addButton(b, index)
+                rail.addWidget(b)
+                self.compact_nav.addItem(heading + "  /  " + title, index)
+        rail.addStretch()
+        rail.addWidget(label("v" + VERSION, "tiny"))
+        frame.addWidget(self.sidebar)
+        layout = QVBoxLayout()
+        layout.setContentsMargins(20, 16, 20, 12)
+        layout.setSpacing(10)
+        frame.addLayout(layout, 1)
+        layout.addWidget(self.compact_nav)
+        self.compact_nav.activated.connect(lambda i: self.go(self.compact_nav.itemData(i)))
+        self.pages = QStackedWidget()
         layout.addWidget(self.pages, 1)
         self.home_page()
         self.shortcut_page()
@@ -92,8 +110,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.activity_ring = Orb(32)
         self.activity_ring.setCursor(Qt.ArrowCursor)
         self.activity_ring.hide()
-        layout.addLayout(row(self.status, None, self.activity_ring, self.state_badge, label(tr("Local mode", "پردازش محلی"), "tiny"),
-                             None, label("v" + VERSION, "tiny")))
+        layout.addLayout(row(self.status, None, self.activity_ring, self.state_badge))
         self.mini = Orb(88, True)
         self.mini.setToolTip(tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
         self.mini.clicked.connect(self.show_main)
@@ -134,7 +151,12 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
 
     def page(self):
         widget = QWidget()
-        self.pages.addWidget(widget)
+        scroll = QScrollArea()
+        scroll.setObjectName("pageScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(widget)
+        self.pages.addWidget(scroll)
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 4, 0, 4)
         layout.setSpacing(12)
@@ -142,6 +164,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
 
     def home_page(self):
         page = self.page()
+        page.addWidget(label(tr("Assistant", "دستیار"), "hello"))
         card = QFrame(objectName="box")
         inner = QHBoxLayout(card)
         inner.setContentsMargins(18, 12, 18, 12)
@@ -179,7 +202,16 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.entry.textChanged.connect(self.reset_ask_button)
         self.entry.textChanged.connect(self.cancel_suggestion)
         self.reset_ask_button()
-        page.addLayout(row(self.entry, self.rec, self.ask_button, run))
+        page.addLayout(row(self.entry, self.rec, run))
+        self.more_tools = button(tr("More actions", "ابزارهای بیشتر"), lambda: None)
+        self.more_tools.setCheckable(True)
+        page.addLayout(row(self.more_tools, None))
+        self.home_tools = QWidget()
+        tools = QVBoxLayout(self.home_tools)
+        tools.setContentsMargins(0, 2, 0, 2)
+        page.addWidget(self.home_tools)
+        self.home_tools.hide()
+        self.more_tools.toggled.connect(self.home_tools.setVisible)
         self.samples = QWidget()
         sample_box = QVBoxLayout(self.samples)
         sample_box.setContentsMargins(0, 0, 0, 0)
@@ -188,15 +220,15 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                     (tr("Search YouTube", "جست‌وجو در یوتیوب"), tr("Search YouTube for Python tutorials", "توی یوتیوب آموزش پایتون پیدا کن")),
                     (tr("Teach an alias", "یاد دادن دستور"), tr("When I say music, open Spotify", "هر وقت گفتم موزیک، اسپاتیفای رو باز کن")))
         sample_box.addLayout(row(*(button(title, partial(self.example, cmd)) for title, cmd in examples), None))
-        page.addWidget(self.samples)
+        tools.addWidget(self.samples)
         self.suggest_btn = button(tr("Suggest action", "پیشنهاد فرمان"), self.suggest_command)
         self.suggest_btn.setToolTip(tr("Ask for one supported action. Review it before running.",
                                        "پیشنهاد یک فرمان مجاز برای بررسی پیش از اجرا"))
         self.summary_btn = button(tr("Summarize", "خلاصهٔ گفتگو"), self.summarize)
         self.note_btn = button(tr("Ask with note", "پرسش با یادداشت"), self.ask_with_note)
-        page.addLayout(row(button(tr("New reminder", "یادآور جدید"), lambda: self.draft("remind me")),
+        tools.addLayout(row(button(tr("New reminder", "یادآور جدید"), lambda: self.draft("remind me")),
                            button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None,
-                           self.suggest_btn, self.note_btn, self.summary_btn))
+                           self.ask_button, self.suggest_btn, self.note_btn, self.summary_btn))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
         self.benchmark = None
         self.vision_dialog = None
@@ -205,7 +237,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.online_dialog = None
         self.online_btn = button(tr("Online AI", "هوش آنلاین"), self.open_online)
         self.online_btn.setEnabled(not self.demo)
-        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.vision_btn, self.online_btn, None,
+        tools.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.vision_btn, self.online_btn, None,
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
 
     def workspace_ready(self):
@@ -602,6 +634,43 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
 
     def settings_page(self):
         shell = self.page()
+        finder = QComboBox()
+        finder.setObjectName("settingsFinder")
+        finder.setEditable(True)
+        finder.setInsertPolicy(QComboBox.NoInsert)
+        finder.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        finder.setMinimumContentsLength(22)
+        for title, destination in (
+            (tr("Profile and language", "پروفایل و زبان"), (2, 0)),
+            (tr("Browser and search engine", "مرورگر و موتور جست‌وجو"), (2, 0)),
+            (tr("Personality and startup view", "شخصیت و نمای آغازین"), (2, 1)),
+            (tr("Ring appearance", "ظاهر حلقه"), (2, 2)),
+            (tr("Plugins", "افزونه‌ها"), (2, 3)),
+            (tr("Microphone and recognition language", "میکروفن و زبان گفتار"), (6, 0)),
+            (tr("Wake word and hands-free commands", "بیدارباش و فرمان بی‌دست"), (6, 1)),
+            (tr("Enroll Persian wake words", "ثبت تلفظ فارسی"), (6, 2)),
+            (tr("Test speech recognition", "آزمون تشخیص صدا"), (6, 3)),
+            (tr("Spoken replies", "پخش پاسخ صوتی"), (6, 4)),
+            (tr("Start with Windows and permissions", "اجرای خودکار هنگام ورود به ویندوز و دسترسی‌ها"), (4, 0)),
+            (tr("Local AI models", "مدل‌های هوش محلی"), (7, 0))):
+            finder.addItem(title, destination)
+        finder.completer().setFilterMode(Qt.MatchContains)
+        finder.completer().setCompletionMode(QCompleter.PopupCompletion)
+        finder.setCurrentIndex(-1)
+        finder.lineEdit().setPlaceholderText(tr("Find a setting…", "پیدا کردن تنظیمات…"))
+        finder.setAccessibleName(finder.lineEdit().placeholderText())
+        def jump(index):
+            if index < 0:
+                return
+            page_index, section = finder.itemData(index)
+            self.go(page_index)
+            if page_index == 2:
+                self.settings_tabs.setCurrentIndex(section)
+            elif page_index == 6:
+                self.voice_section.setCurrentIndex(section)
+            finder.setCurrentIndex(-1)
+        finder.activated.connect(jump)
+        shell.addLayout(row(label(tr("Preferences", "ترجیحات"), "hello"), None, finder))
         self.settings_tabs = QTabWidget()
         shell.addWidget(self.settings_tabs, 1)
         page = self.settings_tab(tr("General", "عمومی"))
@@ -621,13 +690,18 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         form = QFormLayout()
         form.setVerticalSpacing(9)
         form.setHorizontalSpacing(16)
-        for caption, field in ((tr("My name", "اسم من"), self.name), (tr("Address me as", "نحوهٔ خطاب"), self.title),
-                               (tr("Browser", "مرورگر"), self.browser), (tr("Search engine", "جست‌وجوی وب"), self.engine)):
-            form.addRow(caption, field)
+        form.addRow(tr("My name", "اسم من"), self.name)
+        form.addRow(tr("Address me as", "نحوهٔ خطاب"), self.title)
         form.addRow(tr("Language (restart)", "زبان (اجرای بعدی)"), self.lang)
+        page.addWidget(label(tr("Profile and language", "پروفایل و زبان"), "aiState"))
         page.addLayout(form)
         self.confirm = QCheckBox(tr("Confirm every launch and search", "قبل از هر اجرا یا جست‌وجو از من تأیید بگیر"))
         self.confirm.setChecked(prefs["confirm"] == "yes")
+        page.addWidget(label(tr("Opening apps and websites", "اجرای برنامه‌ها و باز کردن سایت‌ها"), "aiState"))
+        destinations = QFormLayout()
+        destinations.addRow(tr("Browser", "مرورگر"), self.browser)
+        destinations.addRow(tr("Search engine", "موتور جست‌وجو"), self.engine)
+        page.addLayout(destinations)
         page.addWidget(self.confirm)
         page.addStretch()
         self.personal_settings(prefs)
@@ -658,11 +732,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                          **extra,
                          confirm="yes" if self.confirm.isChecked() else "no")
         self.apply_prefs()
-        self.go(0)
         if self.lang.currentData() != current():
-            self.say(tr("Reopen Jarvis to change language.", "برای تغییر زبان جارویس را دوباره باز کن."))
+            self.prefs_message.setText(tr("Reopen Jarvis to change language.", "برای تغییر زبان جارویس را دوباره باز کن."))
         else:
-            self.say(tr("Settings saved.", "تنظیمات ذخیره شد."))
+            self.prefs_message.setText(tr("Settings saved.", "تنظیمات ذخیره شد."))
 
     def scan(self):
         if self.worker and self.worker.isRunning():
@@ -695,6 +768,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             self.cancel_suggestion()
         self.pages.setCurrentIndex(index)
         self.nav.button(index).setChecked(True)
+        self.compact_nav.setCurrentIndex(self.compact_nav.findData(index))
         if index == 8:
             self.refresh_dashboard()
         if index == 5:
@@ -913,8 +987,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if hasattr(self, "brand"):
-            self.brand.setVisible(self.width() >= 890 or current() == "fa")
+        if hasattr(self, "sidebar"):
+            wide = self.width() >= 980 and self.height() >= 610
+            self.sidebar.setVisible(wide)
+            self.compact_nav.setVisible(not wide)
 
     def changeEvent(self, event):
         super().changeEvent(event)

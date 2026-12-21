@@ -20,6 +20,8 @@ The second prompt selects **1 Base** for a smaller download or **2 Small** for a
 
 Choices 4 and 5 include a separate 415 kB [Jarvis acoustic model](https://github.com/TaterTotterson/Tater-Wake-Words/tree/fe6115ee18b5f4356e9fc3a69df5ff744782cb0e/microWakeWordsV9) for the English name alone. Earlier installs can rerun setup to add it. The shorter trigger also checks for acoustic support from the Hey Jarvis model. For your own Persian pronunciation, enroll both forms as described below. If joined speech misses the trigger, say the name and start the command when the ring turns green. Choices 4 and 5 ask separately about non-commercial use of the pretrained wake models. Answer **y** only if the terms fit your use. Otherwise press Enter to skip the wake download. Repeating setup reuses verified files and adds components without removing previous downloads.
 
+Open **Settings → Voice & wake** in the sidebar. On smaller windows use the navigation list at the top. In the Section list, choose Microphone for devices and language, or Hands-free for listening and execution permissions. **Preferences → Find a setting** also takes you directly to each section.
+
 ## Try a local command
 
 1. Run **Start.bat**. In **Voice → Microphone**, click **Refresh devices** and choose your mic, language and installed model. Pick a fixed language for short phrases. The automatic endpoint waits 0.96 seconds after speech. Choose 0.64 seconds for a quicker response or 1.28 seconds if you pause in a longer request. Click **Test mic · 3 s** and speak. Look for a moving level meter and an input level result. This checks the microphone alone and discards the samples. Click **Save preferences**.
@@ -32,7 +34,7 @@ Choices 4 and 5 include a separate 415 kB [Jarvis acoustic model](https://github
 
 ## Listening and control
 
-1. In **Voice → Microphone**, select the input, language and model, then save. Enable listening and confirm. Enable quick actions separately to allow recognized commands without Enter. A fresh profile starts with both permissions off.
+1. In **Voice → Microphone**, select the input, language and model, then save. In Hands-free enable listening and confirm. Enable quick actions separately to allow recognized commands without Enter. A fresh profile starts with both permissions off.
 2. **Voice → Hands-free** selects the official YouTube site even when an app has that name. Calculator and Notepad can use Windows system destinations. Chrome can use a standard installation. For another app, pick its exact indexed executable or Store identity and click **Allow target**. For a Start menu link, add the actual executable under Shortcuts first. Revoke the exact grant here. Changing the destination requires a new grant.
 3. To use the ring after restarting, select **Settings → Personality → Start in → Floating ring** and save. In **Voice → Hands-free**, explicitly confirm **Restore these listening and execution permissions at startup**. Windows sign-in startup has a separate setting. **Mute / stop** and **Sleep** turn off listening and quick actions, including remembered permission.
 4. Wait for amber. Say “Jarvis” or “Hey Jarvis”, then “یوتیوب رو باز کن”, with a pause or continuously. Green means listening, purple means local processing. The window stays hidden, the ring stays in place, and a tray-only session uses its tray icon. No greeting or beep plays on wake. **Speech off** keeps successful commands silent. In **Voice input only** or **Read all replies**, the microphone waits until playback finishes. For local questions, also enable the Hands-free question option and configure Local AI. Hover over the ring or tray icon for a short answer preview.
@@ -73,6 +75,8 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ## راهنمای صدا
 
+در نوار کناری «تنظیمات ← صدا و بیدارباش» را باز کن. در پنجرهٔ کوچک مسیرها در فهرست بالای صفحه هستند. از فهرست «بخش» برای زبان و دستگاه ورودی «میکروفن» و برای مجوز شنیدن و اجرا «بی‌دست» را انتخاب کن. در «ترجیحات» هم می‌توانی تنظیم دلخواه را جست‌وجو کنی.
+
 نصب صدا اختیاری است. جارویس را از کنار ساعت هم ببند و در پوشهٔ پروژه **Setup-Voice.bat** را اجرا کن. نصب به اینترنت و پایتون ۳٫۱۲ نسخهٔ ۶۴ بیتی نیاز دارد. نصب‌کننده محیط صوتی موجود را بررسی می‌کند. برای ساخت محیط صوتی ابتدا پایتون خود جارویس و مسیرهای معمول نصب ویندوز را بررسی می‌کند. وجود دستور py الزامی نیست. فرمان‌های صوتی پس از نصب روی پردازندهٔ خود سیستم به متن تبدیل می‌شوند. برای تشخیص و پخش صدا نیازی به Ollama نیست. وقتی هوش محلی روشن است، متن سؤال صوتی پس از بررسی و زدن Enter به مدل روی همین دستگاه می‌رسد. تا پایان تولید پاسخ و پخش صدا، بیدارباش منتظر می‌ماند.
 
 | انتخاب اول | قابلیت |
@@ -95,7 +99,7 @@ The [asset manifest](../jarvis/voice_assets.json) lists exact URLs, byte counts 
 
 ![تنظیمات گفتار فارسی](voice-fa.png)
 
-۴. در «صدا ← میکروفن» شنیدن بیدارباش و سپس اجرای بدون Enter را جداگانه روشن و تأیید کن. در پروفایل تازه هر دو خاموش‌اند. در «بی‌دست» مقصد وب رسمی یوتیوب را انتخاب کن. برای برنامه‌های دیگر، فایل اجرایی یا شناسهٔ Store را بررسی کن و «اجازه به مقصد» بزن. برای میان‌بر منوی شروع، ابتدا فایل اجرایی اصلی را در بخش میانبرها اضافه کن. از همان فهرست می‌توانی مجوز را لغو کنی. ماشین‌حساب و نوت‌پد ویندوز و کروم در مسیر نصب استاندارد شناسایی می‌شوند.
+۴. در «صدا ← بی‌دست» شنیدن بیدارباش و سپس اجرای بدون Enter را جداگانه روشن و تأیید کن. در پروفایل تازه هر دو خاموش‌اند. در «بی‌دست» مقصد وب رسمی یوتیوب را انتخاب کن. برای برنامه‌های دیگر، فایل اجرایی یا شناسهٔ Store را بررسی کن و «اجازه به مقصد» بزن. برای میان‌بر منوی شروع، ابتدا فایل اجرایی اصلی را در بخش میانبرها اضافه کن. از همان فهرست می‌توانی مجوز را لغو کنی. ماشین‌حساب و نوت‌پد ویندوز و کروم در مسیر نصب استاندارد شناسایی می‌شوند.
 
 ۵. در «تنظیمات ← شخصیت»، «شروع برنامه» را روی «حلقهٔ شناور» بگذار و ذخیره کن. در بخش «بی‌دست» به‌خاطرسپردن مجوزها را جدا تأیید کن. اجرای هنگام ورود ویندوز تنظیم مستقلی دارد. وقتی حلقه زرد شد بگو «Hey Jarvis» و سپس «یوتیوب رو باز کن». می‌توانی مکث کنی یا پیوسته بگویی. سبز نشان‌دهندهٔ شنیدن و بنفش نشان‌دهندهٔ پردازش است. بیداری بی‌صداست. برای اجرای کاملاً ساکت «گفتار خاموش» را انتخاب کن. هنگام پخش، میکروفن بسته است. برای پاسخ به پرسش‌ها، مدل محلی و اجازهٔ پرسش صوتی را روشن کن. با نگه‌داشتن نشانگر روی حلقه یا آیکن کنار ساعت، پیش‌نمایش کوتاه پاسخ را می‌بینی.
 

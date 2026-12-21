@@ -26,6 +26,23 @@ class Desktop(unittest.TestCase):
         self.db.close()
         self.app.processEvents()
 
+    def test_settings_navigation_and_compact_layout(self):
+        from PySide6.QtWidgets import QComboBox
+        w = self.w
+        w.resize(780, 560)
+        self.app.processEvents()
+        self.assertTrue(w.compact_nav.isVisible())
+        w.go(2)
+        finder = w.findChild(QComboBox, "settingsFinder")
+        index = next(i for i in range(finder.count()) if tuple(finder.itemData(i)) == (6, 1))
+        finder.activated.emit(index)
+        self.assertEqual((w.pages.currentIndex(), w.voice_section.currentIndex()), (6, 1))
+        self.assertTrue(w.v_wake.isVisible())
+        w.go(0)
+        self.assertFalse(w.home_tools.isVisible())
+        w.more_tools.click()
+        self.assertTrue(w.home_tools.isVisible())
+
     def test_preferences(self):
         self.w.go(2)
         self.w.title.setText("")
