@@ -6,18 +6,21 @@ from pathlib import Path
 from html import escape
 from functools import partial
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QFileSystemWatcher
+from PySide6.QtCore import QEvent, Qt, QThread, Signal, QTimer, QFileSystemWatcher
 from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QPlainTextEdit, QButtonGroup, QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
-    QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QStackedWidget, QTabWidget, QSystemTrayIcon, QVBoxLayout, QWidget,
 )
 
 from . import VERSION, windows, desktop
 from .routines import VOLUME, CONTROLS, compile_steps, validate_name, preview
 from .commands import Action, ENGINES, Planner, check_shortcut, search, open_name, strip_request
 from .orb import Orb
+from . import personal
+from .personal_ui import Personalization
+from .dashboard import Dashboard
 
 
 from .widgets import label, button, line, row, combo, ask
@@ -38,10 +41,11 @@ class Inventory(QThread):
             self.ready.emit({})
 
 
-class Window(QWidget, Organizer, Voice, Chat, Proposals):
+class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalization):
     def __init__(self, memory, scan=True, demo=False):
         super().__init__()
         self.memory = memory
+        self.asleep = self.exiting = False
         self.demo = demo
         self.native = os.name == "nt" and not demo and scan
         self.planner = Planner(memory)
@@ -63,8 +67,13 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
             b.setCheckable(True)
             self.nav.addButton(b, i)
             top.addWidget(b)
+        dash = button(tr("Dashboard", "داشبورد"), partial(self.go, 8), "nav")
+        dash.setCheckable(True)
+        self.nav.addButton(dash, 8)
+        top.insertWidget(0, dash)
         top.addStretch()
-        top.addWidget(label("JARVIS", "brand"))
+        self.brand = label("JARVIS", "brand")
+        top.addWidget(self.brand)
         layout.addLayout(top)
         layout.addWidget(self.pages, 1)
         self.home_page()
@@ -76,8 +85,13 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.stop_button.hide()
         layout.addWidget(self.stop_button)
         QShortcut(QKeySequence("Escape"), self, activated=self.stop_current)
-        self.status = label(tr("Ready", "آماده"), "tiny")
-        layout.addLayout(row(self.status, None, label(tr("Local mode   •   Online AI is separate", "پردازش محلی   •   هوش آنلاین جداگانه است"), "tiny"),
+        self.status = label("", "tiny")
+        self.status.setWordWrap(True)
+        self.state_badge = label("", "aiState")
+        self.activity_ring = Orb(32)
+        self.activity_ring.setCursor(Qt.ArrowCursor)
+        self.activity_ring.hide()
+        layout.addLayout(row(self.status, None, self.activity_ring, self.state_badge, label(tr("Local mode", "پردازش محلی"), "tiny"),
                              None, label("v" + VERSION, "tiny")))
         self.mini = Orb(88, True)
         self.mini.setToolTip(tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
@@ -103,6 +117,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.organizer(layout)
         self.voice_page(layout)
         self.chat_page()
+        self.dashboard_page()
         if self.tray:
             self.tray.messageClicked.connect(self.open_inbox)
         self.apply_prefs()
@@ -136,6 +151,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         info = QVBoxLayout()
         info.addStretch()
         self.greeting = label("", "hello")
+        self.greeting.setWordWrap(True)
         info.addWidget(self.greeting)
         self.answer = label(tr("Ready. What would you like to do?", "آماده‌ام. چه کاری انجام بدم؟"), "answer")
         self.answer.setWordWrap(True)
@@ -191,7 +207,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
 
     def workspace_ready(self):
-        if self.demo or self.online_dialog is not None or self.vision_dialog is not None:
+        if self.asleep or self.demo or self.online_dialog is not None or self.vision_dialog is not None:
             return False
         if (self.active or self.question or
                 (self.audio and (self.op != "wake" or self.phase not in ("armed", "loading")))):
@@ -348,6 +364,8 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.start_flow(self.lines())
 
     def start_flow(self, lines, source=None):
+        if self.asleep:
+            return
         if self.question:
             self.cancel_chat()
         if self.active or (self.worker and self.worker.isRunning()):
@@ -368,6 +386,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.flow_source = source
         self.position = 0
         self.active = True
+        self.sync_state()
         self.stop_button.show()
         self.history.clear()
         self.step_timer.start(100)
@@ -379,6 +398,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.step_timer.stop()
         self.stop_button.hide()
         self.active = False
+        self.sync_state()
         self.history.addItem(reason)
         self.history.scrollToBottom()
         self.say(reason)
@@ -433,6 +453,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                         self.planner.last = result
         except (OSError, ValueError) as exc:
             self.stop_flow(tr(f"Error in step {self.position} • {exc}", f"خطا در گام {self.position} • {exc}"))
+            self.flash("error")
             return
         self.history.addItem(f"{self.position}  /  {report}")
         self.history.scrollToBottom()
@@ -525,6 +546,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                 return
             desktop.control(action.kind, action.target, expected)
             self.say(tr("Request sent • ", "درخواست ارسال شد • ") + action.label)
+            self.flash("running")
             self.entry.clear()
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.say(str(exc), True)
@@ -551,8 +573,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                 self.watcher.addPaths(sorted(missing))
 
     def settings_page(self):
-        page = self.page()
-        page.addWidget(label(tr("Preferences", "ترجیحات شخصی"), "hello"))
+        shell = self.page()
+        self.settings_tabs = QTabWidget()
+        shell.addWidget(self.settings_tabs, 1)
+        page = self.settings_tab(tr("General", "عمومی"))
         prefs = self.memory.settings()
         self.lang = combo([("en", "English"), ("fa", "فارسی")])
         self.lang.setCurrentIndex(self.lang.findData(current()))
@@ -574,26 +598,30 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
             form.addRow(caption, field)
         form.addRow(tr("Language (restart)", "زبان (اجرای بعدی)"), self.lang)
         page.addLayout(form)
-        self.motion = QCheckBox(tr("Animate the ring briefly after each command", "حرکت کوتاه حلقه بعد از اجرای دستور"))
-        self.motion.setChecked(prefs["motion"] == "yes")
         self.confirm = QCheckBox(tr("Confirm every launch and search", "قبل از هر اجرا یا جست‌وجو از من تأیید بگیر"))
         self.confirm.setChecked(prefs["confirm"] == "yes")
-        page.addWidget(self.motion)
         page.addWidget(self.confirm)
         page.addStretch()
-        page.addLayout(row(button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary"), None,
-                           label(tr("Voice controls are in the Voice tab.", "تنظیمات گفتار در بخش صداست."), "tiny")))
-
-    def apply_prefs(self):
-        prefs = self.memory.settings()
-        name = prefs["title"] or prefs["name"] or tr("friend", "دوست من")
-        self.greeting.setText(tr("Hello, ", "سلام ") + name + "!")
-        self.orb.motion = self.mini.motion = prefs["motion"] == "yes"
+        self.personal_settings(prefs)
+        self.prefs_message = label("", "tiny")
+        self.prefs_message.setWordWrap(True)
+        shell.addLayout(row(button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary"),
+                            self.prefs_message, None))
 
     def save_prefs(self):
+        extra = {**self.persona_draft(), **self.ring_draft()}
+        if not all(personal.valid(k, v) for k, v in extra.items()):
+            self.prefs_message.setText(tr("Use letters, digits, spaces or hyphens for the name and one line for the greeting.",
+                                          "برای نام دستیار از حروف، عدد، فاصله و خط تیره استفاده کن. خوشامدگویی تک‌خطی باشد."))
+            self.settings_tabs.setCurrentIndex(1)
+            return
+        self.prefs_message.clear()
+        if self.reset_position.isChecked():
+            extra.update(ring_screen="", ring_x="", ring_y="")
+            self.reset_position.setChecked(False)
         self.memory.save(language=self.lang.currentData(), name=self.name.text().strip(), title=self.title.text().strip(),
                          browser=self.browser.currentData(), engine=self.engine.currentData(),
-                         motion="yes" if self.motion.isChecked() else "no",
+                         **extra,
                          confirm="yes" if self.confirm.isChecked() else "no")
         self.apply_prefs()
         self.go(0)
@@ -622,14 +650,19 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.status.setText(tr(f"{len(apps)} apps indexed", f"{len(apps)} برنامه شناسایی شد") if apps else tr("No apps indexed", "فهرست برنامه‌ها خالی است"))
 
     def go(self, index):
+        if self.asleep:
+            index = 8
         if index != 0:
             self.cancel_suggestion()
         self.pages.setCurrentIndex(index)
         self.nav.button(index).setChecked(True)
+        if index == 8:
+            self.refresh_dashboard()
         if index == 5:
             self.refresh_book()
         if index == 0:
             self.entry.setFocus()
+        self.sync_state()
 
     def change_kind(self):
         kind = self.kind.currentData()
@@ -718,8 +751,13 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.answer.style().polish(self.answer)
         self.answer.setText(text[:105] + ("…" if len(text) > 105 else ""))
         self.answer.setToolTip("<p>" + escape(text) + "</p>" if len(text) > 105 else "")
-        self.orb.pulse(error)
-        if not error:
+        if error:
+            self.flash("error")
+        else:
+            self.state_timer.stop()
+            self.sync_state()
+            for orb in (self.orb, self.mini, self.dash_ring):
+                orb.pulse()
             self.voice_reply(text)
 
     @input_turn
@@ -734,7 +772,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
             return
         action = self.planner.plan(self.entry.text())
         if self.chat_enabled and action.kind == "unknown" and not (self.worker and self.worker.isRunning()):
-            text = strip_request(self.entry.text())
+            text = strip_request(self.entry.text(), self.memory.settings())
             if open_name(text) == text:
                 if self.question:
                     self.ai_notice(tr("Wait or press Esc to stop.", "صبر کن یا با Esc پاسخ را متوقف کن."))
@@ -805,6 +843,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                 self.memory.record(action)
                 self.entry.clear()
                 self.say(tr("Window found • ", "پنجره پیدا شد • ") + action.label)
+                self.flash("running")
                 return
             result = self.dispatch(action, prefs["browser"])
             if result.kind == "offer_web":
@@ -819,6 +858,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
             self.memory.record(result)
         self.entry.clear()
         self.say(tr("Request sent • ", "درخواست ارسال شد • ") + result.label)
+        self.flash("running")
 
     def tray_click(self, reason):
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
@@ -828,7 +868,21 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.cancel_suggestion()
         super().hideEvent(event)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "brand"):
+            self.brand.setVisible(self.width() >= 890 or current() == "fa")
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and hasattr(self, "dash_ring"):
+            for orb in (self.orb, self.dash_ring, self.preview_ring, self.activity_ring):
+                orb.refresh()
+
     def hide_all(self):
+        if not self.tray or not QSystemTrayIcon.isSystemTrayAvailable():
+            self.show_main()
+            return
         self.hide()
         self.mini.hide()
 
@@ -840,13 +894,15 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.go(0)
 
     def show_mini(self):
-        area = self.screen().availableGeometry()
-        self.mini.move(area.right()-108, area.bottom()-108)
+        self.place_ring()
         self.mini.show()
         self.mini.pulse()
         self.hide()
 
     def closeEvent(self, event):
+        self.exiting = True
+        self.state_timer.stop()
+        self.screen_timer.stop()
         if self.vision_dialog is not None:
             self.vision_dialog.shutdown()
             self.vision_dialog.reject()

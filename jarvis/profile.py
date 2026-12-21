@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .language import tr
+from . import personal
 from .schedule import stamp, next_occurrence
 
 SCHEMA = """
@@ -77,6 +78,8 @@ def read_snapshot(path):
                     continue
                 if not isinstance(val, str) or len(val) > 65536:
                     raise ValueError(invalid)
+            if table == "prefs" and row[0] in personal.DEFAULTS and not personal.valid(*row):
+                raise ValueError(invalid)
             if table == "prefs" and row[0] in OPTIONS and row[1] not in OPTIONS[row[0]]:
                 raise ValueError(invalid)
             if table == "shortcuts":

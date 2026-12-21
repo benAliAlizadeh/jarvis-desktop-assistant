@@ -8,8 +8,9 @@ import sqlite3
 from pathlib import Path
 from .profile import Profile, SCHEMA, unique_backup, snapshot
 from .chat import DEFAULT_MODEL
+from . import personal
 
-DEFAULTS = {"language": "en", "history": "no", "habits": "no", "retention": "30",
+DEFAULTS = {**personal.DEFAULTS, "language": "en", "history": "no", "habits": "no", "retention": "30",
             "ai_provider": "ollama", "lm_model": "",
             "ai_enabled": "no", "ai_model": DEFAULT_MODEL, "ai_keep": "30m", "speech_mode": "voice",
             "name": "", "title": "", "browser": "chrome",
@@ -89,9 +90,11 @@ class Memory(Profile):
 
     def settings(self):
         saved = dict(self.db.execute("SELECT key,value FROM prefs"))
-        return {**DEFAULTS, **saved}
+        return {**DEFAULTS, **{k: v for k, v in saved.items() if k not in personal.DEFAULTS or personal.valid(k, v)}}
 
     def save(self, **values):
+        if any(k in personal.DEFAULTS and not personal.valid(k, v) for k, v in values.items()):
+            raise ValueError("Invalid personal settings")
         with self.db:
             self.db.executemany("INSERT OR REPLACE INTO prefs VALUES (?,?)", values.items())
 

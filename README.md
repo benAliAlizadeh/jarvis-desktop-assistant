@@ -6,7 +6,7 @@
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.7.2 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.8.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
@@ -14,7 +14,7 @@ The text parser runs offline without an account, subscription or AI model. Searc
 
 1. Install [Python for Windows](https://www.python.org/downloads/windows/) with pip. The Python launcher is optional. Use Python 3.12 x64 for the recommended setup.
 2. Clone [jarvis-desktop-assistant](https://github.com/benAliAlizadeh/jarvis-desktop-assistant) or extract the repository ZIP into a writable directory.
-3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → Language**, save, then quit and reopen the app.
+3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → General → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
 
 From the project directory in PowerShell, run `.\Start.bat`. It starts a separate window and returns to the prompt. If no window appears, check the tray and exit any existing copy. Run `.\Start.bat --debug` to see startup errors in the terminal. Review any output for private paths before sharing it.
@@ -34,6 +34,14 @@ Omit the demo flag for real launches. To inspect a command without Qt, personal 
 ~~~powershell
 py -3.12 main.py --plan "open youtube"
 ~~~
+
+## Make it yours
+
+Open **Dashboard** to see the microphone, model and reminder status. Choose **Settings → Personality** to name the assistant, choose a reply style or open the dashboard on startup. **Settings → Ring and power** has a live preview and three animation modes.
+
+**Sleep** pauses commands and voice while keeping reminders active. **Hide** keeps Jarvis running in the tray with the current voice permissions. Read the [personalization guide](docs/PERSONALIZATION.md) to adjust the ring and compare resource use.
+
+![Dashboard with a greeting and links to reminders, shortcuts and routines](docs/dashboard.png)
 
 ## Local voice
 
@@ -141,13 +149,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.7.1
+## Upgrade from 0.7.2
 
-Exit Jarvis first. From a clean 0.7.1 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.7.2 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.7.1-to-0.7.2.patch
-git apply Jarvis-0.7.1-to-0.7.2.patch
+git apply --check Jarvis-0.7.2-to-0.8.0.patch
+git apply Jarvis-0.7.2-to-0.8.0.patch
 .\Start.bat
 ~~~
 

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QInputDialog, QLineE
 
 from . import voice_config
 from .chat import DEFAULT_MODEL, MAX_TURNS, chat_body, local_name
+from .personal import assistant
 from .commands import greeting, identity, introduction, key, open_name, strip_request
 from .language import current, tr
 from .ollama import Ollama
@@ -239,6 +240,7 @@ class Chat:
             field.setStyleSheet("color: #ffa094" if error else "")
 
     def update_controls(self):
+        self.sync_state()
         enabled = self.chat_enabled
         busy = bool(self.question)
         self.chat_bar.setVisible(enabled)
@@ -351,12 +353,12 @@ class Chat:
         text = self.entry.text().strip()
         if not text or self.active or self.question or not self.chat_enabled or self.demo:
             return
-        request = strip_request(text)
-        about = introduction(request)
+        prefs = self.memory.settings()
+        request = strip_request(text, prefs)
+        about = introduction(request, prefs)
         if about:
             self.show_introduction(text, about)
             return
-        prefs = self.memory.settings()
         hello = identity(request, prefs) or greeting(request, prefs)
         if hello:
             self.entry.clear()
@@ -371,7 +373,7 @@ class Chat:
             self.entry.setFocus()
             return
         if self.has_model():
-            self.send_question(text, chat_body(self.model, text, self.turns, current()))
+            self.send_question(text, chat_body(self.model, text, self.turns, current(), persona=prefs))
 
     def send_question(self, text, body, one_time=False):
         self.question, self.one_time = text, one_time
@@ -441,7 +443,7 @@ class Chat:
             self.append_piece("\n\n")
         self.append_piece(tr("You", "شما") + "   ", "#91a6be")
         self.append_piece(text + "\n\n")
-        self.append_piece(tr("Jarvis", "جارویس") + "   ", "#73e4dc")
+        self.append_piece(assistant(self.memory.settings(), current() == "fa") + "   ", "#73e4dc")
         self.dialogue.verticalScrollBar().setValue(self.dialogue.verticalScrollBar().maximum())
 
     def show_introduction(self, text, answer):
@@ -487,7 +489,9 @@ class Chat:
             self.maybe_resume()
         self.update_controls()
 
-    def chat_failed(self, op, reason):
+    def chat_failed(self, op, reason, *, cancelled=False):
+        if not self.ai.offline and not cancelled and hasattr(self, "state_timer") and not self.exiting:
+            self.flash("error")
         self.ai_notice(reason, True)
         if op == "intent":
             self.question, self.chat_voice = "", False
@@ -512,7 +516,7 @@ class Chat:
         if self.question:
             kind = self.ai.operation
             self.ai.cancel()
-            self.chat_failed(kind, tr("Response stopped.", "پاسخ متوقف شد."))
+            self.chat_failed(kind, tr("Response stopped.", "پاسخ متوقف شد."), cancelled=True)
 
     def clear_chat(self):
         self.ai.cancel()

@@ -195,6 +195,8 @@ class Organizer:
         if not fired and not first:
             return
         count = self.refresh_reminders()
+        if self.pages.currentIndex() == 8:
+            self.refresh_dashboard()
         if count:
             title = tr("Reminder", "یادآور")
             body = tr(f"{count} due. Open Jarvis to review.", f"{count} یادآور رسیده. جارویس رو باز کن.")

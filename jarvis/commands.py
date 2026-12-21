@@ -1,5 +1,6 @@
 """Text in, explicit action out. Planning never starts a process or uses the network."""
 from .language import tr
+from .personal import welcome, assistant
 from .schedule import reminder_text
 from .intents import local_intent
 import difflib
@@ -99,7 +100,12 @@ PLACES = rf"(?:{YT}|گوگل|google|کروم|chrome|وب|اینترنت)"
 IN = r"(?:توی|تو|داخل|در|روی|in)"
 
 
-def strip_request(text):
+def strip_request(text, prefs=None):
+    # A custom prefix needs a comma so ordinary commands and app names stay intact.
+    if prefs and prefs.get("assistant_name"):
+        prefix = re.escape(clean(prefs["assistant_name"]))
+        if prefix:
+            text = re.sub(r"^" + prefix + r"\s*[,،]\s*", "", clean(text), count=1, flags=re.I)
     text = re.sub(r"^(?:جارویس|جرویس|(?:hey )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
     return re.sub(r"^(?:لطفا|میشه|please)\s+", "", text, flags=re.I).strip()
 
@@ -131,9 +137,13 @@ def spoken_words(text):
 FA_CHECK_IN = r"(?:خوبی|خوب هستی|چطوری|حالت چطوره|حالت خوبه|چه خبر)"
 
 
-def introduction(text):
+def introduction(text, prefs=None):
     """Match complete requests only. Keep speech variants out of command parsing."""
+    prefs = prefs or {}
+    style = prefs.get("address_style")
     words = spoken_words(text)
+    if prefs.get("assistant_name"):
+        words = re.sub(r"^(سلام|درود|hello|hi|hey) " + re.escape(spoken_words(prefs["assistant_name"])) + r" ", r"\1 ", words)
     # Whisper can split خودتو or transcribe the object marker as شو.
     fa = re.fullmatch(
         rf"(?:(سلام|درود) )?(?:جارویس )?(?:({FA_CHECK_IN}) )?(?:لطفا |میشه )?"
@@ -141,13 +151,23 @@ def introduction(text):
         r"معرفی (?:کن|میکنی|می کنی)|(?:تو )?(?:کی هستی|کیستی|کی ?ای|کیی|اسمت چیه|اسمت چیست)"
         r"|اسم تو چیه|چه کارهایی میتونی انجام بدی|چه کارهایی میکنی|چه کمکی میکنی)", words)
     if fa:
+        name = assistant(prefs, True)
+        if style == "brief":
+            return f"من {name} هستم، دستیار ویندوز شما."
+        if style == "formal":
+            return f"من {name} هستم، دستیار شما برای اجرای برنامه‌ها و تنظیم یادآورها در ویندوز."
         if "در یک جمله" in words or "کوتاه" in words:
-            return "من جارویس هستم، دستیار ویندوزت برای اجرای برنامه‌ها و تنظیم یادآورها."
+            return f"من {name} هستم، دستیار ویندوزت برای اجرای برنامه‌ها و تنظیم یادآورها."
         hello = "سلام، خوبم، ممنون! " if fa[2] else "سلام! " if fa[1] else ""
-        return hello + "من جارویس هستم، دستیار ویندوزت. می‌تونم برنامه‌ها رو باز کنم و برات یادآور بذارم."
+        return hello + f"من {name} هستم، دستیار ویندوزت. می‌تونم برنامه‌ها رو باز کنم و برات یادآور بذارم."
     if re.fullmatch(r"(?:(?:hi|hello|hey) )?(?:jarvis )?(?:how are you )?(?:please )?"
                     r"(?:introduce yourself|who are you|what(?:'s| is) your name|what can you do)", words):
-        return "I'm Jarvis, your Windows assistant. I can open apps, take notes and set reminders."
+        name = assistant(prefs, False)
+        if style == "brief":
+            return f"I'm {name}, your Windows assistant."
+        if style == "formal":
+            return f"I am {name}, your Windows assistant. I can open applications and manage reminders."
+        return f"I'm {name}, your Windows assistant. I can open apps, take notes and set reminders."
     return ""
 
 
@@ -155,13 +175,23 @@ def greeting(text, prefs):
     """Match the whole utterance, keeping questions after a greeting intact."""
     s = spoken_words(text)
     title = prefs['title'] or prefs['name'] or ("دوست من" if re.search("[آ-ی]", s) else "friend")
+    if prefs.get("assistant_name"):
+        s = re.sub(r"^(سلام|درود|hi|hey|hello) " + re.escape(spoken_words(prefs["assistant_name"])) + r"(?= |$)", r"\1", s)
     if s in ("سلام", "سلام جارویس", "درود", "درود جارویس"):
-        return f"سلام {title}، آماده‌ام."
+        return welcome(prefs, True)
     if s in ("hi", "hello", "hey", "hello jarvis"):
-        return f"Hello, {title}. Ready."
+        return welcome(prefs, False)
     if re.fullmatch(rf"(?:(?:سلام|درود) (?:جارویس )?)?{FA_CHECK_IN}(?: جارویس)?", s):
+        if prefs.get("address_style") == "formal":
+            return f"سلام {title}، سپاسگزارم. حال شما چطور است؟"
+        if prefs.get("address_style") == "brief":
+            return "خوبم، ممنون!"
         return f"سلام {title}، خوبم، ممنون! تو چطوری؟"
     if re.fullmatch(r"(?:(?:hi|hey|hello) (?:jarvis )?)?how are you(?: doing)?", s):
+        if prefs.get("address_style") == "formal":
+            return "Very well, thank you. How are you?"
+        if prefs.get("address_style") == "brief":
+            return "Well, thanks!"
         return "I'm doing well, thanks! How are you?"
     if s in ("صبح بخیر", "صبح به خیر", "عصر بخیر", "شب بخیر", "وقت بخیر"):
         return f"{s} {title}!"
@@ -281,10 +311,10 @@ class Planner:
                    for labels, url, a in SERVICES)
 
     def plan(self, raw):
-        text = strip_request(raw)
+        prefs = self.memory.settings()
+        text = strip_request(raw, prefs)
         if not text:
             return Action("info", tr("Enter a command.", "یک دستور بنویس."))
-        prefs = self.memory.settings()
         k = key(text)
         if k in ("reminders", "show reminders", "یادآورها", "یادآوریها"):
             return Action("inbox", text)
@@ -308,7 +338,7 @@ class Planner:
             return Action("close", app.label, app.target)
         if k in self.memory.routines():
             return Action("routine", k)
-        about = introduction(text)
+        about = introduction(text, prefs)
         if about and k not in self.memory.shortcuts() and k not in self.apps:
             return Action("about", about)
         who = identity(text, prefs)

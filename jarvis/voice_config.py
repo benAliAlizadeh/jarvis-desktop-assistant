@@ -44,7 +44,7 @@ def correct(text, rules):
 def quick_action(text, planner):
     """Allow only exact built-in commands, never a custom alias, routine, URL or search."""
     from .commands import key, strip_request, open_name, greeting
-    request = strip_request(text)
+    request = strip_request(text, planner.memory.settings())
     if key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines():
         return False
     action = planner.plan(text)

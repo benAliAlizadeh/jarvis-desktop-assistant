@@ -19,6 +19,8 @@ def input_turn(method):
     """Keep the origin while a submission clears the entry or opens a dialog."""
     @wraps(method)
     def route(self, *args, **kwargs):
+        if self.asleep:
+            return
         previous = self.voice_turn
         self.voice_turn = previous or bool(self.spoken_draft and self.spoken_draft == self.entry.text())
         try:
@@ -313,7 +315,7 @@ class Voice:
             "silence": tr("No speech detected. Check input and try again.", "گفتاری تشخیص داده نشد. ورودی را بررسی کن."),
             "error": tr("Voice unavailable", "خطای صدا"),
         }
-        title = captions.get(phase, phase)
+        title = tr("Asleep   •   Microphone off", "خواب   •   میکروفن خاموش") if self.asleep else captions.get(phase, phase)
         if phase == "loading":
             title = {
                 "driver": tr("Loading audio driver…", "راه‌اندازی درایور صدا…"),
@@ -337,12 +339,10 @@ class Voice:
         self.mute.setVisible(bool(self.audio or self.v_wake.isChecked() or self.v_replies.isChecked()))
         if phase not in ("listening", "testing"):
             self.wave.push(None)
-        for orb in (self.orb, self.mini):
-            orb.audio_state = phase
-            if orb.isVisible():
-                orb.update()
-        if self.tray:
-            self.tray.setToolTip("Jarvis • " + title[:85])
+        if phase in ("error", "weak", "unclear", "silent", "silence") and hasattr(self, "state_timer"):
+            self.flash("error")
+        else:
+            self.sync_state()
 
     def read_devices(self):
         if self.audio:
@@ -400,11 +400,11 @@ class Voice:
         self.maybe_resume()
 
     def maybe_resume(self, *_):
-        if not self.closing_audio and not self.question and self.v_wake.isChecked() and not self.entry.text().strip():
+        if not self.asleep and not self.closing_audio and not self.question and self.v_wake.isChecked() and not self.entry.text().strip():
             self.later_wake.start()
 
     def resume_wake(self):
-        if self.closing_audio or self.question or not self.v_wake.isChecked() or self.audio or self.entry.text().strip():
+        if self.asleep or self.closing_audio or self.question or not self.v_wake.isChecked() or self.audio or self.entry.text().strip():
             return
         if QApplication.activeModalWidget() or self.active:
             self.later_wake.start()
@@ -437,6 +437,8 @@ class Voice:
             self.start_listen(False)
 
     def start_listen(self, wake):
+        if self.asleep:
+            return False
         if self.question:
             self.ai_notice(tr("Press Esc before recording.", "قبل از ضبط، با Esc پاسخ را متوقف کن."))
             return False
@@ -493,7 +495,7 @@ class Voice:
     def refresh_playback(self):
         active = self.audio is not None and self.op == "speak"
         self.replay.setText(tr("Stop speech", "توقف پخش") if active else tr("Play reply", "پخش پاسخ"))
-        self.replay.setEnabled(self.audio_ready and (active or bool(self.last_reply and
+        self.replay.setEnabled(not self.asleep and self.audio_ready and (active or bool(self.last_reply and
                                (not self.audio or self.phase == "armed") and not getattr(self, "question", ""))))
 
     def stop_playback(self):
@@ -509,7 +511,7 @@ class Voice:
             self.voice_reply(self.last_reply, test=True, chat=True)
 
     def voice_reply(self, text, test=False, chat=False, from_voice=False):
-        if self.demo or self.closing_audio or not self.audio_ready:
+        if self.asleep or self.demo or self.closing_audio or not self.audio_ready:
             return
         if chat:
             text = config.spoken_answer(text)
@@ -534,7 +536,7 @@ class Voice:
                                speaker=self.v_speaker.currentData(), output=self.v_output.currentData()))
 
     def launch_audio(self, job):
-        if self.closing_audio or self.demo or self.audio:
+        if self.asleep or self.closing_audio or self.demo or self.audio:
             return
         self.later_wake.stop()
         worker = QProcess(self)

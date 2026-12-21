@@ -26,6 +26,7 @@ class LocalService(QObject):
         self.body = self.stream = None
         self.keep = KEEP_ALIVE
         self.metrics = {}
+        self.offline = False
 
     def start(self, operation, model, body=None):
         if operation not in ("warm", "chat", "intent", "unload", "list"):
@@ -85,12 +86,14 @@ class LocalService(QObject):
         self.failed.emit(kind, reason)
 
     def succeed(self, answer="", limited=False):
+        self.offline = False
         kind = self.operation
         self.cancel()
         self.complete.emit(kind, answer, limited)
 
     def timeout(self):
         if self.reply is not None:
+            self.offline = self.reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) is None
             self.error(tr(f"{self.title} timed out. Try again.", f"پاسخ {self.title} طول کشید. دوباره تلاش کن."))
 
     def read(self):
@@ -105,6 +108,7 @@ class LocalService(QObject):
             if self.received > (4194304 if self.endpoint == "chat" else 1048576):
                 raise ValueError("Oversized response")
             status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+            self.offline = status is None
             if status != 200:
                 self.error(self.http_error(status))
                 return
@@ -134,6 +138,7 @@ class LocalService(QObject):
         self.timer.stop()
         if reply.error() != QNetworkReply.NoError:
             status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+            self.offline = status is None
             self.error(self.http_error(status if status != 200 else None))
             return
         self.consume(reply, True)

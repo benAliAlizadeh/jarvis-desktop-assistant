@@ -100,7 +100,7 @@ class Proposals:
                 return
             action = search(term.strip(), "youtube")
         elif code == "reminder":
-            action = Action("reminder", tr("Draft a reminder", "ساخت پیش‌نویس یادآور"), strip_request(raw))
+            action = Action("reminder", tr("Draft a reminder", "ساخت پیش‌نویس یادآور"), strip_request(raw, self.memory.settings()))
         elif code in ("volume_down", "volume_up"):
             action = Action("down", tr("Lower system volume", "کم کردن صدای سیستم")) if code == "volume_down" else Action(
                 "up", tr("Raise system volume", "زیاد کردن صدای سیستم"))
@@ -144,11 +144,11 @@ class Proposals:
         if action.kind not in ("exe", "store", "link") or self.planner.resolve(action.label) != action:
             self.say(tr("Use Shortcuts to select a unique destination.", "در بخش میانبرها مقصد را انتخاب کن."), True)
             return
-        if len(raw) > 80 or key(strip_request(raw)) == key(action.label):
+        if len(raw) > 80 or key(strip_request(raw, self.memory.settings())) == key(action.label):
             return
         self.go(1)
         self.kind.setCurrentIndex(self.kind.findData("alias"))
-        self.alias.setText(strip_request(raw))
+        self.alias.setText(strip_request(raw, self.memory.settings()))
         self.target.setText(action.label)
         self.save_shortcut(taught=True)
 

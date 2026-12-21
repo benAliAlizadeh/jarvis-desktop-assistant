@@ -26,6 +26,7 @@ QPushButton#primary:hover { background: #95f8e6; }
 QPushButton#danger { color: #ffab9f; }
 QPushButton#nav { background: transparent; color: #98acc2; border: none; }
 QPushButton#nav:checked { background: #193943; color: #86eee4; }
+QPushButton#nav:disabled { color: #657e95; }
 QPushButton#nav:hover { color: #ffffff; }
 QMenu { background: #14283a; border: 1px solid #35536f; padding: 5px; }
 QMenu::item { padding: 7px 17px; }
@@ -46,3 +47,9 @@ QTextEdit#dialogue {
     background-color: #101f33; border: 1px solid #284762; border-radius: 14px;
     font-size: 16px; padding: 10px 14px; selection-background-color: #28516b;
 }
+QFrame#hero {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #102c40, stop:0.6 #102237, stop:1 #101d32);
+    border: 1px solid #29516b; border-radius: 18px;
+}
+QLabel#dashWelcome { color: #e7f5ff; font-size: 23px; font-weight: bold; }
+QLabel#dashValue { color: #7ce6d7; font-size: 26px; font-weight: 600; }

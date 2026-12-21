@@ -2,6 +2,8 @@
 import json
 import re
 
+from .personal import chat_prompt
+
 DEFAULT_MODEL = "qwen3:4b-instruct"
 KEEP_ALIVE = "30m"
 MAX_ANSWER = 6000
@@ -52,12 +54,13 @@ def inventory(data):
     return sorted(result, key=lambda n: (n != DEFAULT_MODEL, n))
 
 
-def chat_body(model, question, turns, language):
+def chat_body(model, question, turns, language, *, persona=None):
     """Keep a short, contiguous context of complete turns, never a local command or private note."""
     if not local_name(model) or not question.strip() or len(question) > 2048:
         raise ValueError("Invalid model or message")
     persian = bool(re.search(r"[\u0600-\u06ff]", question)) or language == "fa"
-    messages = [{"role": "system", "content": PERSIAN if persian else ENGLISH}]
+    system = PERSIAN if persian else ENGLISH
+    messages = [{"role": "system", "content": chat_prompt(system, persona, persian) if persona else system}]
     pairs = []
     left = 3400 - len(question)
     for user, answer in reversed(turns[-MAX_TURNS:]):

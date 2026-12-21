@@ -55,7 +55,7 @@ def main():
         window = Window(mem, scan=not args.demo, demo=args.demo)
         if args.demo:
             window.status.setText(tr("Demo • simulated", "حالت نمایشی • بدون اجرا"))
-        window.show()
+        window.present()
         return app.exec()
     finally:
         mem.close()

@@ -54,7 +54,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.7.1 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.7.2 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
 4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
@@ -80,7 +80,7 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 
 ## Vision on Windows
 
-1. From a disposable 0.7.1 installation apply the patch, start the app and check that no capture, camera or web request occurs at startup. Run Setup-Vision.bat with option 1 twice. Confirm the second run reuses verified OCR assets. Verify that the voice environment and local profiles are unchanged.
+1. From a disposable 0.7.2 installation apply the patch, start the app and check that no capture, camera or web request occurs at startup. Run Setup-Vision.bat with option 1 twice. Confirm the second run reuses verified OCR assets. Verify that the voice environment and local profiles are unchanged.
 2. In Notepad, type sample Persian and English lines. Select a region at 100%, 125% and 150% display scaling and on a secondary display. Check cancellation, a restored window, a PNG, a dark background, an empty region and a protected window. Correct OCR before explaining only a selected error. Verify a displayed command never enters the command bar. Disable local chat and repeat. No fallback should occur.
 3. Use only a disposable Notepad document. Test a pointer move first, then a click on empty document space, scrolling and one literal line. Switch windows, resize, change the title, cover the point or hold Esc during the delay. Expect cancellation on a detected mismatch. Check the tray stop action and Ctrl+Alt+K. Confirm one action needs a new capture and a new confirmation.
 4. If installed and permission is available, test camera denial, a missing camera, a single photo and cancellation. Check that the device light turns off. Test a public direct HTML document with Edge or Chrome. Check redirect rejection. Use disposable local files and test rejection of an existing destination. Cancel all draft handoffs in a shared environment.
@@ -97,3 +97,13 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 1. With the existing OCR installation, capture a non-sensitive window with several panels. Drag on its preview in both directions. Crop again. Check that only the selected pixels reach OCR, the mouse tab retains its original coordinates and **Whole image** restores the first preview without a new capture.
 2. Read one English terminal block on a dark background and a light background. Check the paths and numbers manually. If **Review zeros** appears, cancel first, then review, accept and undo. Compare a Persian sample in the regular modes. Check the UI in both languages.
 3. Verify that editing or cropping never launches a command. Cancel a read, clear the workspace, close it and reopen. Check that neither preview nor extracted text returns.
+
+
+## Personalization in 0.8.0
+
+1. Apply the patch to a disposable 0.7.2 checkout with a populated profile. Confirm startup still opens Assistant and no voice devices are started. Check the profile name, shortcuts, notes, model choice and routines. Test both interface languages.
+2. Save a title, an assistant name, a greeting with both placeholders and a startup view. Restart and check the dashboard and greeting. Try a custom name with a comma and a familiar command. Clear the settings to restore the defaults.
+3. Drag the floating ring across two displays, including a screen to the left of the primary. Change scaling, unplug a screen, reconnect it and restart. Check that the ring is reachable. Click to restore the window and test reset position.
+4. Preview all nine states with motion disabled. Compare actual listening, speech, a running routine, an unavailable local service and recovery. A disabled local provider should show Off. Check that rendering stops when hidden.
+5. Compare all three modes with other tasks idle. Record the displayed process CPU, RSS and repaint counts. Close the comparison early and confirm that it stops. Check that no microphone or model was activated by the test.
+6. Check each startup view, including recovery if no tray is available. Hide with wake detection active, then choose Sleep from the tray. Test F8, the launcher hotkey and a due reminder. Resume and confirm that wake detection and Quick actions remain off. Try to sleep partway through a routine and check that it must finish or be cancelled first.

@@ -1,6 +1,6 @@
 # Local model servers for Windows
 
-## Local AI in Jarvis 0.7.2
+## Local AI in Jarvis 0.8.0
 
 If the Instruct model already works in PowerShell, go straight to **Local AI** in Jarvis. Turn on **Enable local conversations**. The choice is saved immediately. **Refresh models** rechecks Ollama and preloads the selected model. Choose an installed text model in the list. The default is qwen3:4b-instruct. The qwen3:4b thinking model can spend much more time generating a reply. Changing models clears the chat and preserves reminders, preferences and shortcuts.
 
@@ -73,7 +73,7 @@ ollama stop qwen3:4b-instruct
 
 [بازگشت به راهنما](../README.fa.md) · [English summary](#english)
 
-## هوش محلی در نسخهٔ ۰٫۷٫۲
+## هوش محلی در نسخهٔ ۰٫۸٫۰
 
 اگر مدل Instruct را از قبل داری، مستقیم به «هوش محلی» برو. «فعال کردن گفت‌وگوی محلی» را روشن کن. گزینهٔ پیش‌فرض qwen3:4b-instruct است. مدل qwen3:4b برای فکر کردن زمان بیشتری صرف می‌کند. مدل را می‌توانی از فهرست مدل‌های نصب‌شده عوض کنی. انتخابت همان لحظه ذخیره می‌شود.
 

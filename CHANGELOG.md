@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — Personalization and dashboard
+
+- Choose an assistant name, reply style, greeting and startup view. The user's name, form of address and installed wake phrase are independent.
+- Open the dashboard for local counts, the next reminder time and voice and model status. Sleep pauses commands and voice while reminders keep running.
+- Preview nine ring states, adjust its appearance and save its position by dragging. The ring adapts to display changes.
+- Choose Normal, Battery saver or Gaming. Compare process CPU, memory and ring repaints on demand. No dependency changes are required.
+
+در نسخهٔ ۰٫۸٫۰ نام دستیار، لحن، خوشامدگویی و صفحهٔ شروع را انتخاب کن. داشبورد وضعیت صدا، هوش محلی و یادآورها را نشان می‌دهد. حالت خواب فرمان‌ها و میکروفن را متوقف می‌کند. برای تنظیم حلقه و مقایسهٔ مصرف، [راهنمای شخصی‌سازی](docs/PERSONALIZATION.md) را ببین.
+
 ## 0.7.2 — Reading terminal output
 
 - Drag to crop the current preview at the original resolution. Restore the full image without capturing again. Window input coordinates stay tied to the original image.
