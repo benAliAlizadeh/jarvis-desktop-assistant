@@ -178,6 +178,23 @@ class Background(unittest.TestCase):
             self.dispatch.assert_called_once_with(expected, "chrome")
             reveal.assert_not_called()
 
+    def test_personal_command_round_trip_and_permissions(self):
+        w = self.w
+        w.go(1)
+        w.kind.setCurrentIndex(w.kind.findData("command"))
+        w.alias.setText("وقت سکوت")
+        w.command_target.setCurrentIndex(w.command_target.findData("pause soundcloud"))
+        w.save_shortcut()
+        self.assertEqual(self.db.shortcuts()["وقت سکوت"], ("command", "pause soundcloud"))
+        decision = w.assess_voice("وقت سکوت")
+        self.assertEqual((decision.route, decision.action.target), ("allowed", "soundcloud:pause"))
+        w.load_shortcut(w.listing.item(0))
+        self.assertEqual(w.command_target.currentData(), "pause soundcloud")
+        self.db.put("اتصال من", "command", "set proxy")
+        self.assertEqual(w.assess_voice("اتصال من").route, "confirm")
+        self.db.put("broken", "command", "unsupported")
+        self.assertEqual(w.planner.plan("broken").kind, "info")
+
     def test_proxy_requires_one_specific_approval(self):
         w = self.w
         with patch.object(w, "start_device_action") as change:

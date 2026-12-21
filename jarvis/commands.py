@@ -74,6 +74,10 @@ def check_shortcut(name, kind, target):
             raise ValueError(tr("Choose a local Windows path.", "مسیر محلی ویندوز را انتخاب کن."))
         if kind == "exe" and p.suffix.lower() != ".exe":
             raise ValueError(tr("Select an .exe file.", "فقط فایل اجرایی با پسوند exe را انتخاب کن."))
+    elif kind == "command":
+        target = key(target)
+        if target not in PERSONAL_COMMANDS:
+            raise ValueError(tr("Choose a command from the list.", "یک فرمان از فهرست انتخاب کن."))
     elif kind == "alias":
         target = key(target)
         if not target or target == alias:
@@ -90,6 +94,23 @@ class Action:
     target: str = ""
     # URL used only when an identified local app fails to launch.
     fallback: str = ""
+
+
+PERSONAL_COMMANDS = (
+    "pause", "resume", "next track", "previous track", "now playing",
+    "pause soundcloud", "resume soundcloud", "next track on soundcloud",
+    "previous track on soundcloud", "now playing on soundcloud", "set proxy", "clear proxy",
+)
+
+
+def device_action(text):
+    media = transport(text)
+    if media:
+        return Action("media", media_label(*media), ":".join(media))
+    proxy = proxy_mode(text)
+    if proxy:
+        return Action("proxy", proxy_label(proxy), proxy)
+    return None
 
 
 def search(query, engine):
@@ -308,6 +329,8 @@ class Planner:
                 check_shortcut(k, kind, value)
             except ValueError as e:
                 return Action("info", str(e))
+            if kind == "command":
+                return device_action(key(value))
             return Action(kind, k, value)
         k = key(name)
         for labels, url, aliases in SERVICES:
@@ -395,12 +418,9 @@ class Planner:
             return Action("teach", *pair)
         if key(text) in self.memory.shortcuts() or key(text) in self.apps:
             return self.resolve(text)
-        media = transport(k)
-        if media:
-            return Action("media", media_label(*media), ":".join(media))
-        proxy = proxy_mode(k)
-        if proxy:
-            return Action("proxy", proxy_label(proxy), proxy)
+        device = device_action(k)
+        if device:
+            return device
         intent = local_intent(spoken_words(text))
         if intent:
             return Action("proposal", intent)

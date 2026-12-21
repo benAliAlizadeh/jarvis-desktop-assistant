@@ -335,15 +335,18 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         page.addLayout(row(label(tr("My shortcuts", "میانبرهای من"), "hello"), None, self.rescan))
         self.alias = line(tr("Shortcut name, e.g. music", "نام دلخواه، مثلاً موزیک"))
         self.alias.setMaxLength(80)
-        self.kind = combo([("alias", tr("App or service", "نام برنامه یا سرویس")), ("web", tr("Website", "سایت")),
+        self.kind = combo([("command", tr("Built-in command", "فرمان آماده")), ("alias", tr("App or service", "نام برنامه یا سرویس")), ("web", tr("Website", "سایت")),
                            ("exe", tr("Executable", "فایل اجرایی")), ("folder", tr("Folder", "پوشه"))])
+        self.kind.setCurrentIndex(self.kind.findData("alias"))
         page.addLayout(row(self.alias, self.kind))
         self.target = line(tr("Target name, e.g. Spotify", "نام مقصد، مثلاً Spotify"))
         self.suggestions = QCompleter([], self)
         self.suggestions.setCaseSensitivity(Qt.CaseInsensitive)
         self.suggestions.setFilterMode(Qt.MatchContains)
         self.browse = button(tr("Browse…", "انتخاب…"), self.pick)
-        page.addLayout(row(self.target, self.browse, button(tr("Save", "ذخیره"), self.save_shortcut, "primary")))
+        from .commands import PERSONAL_COMMANDS, device_action
+        self.command_target = combo([(phrase, device_action(phrase).label) for phrase in PERSONAL_COMMANDS])
+        page.addLayout(row(self.target, self.command_target, self.browse, button(tr("Save", "ذخیره"), self.save_shortcut, "primary")))
         self.kind.currentIndexChanged.connect(self.change_kind)
         self.change_kind()
         page.addWidget(self.count)
@@ -791,7 +794,9 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         kind = self.kind.currentData()
         self.target.clear()
         self.target.setCompleter(self.suggestions if kind == "alias" else None)
-        self.target.setPlaceholderText({"alias": tr("Target name, e.g. Spotify", "نام مقصد، مثلاً Spotify"), "web": "https://example.com",
+        self.command_target.setVisible(kind == "command")
+        self.target.setVisible(kind != "command")
+        self.target.setPlaceholderText({"command": "", "alias": tr("Target name, e.g. Spotify", "نام مقصد، مثلاً Spotify"), "web": "https://example.com",
                                         "exe": tr("Path to .exe", "مسیر فایل exe"), "folder": tr("Folder path", "مسیر پوشه")}[kind])
         self.browse.setVisible(kind in ("exe", "folder"))
 
@@ -823,11 +828,16 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         name, kind, target = item.data(Qt.UserRole)
         self.alias.setText(name)
         self.kind.setCurrentIndex(self.kind.findData(kind))
-        self.target.setText(target)
+        if kind == "command":
+            self.command_target.setCurrentIndex(self.command_target.findData(target))
+        else:
+            self.target.setText(target)
 
     def save_shortcut(self, taught=False):
         try:
-            name, kind, target = check_shortcut(self.alias.text(), self.kind.currentData(), self.target.text())
+            kind = self.kind.currentData()
+            value = self.command_target.currentData() if kind == "command" else self.target.text()
+            name, kind, target = check_shortcut(self.alias.text(), kind, value)
             if name in self.memory.routines():
                 raise ValueError(tr("This name belongs to a routine.", "این نام برای روال استفاده شده."))
             if kind in ("exe", "folder") and not (Path(target).is_file() if kind == "exe" else Path(target).is_dir()):
@@ -960,7 +970,12 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         if action.kind == "suggest":
             if not ask(self, tr("Suggestion", "پیشنهاد"), tr(f"Did you mean “{action.label}”?", f"منظورت «{action.label}» بود؟")):
                 return
-            action = self.planner.resolve(action.label)
+            suggestion = action.label
+            action = self.planner.resolve(suggestion)
+            if action.kind in ("proxy", "media"):
+                self.entry.setText(suggestion)
+                self.set_phase("review")
+                return
             if action.kind in ("suggest", "info"):
                 self.say(tr("Shortcut target not found.", "مقصد میانبر پیدا نشد."), True)
                 return

@@ -130,6 +130,9 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     if action.kind == "media":
         from .media_commands import transport
         media = transport(request)
+        custom = planner.memory.shortcuts().get(key(request))
+        if custom and custom[0] == "command":
+            return Decision(text, action, "allowed")
         if media and ":".join(media) == action.target:
             return Decision(text, action, "allowed")
     if official and action.kind == "youtube_play":

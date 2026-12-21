@@ -60,3 +60,7 @@ Choose an idle color, floating size (64–180 logical pixels) and opacity (35–
 ![پیش‌نمایش و تنظیمات حلقه](ring-fa.png)
 
 «مقایسهٔ مصرف» یک فعالیت شبیه‌سازی‌شده را در سه حالت، هر بار چهار ثانیه، نمایش می‌دهد. جدول مصرف پردازنده نسبت به یک هستهٔ منطقی، حافظهٔ در استفادهٔ فرایند جارویس و تعداد بازترسیم حلقهٔ نمونه را نشان می‌دهد. فعالیت‌های هم‌زمان روی نتیجه اثر می‌گذارند. این آزمون مدل یا میکروفن را فعال نمی‌کند و عمر باتری را نمی‌سنجد. با بستن پنجره می‌توانی آزمون را زودتر متوقف کنی.
+
+## Personal voice commands
+
+In Shortcuts, choose **Built-in command**, enter the phrase you want to say in either language, select its action and save. For example, bind «وقت سکوت» to **Pause • SoundCloud**. Media controls follow the hands-free and launch confirmation settings. A shortcut for **Set system proxy with v2rayN** or **Clear system proxy with v2rayN** shows the same one-time review as the built-in phrase.
