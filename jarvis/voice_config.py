@@ -79,11 +79,23 @@ class Decision:
 
 
 WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:hey[\s،,]+)?jarvis)(?:[\s،,]+|$)"
+YOUTUBE_SPELLINGS = ("یوتیو", "یوتیوپ", "یو تیوپ")
+
+
+def spoken_open_name(request):
+    from .commands import YT
+    match = re.fullmatch(
+        rf"(?:برنامه(?: ی)?\s+)?({YT}|{'|'.join(YOUTUBE_SPELLINGS)}|ماشین حساب|نوت پد|کروم)(?:و|\s+(?:رو|را))?"
+        r"\s+(?:(?:برام|برای من|لطفا)\s+)?باز (?:بکن|کن|کنی|کنید)", request, re.I)
+    return match[1] if match else ""
 
 
 def colloquial_command(raw):
-    """Normalize only complete imperatives with a split Persian object marker or noun."""
+    """Normalize common transcription variants only within whole commands."""
     from .commands import YT
+    raw = re.sub(r"^(next|previous) trek([.!]?)$", r"\1 track\2", raw, flags=re.I)
+    # Here «بعد» names the next track; elsewhere it can join two commands.
+    raw = re.sub(r"^((?:برو (?:به |روی )?)?(?:آهنگ|موزیک|ترک)) بعد([.!]?)$", r"\1 بعدی\2", raw)
     # Some decoders insert a comma before the object marker of an otherwise
     # complete request. Do not remove punctuation between separate actions.
     raw = re.sub(rf"^({YT})\s*[،,]\s*(ر[وا] باز کن)([.!]?)$", r"\1 \2\3", raw, flags=re.I)
@@ -132,11 +144,12 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     # Exact shortcuts, apps and routines keep their normal precedence.
     if (key(request) not in planner.memory.shortcuts() and key(request) not in planner.apps
             and key(request) not in planner.memory.routines()):
-        colloquial = re.fullmatch(
-            rf"(?:برنامه(?: ی)?\s+)?({YT}|ماشین حساب|نوت پد|کروم)(?:و|\s+(?:رو|را))?"
-            r"\s+(?:(?:برام|برای من|لطفا)\s+)?باز (?:بکن|کن)", request, re.I)
-        if colloquial:
-            text = request = colloquial[1] + " رو باز کن"
+        name = spoken_open_name(request)
+        if name:
+            if (name in YOUTUBE_SPELLINGS and name not in planner.apps
+                    and name not in planner.memory.shortcuts() and name not in planner.memory.routines()):
+                name = "یوتیوب"
+            text = request = name + " رو باز کن"
     name = key(planner.open_target(request))
     explicit = name != key(request)
     action = planner.plan(text, youtube_web=official and explicit)

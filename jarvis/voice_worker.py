@@ -279,7 +279,7 @@ def load_asr(folder, model_name):
 def command_target(text):
     from .commands import key, open_name, strip_request, playback_title, search_request, DIRECT_COMMANDS, SERVICES
     from .media_commands import transport
-    from .voice_config import colloquial_command, protected_speech
+    from .voice_config import YOUTUBE_SPELLINGS, colloquial_command, protected_speech, spoken_open_name
     text = colloquial_command(text.strip(" .!،,"))
     if protected_speech(text):
         return None
@@ -296,7 +296,10 @@ def command_target(text):
     search = search_request(text, "google")
     if search and search.kind == "search":
         return ("search", search.target)
-    name = key(open_name(text))
+    spoken = spoken_open_name(text)
+    if spoken in YOUTUBE_SPELLINGS:
+        return ("open", "YouTube")
+    name = key(spoken or open_name(text))
     if name != key(text):
         for labels, _, aliases in SERVICES:
             if name in (key(word) for word in (*labels, *aliases.split("|"))):

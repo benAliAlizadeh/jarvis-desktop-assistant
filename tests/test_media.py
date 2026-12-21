@@ -21,6 +21,8 @@ class MediaCommands(unittest.TestCase):
             ("Next music.", "active:next"), ("Jarvis, نکست موزیک", "active:next"),
             ("نکست میوزیک", "active:next"), ("next موزیک", "active:next"),
             ("next music on SoundCloud", "soundcloud:next"), ("previous music", "active:previous"),
+            ("skip to the next track", "active:next"), ("play the previous song", "active:previous"),
+            ("آهنگ بعدی رو برام بذار", "active:next"), ("آهنگ قبلی پلی کن", "active:previous"),
             ("Pause the music.", "active:pause"), ("now playing", "active:title"),
         ):
             with self.subTest(phrase=phrase):
@@ -72,12 +74,20 @@ try { Select-Player 'empty' @('empty', 'paused', 'queued') } catch { $_.Exceptio
             self.assertEqual(parse_qs(urlsplit(dest.target).query), {"q": ["باران"]})
 
     def test_complete_colloquial_commands_only(self):
+        from jarvis.voice_worker import command_target
         for phrase, dest in (("با هنگ رو عوض کن", "active:next"),
                              ("و هنگ رو عوض کن", "active:next"),
+                             ("Previous Trek.", "active:previous"),
+                             ("برو آهنگ بعد", "active:next"),
+                             ("میشه یوتیوپو برام باز کنی", "https://www.youtube.com/"),
+                             ("یوتیو رو باز کن", "https://www.youtube.com/"),
                              ("هی جارویس، یوتیوب و باز کن", "https://www.youtube.com/")):
             decision = speech_decision(phrase, self.planner)
             self.assertEqual((decision.route, decision.action.target), ("allowed", dest))
+        self.assertEqual(command_target("میشه یوتیوپو برام باز کنی"), ("open", "YouTube"))
+        self.assertIsNone(command_target("یوتیوب رو پاس کن"))
         for phrase in ("یوتیوب و باز نکن", "یوتیوب و باز کن و کروم رو باز کن", "و هنگ رو عوض نکن",
                        "و هنگ رو عوض کن و ساندکلود رو مکث کن", "don't skip the music", "نکست موزیک نکن",
-                       "next music festival", "next music and open youtube"):
+                       "next music festival", "next music and open youtube", "play the next song and pause",
+                       "برو آهنگ بعد و ساندکلود رو ببند", "یوتیوب رو پاس کن", "یوتیوپو برام باز نکنی"):
             self.assertNotEqual(speech_decision(phrase, self.planner).route, "allowed")
