@@ -54,7 +54,7 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 
 ## Local chat on Windows
 
-1. Check the upgrade with a disposable 0.5.4 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
+1. Check the upgrade with a disposable 0.6.0 profile. Verify the source backup, existing preferences, routines, shortcuts and installed voices. Leave Local AI off and test a launch.
 2. Start Ollama. Open Local AI and turn it on. Verify qwen3:4b-instruct is selected. Run `ollama ps` after preload and after a question. The idle period should be near 30 minutes. Restart Jarvis and check automatic preload without enabling speech.
 3. With Ollama stopped, test “سلام، خوبی؟” and “سلام خوب هستی خودت شو معرفی کن”. Verify the full introduction appears and plays once when spoken replies are enabled. Reopen Ollama, refresh models, then ask “چرا آسمان آبیه؟”. Check that the interface responds while text arrives. Try a follow-up, Esc, retry, long text, new chat and model changes. Verify layout in both languages.
 4. Enable Persian speech. Hold F8, speak, review and submit. Check that only the completed reply plays, mute stops playback, wake waits and microphone permissions reset when exiting. Test a failed request and confirm no web search opens.
@@ -77,3 +77,11 @@ The automated suite uses an HTTP fixture bound to a random loopback port. It can
 2. Use the offline test suite for provider payloads, redirects, credit, failures, cancellations, approval changes, fallback, vault calls and audio. Test Windows Credential Manager separately with a disposable key. Remove the key before removing the last model. Keep secrets out of issue reports.
 3. For an optional live test with a restricted account, use a short non-sensitive message. Check the preview and cancel it. Verify zero reservation. Only send if the request and cost are acceptable. Check the resulting plain text, reservation and provider dashboard. A failed primary request must never call the backup without fresh approval.
 4. On Windows, check online speech only with an authorized test voice. Verify default output, Stop, Replay without rebilling and closing during playback. Leave the window closed for local microphone, wake and Piper tests. Verify that no new key, profile, recording or ledger file appears in Git.
+
+## Vision on Windows
+
+1. From a disposable 0.6.0 installation apply the patch, start the app and check that no capture, camera or web request occurs at startup. Run Setup-Vision.bat with option 1 twice. Confirm the second run reuses verified OCR assets. Verify that the voice environment and local profiles are unchanged.
+2. In Notepad, type sample Persian and English lines. Select a region at 100%, 125% and 150% display scaling and on a secondary display. Check cancellation, a restored window, a PNG, a dark background, an empty region and a protected window. Correct OCR before explaining only a selected error. Verify a displayed command never enters the command bar. Disable local chat and repeat. No fallback should occur.
+3. Use only a disposable Notepad document. Test a pointer move first, then a click on empty document space, scrolling and one literal line. Switch windows, resize, change the title, cover the point or hold Esc during the delay. Expect cancellation on a detected mismatch. Check the tray stop action and Ctrl+Alt+K. Confirm one action needs a new capture and a new confirmation.
+4. If installed and permission is available, test camera denial, a missing camera, a single photo and cancellation. Check that the device light turns off. Test a public direct HTML document with Edge or Chrome. Check redirect rejection. Use disposable local files and test rejection of an existing destination. Cancel all draft handoffs in a shared environment.
+5. Close the workspace during a slow operation. Check that Jarvis reappears, the command draft is preserved and no late reply, screenshot or worker remains. Reopen the workspace and confirm it is empty.

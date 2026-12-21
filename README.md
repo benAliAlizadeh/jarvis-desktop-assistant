@@ -2,11 +2,11 @@
 
 **A Windows desktop assistant with offline voice commands, reminders, notes and routines.** Type or speak a short English or Persian command to launch an app, find a video or draft a reminder. Your profile stays in SQLite on your computer.
 
-[Quick start](#quick-start) · [Local voice](docs/VOICE.md) · [Online AI](docs/ONLINE.md) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
+[Quick start](#quick-start) · [Local voice](docs/VOICE.md) · [Vision](docs/VISION.md) · [Online AI](docs/ONLINE.md) · [Commands](#try-a-command) · [Reminders](#reminders) · [Privacy](#memory-and-privacy) · [راهنمای فارسی](README.fa.md)
 
 ![Jarvis Desktop with Record and Run controls](docs/desktop.png)
 
-**0.6.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
+**0.7.0 preview** · Windows x64 · Python 3.12 recommended · PySide6 · English LTR and Persian RTL
 
 The text parser runs offline without an account, subscription or AI model. Search and web destinations use your browser. Optional local speech uses Faster-Whisper, Windows SAPI or Piper, and an opt-in “Hey Jarvis” wake word. For conversations, turn on [Local AI](docs/OLLAMA.md) and choose Ollama or LM Studio. The default is Ollama with qwen3:4b-instruct. Conversation replies are plain text. The separate **Suggest action** button can request one supported action for review.
 
@@ -65,6 +65,14 @@ In **Local AI**, select **Ollama → Compare on CPU**. Run a single installed mo
 For **LM Studio**, disable LM Link for on-device processing, start the local server on port 1234 and select a downloaded model under **Local AI**. Each provider remembers its model. Switching clears the conversation. See [local services and CPU tests](docs/OLLAMA.md#compare-on-cpu).
 
 ![Local AI settings and CPU comparison button](docs/local-ai.png)
+
+## Read a screen or photo
+
+Choose **Assistant → Vision**. Select a region or a visible window, or open a PNG or JPEG. Close Jarvis and run **Setup-Vision.bat → 1** once for Persian and English text recognition. Reopen Jarvis, check the preview, choose **Read text**, correct the result and select the error you want to **Explain locally**. The selected local model receives only the reviewed text. An image does not authorize commands.
+
+**Mouse and keyboard** allows one reviewed pointer action per captured window or a single line of literal text in Notepad. Hold **Esc** during the three-second delay to cancel. Camera photos, reading a public HTML page, file tools and draft handoffs are described in the [bilingual vision guide](docs/VISION.md).
+
+![Vision workspace with a sample error](docs/vision.png)
 
 ## Optional online requests
 
@@ -131,13 +139,13 @@ History and habit suggestions are **off by default**. Click **Apply** to change 
 
 The local database is at **%LOCALAPPDATA%\JarvisDesktop\memory.sqlite3**. It is unencrypted. Never put secrets in notes, URLs, aliases or routines. Store backups outside the repository and restore only trusted files. Restore replaces profile data, keeps the current language and local permission and recording choices, and closes the app. Previous backups can retain deleted data.
 
-## Upgrade from 0.5.4
+## Upgrade from 0.6.0
 
-Exit Jarvis first. From a clean 0.5.4 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
+Exit Jarvis first. From a clean 0.6.0 project root with the patch in the same directory, use [Git for Windows](https://git-scm.com/download/win):
 
 ~~~powershell
-git apply --check Jarvis-0.5.4-to-0.6.0.patch
-git apply Jarvis-0.5.4-to-0.6.0.patch
+git apply --check Jarvis-0.6.0-to-0.7.0.patch
+git apply Jarvis-0.6.0-to-0.7.0.patch
 .\Start.bat
 ~~~
 
@@ -153,6 +161,6 @@ Alternatively use **Apply-Patch.bat** with the same patch once. The updater stag
 
 برای فرمان صوتی، برنامه را ببند و Setup-Voice.bat را اجرا کن. پس از نصب، زبان گفتار را در «صدا» روی فارسی بگذار و در صفحهٔ دستیار F8 را نگه دار.
 
-[راهنمای کامل فارسی](README.fa.md) · [هوش آنلاین اختیاری](docs/ONLINE.md) · [نصب و تنظیم صدا](docs/VOICE.md)
+[راهنمای کامل فارسی](README.fa.md) · [هوش آنلاین اختیاری](docs/ONLINE.md) · [بینایی](docs/VISION.md) · [نصب و تنظیم صدا](docs/VOICE.md)
 
 This independent project has no selected project license yet. Third-party dependencies retain their own licenses.

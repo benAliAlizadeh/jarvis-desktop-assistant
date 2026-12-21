@@ -92,7 +92,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
             menu.addAction(tr("Open Jarvis", "باز کردن جارویس"), self.show_main)
             menu.addAction(tr("Floating ring", "حلقهٔ شناور"), self.show_mini)
             menu.addAction(tr("Hide", "مخفی کردن"), self.hide_all)
-            menu.addAction(tr("Stop routine", "توقف روال"), lambda: self.stop_flow())
+            menu.addAction(tr("Stop current task", "توقف کار فعلی"), self.emergency_stop)
             menu.addSeparator()
             menu.addAction(tr("Quit", "خروج"), self.close)
             self.tray.setContextMenu(menu)
@@ -181,27 +181,57 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
                            button(tr("Notes", "یادداشت‌ها"), lambda: self.open_book(1)), None,
                            self.suggest_btn, self.note_btn, self.summary_btn))
         self.hide_button = button(tr("Hide to tray", "کنار ساعت"), self.hide_all)
+        self.vision_dialog = None
+        self.vision_btn = button(tr("Vision", "بینایی"), self.open_vision, "alert")
+        self.vision_btn.setEnabled(not self.demo)
         self.online_dialog = None
         self.online_btn = button(tr("Online AI", "هوش آنلاین"), self.open_online)
         self.online_btn.setEnabled(not self.demo)
-        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.online_btn, None,
+        page.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.vision_btn, self.online_btn, None,
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
 
-    def open_online(self):
-        if self.demo or self.online_dialog is not None:
-            return
+    def workspace_ready(self):
+        if self.demo or self.online_dialog is not None or self.vision_dialog is not None:
+            return False
         if (self.active or self.question or
                 (self.audio and (self.op != "wake" or self.phase not in ("armed", "loading")))):
             self.status.setText(tr("Finish the current task first.", "ابتدا کار فعلی را تمام کن."))
+            return False
+        if self.op == "wake":
+            self.abort_job()
+            self.set_phase("idle")
+        self.later_wake.stop()
+        return True
+
+    def open_vision(self):
+        if not self.workspace_ready():
+            return
+        from .vision_ui import VisionDialog
+        try:
+            self.vision_dialog = VisionDialog(self)
+            self.vision_dialog.exec()
+        finally:
+            if self.vision_dialog is not None:
+                self.vision_dialog.shutdown()
+                self.vision_dialog.deleteLater()
+                self.vision_dialog = None
+            self.maybe_resume()
+
+    def emergency_stop(self):
+        if self.vision_dialog is not None:
+            self.vision_dialog.stop()
+        elif self.online_dialog is not None:
+            self.online_dialog.stop()
+        else:
+            self.stop_flow()
+
+    def open_online(self):
+        if not self.workspace_ready():
             return
         import sqlite3
         from .cloud_api import Blocked
         from .cloud_budget import Budget
         from .cloud_ui import CloudDialog
-        if self.op == "wake":
-            self.abort_job()
-            self.set_phase("idle")
-        self.later_wake.stop()
         budget = None
         try:
             path = self.memory.path.with_name("online.sqlite3") if self.memory.path else ":memory:"
@@ -428,7 +458,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         page.addStretch()
         page.addLayout(row(button(tr("Save permissions", "ذخیرهٔ دسترسی‌ها"), self.save_system, "primary"), None,
                            button(tr("System status", "وضعیت سیستم"), self.show_stats)))
-        self.hotkeys = desktop.Hotkeys(self.show_main, self.stop_flow)
+        self.hotkeys = desktop.Hotkeys(self.show_main, self.emergency_stop)
         if self.native:
             QApplication.instance().installNativeEventFilter(self.hotkeys)
             if self.keys.isChecked():
@@ -817,6 +847,9 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals):
         self.hide()
 
     def closeEvent(self, event):
+        if self.vision_dialog is not None:
+            self.vision_dialog.shutdown()
+            self.vision_dialog.reject()
         if self.online_dialog is not None:
             self.online_dialog.reject()
         self.ai.cancel()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Vision and desktop actions
+
+- Added a region and window picker, local image preview, single camera photos and optional Persian and English OCR. A selected excerpt can receive a local explanation without the screenshot, conversation or profile.
+- Added one reviewed mouse action or one line of Notepad input per window capture. Confirm the target and hold Esc to cancel during the three-second delay.
+- Added reviewed public page reading, file tools, VS Code handoff, email drafts and clipboard handoff to WhatsApp Web. Sending remains manual. Optional packages use a separate environment. See [Vision](docs/VISION.md).
+
+نسخهٔ ۰٫۷٫۰ انتخاب ناحیه یا پنجره، باز کردن عکس، عکس دوربین، تشخیص محلی متن فارسی و انگلیسی و توضیح خطا را اضافه می‌کند. کنترل موس و تایپ در Notepad در هر نوبت یک عمل تأییدشده را می‌پذیرند. خواندن صفحهٔ عمومی، ابزار فایل و تهیهٔ پیش‌نویس اختیاری‌اند.
+
 ## 0.6.0 — Optional online requests
 
 - Added a separate, permission-gated window for questions, summaries, rewriting, translation and ElevenLabs speech. Local commands and conversations keep their existing behavior.
