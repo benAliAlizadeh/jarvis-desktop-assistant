@@ -1117,7 +1117,8 @@ class Voice(HandsFree):
         elif kind == "result" and self.voice_origin in ("F8", "button") and self.voice_view != self.view_mode():
             self.set_phase("idle")
         elif kind == "result":
-            self.transcript(data["text"], review_only=data.get("review_only", False))
+            self.transcript(data["text"], review_only=data.get("review_only", False),
+                            first_pass=data.get("first_pass", ""))
         elif kind in ("tested", "silence"):
             if op == "wake" and self.valid_wake(context):
                 self.caption_transcript(data.get("raw", ""))
@@ -1132,10 +1133,12 @@ class Voice(HandsFree):
             self.set_phase("review" if self.spoken_draft else "idle")
         self.maybe_resume()
 
-    def transcript(self, raw, *, review_only=False):
+    def transcript(self, raw, *, review_only=False, first_pass=""):
         try:
             rules = "" if config.protected_speech(raw) else self.voice_prefs.get("voice_rules", "")
             text = config.correct(raw, rules)
+            if not config.protected_speech(raw):
+                text = config.colloquial_command(text)
         except ValueError:
             self.set_phase("error", tr("Check correction rules.", "قواعد اصلاح گفتار را بررسی کن."))
             return
@@ -1148,7 +1151,8 @@ class Voice(HandsFree):
         self.show_main()
         self.entry.setText(text)
         self.spoken_draft = text
-        self.set_phase("review")
+        first_reading = tr("First reading", "برداشت اول") + " • " + first_pass if first_pass else ""
+        self.set_phase("review", first_reading)
         decision = self.assess_voice(raw) if self.v_auto.isChecked() and not review_only else None
         if decision and not self.pending_voice.strip() and decision.route == "allowed":
             self.submit(reviewed=decision.action)

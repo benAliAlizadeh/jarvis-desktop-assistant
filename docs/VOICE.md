@@ -140,6 +140,8 @@ Say “pause the music”, “previous track”, “آهنگ رو عوض کن”
 
 برای باز کردن مستقیم ویدیو، در «میانبرها» نوع «سایت» را انتخاب کن و لینک ویدیو را با نام آهنگ ذخیره کن. برای عنوان‌های تازه، کلید YouTube Data API v3 را در «تنظیمات ← موسیقی» ذخیره کن. اگر کلید یا نتیجهٔ مناسب پیدا نشود، جارویس صفحهٔ جست‌وجو را باز می‌کند. شروع خودکار پخش به تنظیم مرورگر بستگی دارد.
 
-In Persian and English mode, a short command with an uncertain language may receive a second local pass if both Large-v3-Turbo and Medium are installed. A command recovered by Medium always requires review before a hands-free action. This retry can take longer on CPU.
+## Reviewing short bilingual commands
 
-در حالت «فارسی و انگلیسی»، اگر زبان یک فرمان کوتاه نامطمئن باشد و هر دو مدل Large-v3-Turbo و Medium نصب باشند، جارویس می‌تواند همان صدا را یک بار دیگر روی دستگاه بررسی کند. اجرای فرمانی که مدل دوم پیدا کرده، به تأیید تو نیاز دارد. این بررسی روی پردازنده زمان بیشتری می‌گیرد.
+Select **Voice → Microphone → Persian and English**. Jarvis detects each utterance locally. For unclear short commands about a named service or music, it can compare Persian and English readings of the same audio. In Record or F8, edit the proposed text and press Enter. In hands-free mode, check the proposed destination in the ring or tray menu and allow it once. The diagnostics page shows the first reading and the proposed text. If another local pass is needed and Large-v3-Turbo and Medium are both installed, the retry may take longer.
+
+در «صدا ← میکروفن»، «فارسی و انگلیسی» را انتخاب کن. اگر فرمان کوتاهی دربارهٔ یک سرویس یا موسیقی نامفهوم باشد، جارویس برداشت فارسی و انگلیسی همان صدا را روی دستگاه مقایسه می‌کند. در ضبط دستی یا F8 می‌توانی متن پیشنهادی را ویرایش کنی و Enter بزنی. در حالت بی‌دست، مقصد پیشنهادی در منوی حلقه یا کنار ساعت برای تأیید یک‌باره نمایش داده می‌شود. در «تشخیص محلی» برداشت اول و متن پیشنهادی را می‌بینی. اگر مدل‌های Large-v3-Turbo و Medium نصب باشند و بررسی دوباره لازم شود، پاسخ می‌تواند بیشتر طول بکشد.

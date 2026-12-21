@@ -213,6 +213,14 @@ class Background(unittest.TestCase):
             w.submit()
             change.assert_not_called()
 
+    def test_editable_command_uses_the_same_spoken_form_as_wake(self):
+        w = self.w
+        with patch.object(w, "submit") as dispatch:
+            w.transcript("یوتوبو باز کن", review_only=True, first_pass="YouTube example")
+        dispatch.assert_not_called()
+        self.assertEqual(w.planner.plan(w.entry.text()).target, "https://www.youtube.com/")
+        self.assertIn("YouTube example", w.voice_status.text())
+
     def test_secondary_speech_requires_review_even_when_auto_is_on(self):
         w = self.w
         w.show_mini()
@@ -452,6 +460,12 @@ class Signals(unittest.TestCase):
         self.assertEqual(result, "")
         self.assertEqual((audit["review_command"], audit["first_pass"], timing["language"]), (True, "YouTube example.", "fa"))
         self.assertEqual(worker.command_target(audit["raw"]), ("open", "YouTube"))
+        audit.clear()
+        with patch.object(worker, "load_asr", return_value=model):
+            manual = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",
+                                      audit=audit)
+        self.assertEqual(worker.command_target(manual), ("open", "YouTube"))
+        self.assertTrue(audit["review_command"])
 
     def test_disagreement_or_negation_vetoes_a_suggestion(self):
         from types import SimpleNamespace

@@ -290,7 +290,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
                    vad_parameters={"min_silence_duration_ms": 400, "min_speech_duration_ms": 120})
     fixed = None if language == "auto" else language
     review_decoders = {}
-    if language == "fa-en" and strict and len(audio) <= 5 * RATE:
+    if language == "fa-en" and len(audio) <= 5 * RATE:
         segments, info = model.transcribe(waveform, language=fixed, review_decoders=review_decoders, **options)
     else:
         segments, info = model.transcribe(waveform, language=fixed, **options)
@@ -310,7 +310,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
     segments = list(segments)
     raw = " ".join(seg.text.strip() for seg in segments)
     primary = raw
-    weak_detection = uncertain_language or (strict and getattr(info, "language_probability", 1) < .45)
+    weak_detection = uncertain_language or getattr(info, "language_probability", 1) < .45
     from .voice_config import protected_speech
     retry = (language == "fa-en" and len(audio) <= 5 * RATE and bool(raw)
              and not command_target(raw) and not protected_speech(raw))
@@ -552,9 +552,10 @@ def capture(job, stopped, emit=send):
     audit = {} if quick or job.get("captions") or job["op"] in ("diagnostic", "wake_test") or job["lang"] == "fa-en" else None
     result = recognize(audio, job["lang"], model_name=job["model"], strict=quick or job["op"] != "listen", timing=timing, audit=audit)
     if quick and audit["raw"] and (not result or timing.get("clipped") or timing.get("capped")):
-        emit("result", text=audit["raw"], review_only=True)
+        emit("result", text=audit["raw"], review_only=True, timing=timing,
+             first_pass=audit.get("first_pass", ""))
         return
-    if (not result and audit and audit.get("review_command") and job["op"] in ("wake", "diagnostic", "wake_test")
+    if (audit and audit.get("review_command") and job["op"] in ("listen", "wake", "diagnostic", "wake_test")
             and not timing.get("clipped") and not timing.get("capped")):
         emit("result", text=audit["raw"], review_only=True, timing=timing,
              **({"first_pass": audit["first_pass"]} if "first_pass" in audit and job["op"] != "wake" else {}))
