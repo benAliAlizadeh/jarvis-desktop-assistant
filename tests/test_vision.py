@@ -207,6 +207,119 @@ class Policy(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-1], "check")
 
 
+class CaptureRegression(unittest.TestCase):
+    @staticmethod
+    def display(name, rect, image):
+        return SimpleNamespace(name=lambda: name, geometry=lambda: rect,
+                               grabWindow=MagicMock(return_value=SimpleNamespace(toImage=image.copy)))
+
+    def test_panel_model_does_not_need_to_match_windows_device_path(self):
+        pixels = frame().scaled(300, 150)
+        pixels.setDevicePixelRatio(1.5)
+        pixels.setPixelColor(17, 9, QColor("red"))
+        panel = self.display("LCD-Panel", QRect(0, 0, 200, 100), pixels)
+        target = replace(TARGET, monitor=r"\\.\DISPLAY1", bounds=(17, 9, 217, 109))
+        with patch.object(win, "QGuiApplication") as app, \
+                patch.object(win, "foreground", return_value=(0, 0, 300, 150)), \
+                patch.object(win, "desktop_crop") as native:
+            app.screens.return_value = [panel]
+            result = win.visible_image(target)
+            native.assert_not_called()
+        self.assertEqual(result.size(), frame().size())
+        self.assertEqual(result.devicePixelRatio(), 1)
+        self.assertEqual(result.pixelColor(0, 0), QColor("red"))
+
+    def test_same_model_and_resolution_on_second_display_left_of_primary(self):
+        primary = self.display("Identical", QRect(0, 0, 200, 100), frame())
+        second = self.display("Identical", QRect(-200, 10, 200, 100), frame())
+        with patch.object(win, "QGuiApplication") as app, \
+                patch.object(win, "foreground", return_value=TARGET.bounds), \
+                patch.object(win, "desktop_crop") as native:
+            app.screens.return_value = [primary, second]
+            self.assertEqual(win.visible_image(TARGET), frame())
+        primary.grabWindow.assert_not_called()
+        second.grabWindow.assert_called_once()
+        native.assert_not_called()
+
+    def test_unmapped_display_or_invalid_frame_uses_bounded_native_crop(self):
+        panel = self.display("panel", QRect(-200, 10, 200, 100), frame().scaled(199, 100))
+        for displays in ([], [panel], [panel, panel]):
+            with patch.object(win, "QGuiApplication") as app, \
+                    patch.object(win, "foreground", return_value=TARGET.bounds), \
+                    patch.object(win, "desktop_crop", return_value=frame()) as native:
+                app.screens.return_value = displays
+                self.assertEqual(win.visible_image(TARGET), frame())
+                native.assert_called_once_with(TARGET.bounds)
+
+    def test_revalidate_target_for_both_paths(self):
+        with patch.object(win, "qt_crop", return_value=frame()), \
+                patch.object(win, "foreground", side_effect=[TARGET.bounds, win.NotForeground()]):
+            with self.assertRaises(win.NotForeground):
+                win.visible_image(TARGET)
+        with patch.object(win, "qt_crop", side_effect=OSError()), \
+                patch.object(win, "foreground", side_effect=[TARGET.bounds, win.NotForeground()]), \
+                patch.object(win, "desktop_crop") as native:
+            with self.assertRaises(win.NotForeground):
+                win.visible_image(TARGET)
+            native.assert_not_called()
+
+    def test_outside_monitor_oversize_and_wrong_native_size_rejected(self):
+        with patch.object(win, "qt_crop", return_value=QImage()) as qt, \
+                patch.object(win, "foreground", return_value=TARGET.bounds), \
+                patch.object(win, "desktop_crop", return_value=frame().scaled(199, 50)) as native:
+            with self.assertRaisesRegex(win.CaptureError, "V03"):
+                win.visible_image(replace(TARGET, bounds=(-201, 10, 0, 110)))
+            with patch.object(win, "MAX_PIXELS", 100), self.assertRaisesRegex(win.CaptureError, "V04"):
+                win.visible_image(TARGET)
+            qt.assert_not_called()
+            native.assert_not_called()
+            with self.assertRaisesRegex(win.CaptureError, "V05"):
+                win.visible_image(TARGET)
+
+    def test_native_top_down_bgr_padding_and_resource_release(self):
+        # One pixel wide, two rows. Each BGR row has a padding byte.
+        raw = c.create_string_buffer(b"\x00\x00\xff\0\xff\x00\x00\0")
+        user, gdi = MagicMock(), MagicMock()
+        user.GetDC.return_value = 10
+        gdi.CreateCompatibleDC.return_value = 11
+        gdi.SelectObject.return_value = 13
+
+        def dib(dc, ptr, usage, pixels, section, offset):
+            info = c.cast(ptr, c.POINTER(win.BitmapInfo)).contents
+            self.assertEqual((info.size, info.width, info.height, info.bits), (40, 1, -2, 24))
+            c.cast(pixels, c.POINTER(c.c_void_p))[0] = c.addressof(raw)
+            return 12
+
+        gdi.CreateDIBSection.side_effect = dib
+        with patch.object(win, "capture_apis", return_value=(user, gdi)):
+            result = win.desktop_crop((-4, 5, -3, 7))
+            gdi.BitBlt.assert_called_once_with(11, 0, 0, 1, 2, 10, -4, 5, 0x40CC0020)
+            c.memset(raw, 0, 8)
+            self.assertEqual(result.pixelColor(0, 0), QColor("red"))
+            self.assertEqual(result.pixelColor(0, 1), QColor("blue"))
+            gdi.BitBlt.return_value = False
+            with self.assertRaises(OSError):
+                win.desktop_crop((-4, 5, -3, 7))
+        self.assertEqual(user.ReleaseDC.call_count, 2)
+        self.assertEqual(gdi.DeleteDC.call_count, 2)
+        self.assertEqual(gdi.DeleteObject.call_count, 2)
+        self.assertEqual(gdi.SelectObject.call_args.args, (11, 13))
+
+    def test_setup_reports_ready_only_after_success(self):
+        with patch.object(setup_vision, "install") as installer, patch("builtins.print") as report:
+            installer.side_effect = KeyboardInterrupt
+            with self.assertRaisesRegex(SystemExit, "cancelled"):
+                setup_vision.main(["4"])
+            report.assert_not_called()
+            installer.side_effect = OSError()
+            with self.assertRaises(SystemExit):
+                setup_vision.main(["4"])
+            report.assert_not_called()
+            installer.side_effect = None
+            setup_vision.main(["4"])
+            report.assert_called_once()
+
+
 class Workspace(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -355,6 +468,64 @@ class Workspace(unittest.TestCase):
         self.assertFalse(d.arm_btn.isEnabled())
         self.assertIsNone(d.target)
         self.assertIsNone(d.map.mark)
+
+    def test_focus_refusal_allows_manual_switch_before_capture(self):
+        d = self.d
+        d.windows.addItem("Example", TARGET)
+        d.windows.setCurrentIndex(d.windows.count()-1)
+        with patch.object(win, "activate", side_effect=win.NotForeground()), \
+                patch.object(win, "in_front", side_effect=[False, True]), \
+                patch.object(win, "visible_image", return_value=frame()) as grab:
+            d.window_image()
+            self.assertEqual(d.job, "wait-focus")
+            self.assertFalse(d.hidden_for_capture)
+            self.assertIn("Alt+Tab", d.status.text())
+            d.tick()
+            grab.assert_not_called()
+            d.tick()
+            self.assertEqual(d.job, "window")
+            self.foreground.assert_called_once_with(TARGET)
+            d.due = 0
+            d.tick()
+            grab.assert_called_once_with(TARGET)
+        self.assertTrue(d.ocr_btn.isEnabled())
+        self.assertEqual(d.target, TARGET)
+        self.assertFalse(d.hidden_for_capture)
+
+    def test_manual_switch_timeout_and_escape_do_not_capture(self):
+        d = self.d
+        d.windows.addItem("Example", TARGET)
+        d.windows.setCurrentIndex(d.windows.count()-1)
+        with patch.object(win, "activate", side_effect=win.NotForeground()), \
+                patch.object(win, "visible_image") as grab:
+            d.window_image()
+            d.due = 0
+            d.tick()
+            self.assertIn("V02", d.status.text())
+            d.window_image()
+            self.key.return_value = True
+            d.tick()
+            self.assertFalse(d.job)
+            self.assertIsNone(d.pending)
+            grab.assert_not_called()
+
+    def test_capture_error_restores_dialog_and_input_never_waits(self):
+        d = self.d
+        d.windows.addItem("Example", TARGET)
+        d.windows.setCurrentIndex(d.windows.count()-1)
+        with patch.object(win, "visible_image", side_effect=win.CaptureError("V05")):
+            d.window_image()
+            d.due = 0
+            d.tick()
+            self.assertIn("V05", d.status.text())
+            self.assertFalse(d.hidden_for_capture)
+            self.assertTrue(d.tabs.isEnabled())
+        with patch.object(win, "activate", side_effect=win.NotForeground()):
+            self.arm_click()
+            self.assertFalse(d.job)
+            self.assertIsNone(d.gesture)
+            self.assertFalse(d.hidden_for_capture)
+            self.send.assert_not_called()
 
     def arm_click(self):
         d = self.d

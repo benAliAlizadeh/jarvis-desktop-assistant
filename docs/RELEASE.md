@@ -6,10 +6,10 @@ Use the same checkout for running Jarvis and publishing changes. The app keeps e
 
 1. Review `git status --short` and save your own source changes first. Close Jarvis, including the tray icon. Place a trusted patch beside **Apply-Patch.bat**. Run **Start.bat** once before the first update to set up Python.
 2. Apply the patch and wait for the success message. The updater verifies both releases and saves the previous source files in the profile's backups folder. It preserves the repository and local profile.
-3. Run **Start.bat**, test the change and review the diff in your usual Git client. Stage the updated project files, including `RELEASE.json` and the new `Setup-Vision.bat`, `tools/setup_vision.py`, `jarvis/vision*.py` modules, `tests/test_vision.py`, `docs/VISION.md` and its two screenshots. The patch already includes the new manifest.
+3. Run **Start.bat**, test the change and review the diff in your usual Git client. Stage the updated project files, including `RELEASE.json`. Existing OCR, camera and browser packages from 0.7.0 can be reused without setup. The patch already includes the new manifest.
 
 ~~~powershell
-.\Apply-Patch.bat .\Jarvis-0.6.0-to-0.7.0.patch
+.\Apply-Patch.bat .\Jarvis-0.7.0-to-0.7.1.patch
 ~~~
 
 ## Check the staged changes

@@ -24,6 +24,9 @@ def guarded(method):
             return
         try:
             return method(self, *args)
+        except win.CaptureError as exc:
+            self.stop()
+            self.note(str(exc), True)
         except (OSError, ValueError, TypeError, RuntimeError, OverflowError, subprocess.SubprocessError):
             self.stop()
             self.note(tr("Stopped. Check the input, permissions and selected window.",
@@ -274,6 +277,10 @@ class VisionDialog(QDialog):
         for target in win.windows():
             title = Path(target.exe).name + "   •   " + target.title
             self.windows.addItem(title, target)
+        if not self.windows.count():
+            self.note(tr("V01 • No visible windows. Restore a window and refresh the list.",
+                         "V01 • پنجره‌ای پیدا نشد. پنجره را از حالت کوچک‌شده خارج کن و فهرست را تازه کن."), True)
+            return
         self.note(tr("Choose a visible, restored window.", "پنجره‌ای را انتخاب کن که باز و قابل مشاهده باشد."))
 
     def conceal(self):
@@ -308,9 +315,22 @@ class VisionDialog(QDialog):
             return
         self.forget_target()
         self.pending = target
+        try:
+            win.activate(target)
+        except win.NotForeground:
+            # Windows can decline focus changes. Only a capture request may wait
+            # for the user to switch manually. An input action must stop instead.
+            self.due = time.monotonic() + 8
+            self.note(tr("Switch to the selected window with Alt+Tab within 8 seconds. Esc cancels.",
+                         "تا ۸ ثانیه با Alt+Tab به پنجرهٔ انتخابی برو. برای لغو Esc را بزن."))
+            self.busy("wait-focus")
+            return
+        self.begin_window_capture()
+
+    def begin_window_capture(self):
+        self.note(tr("Capturing the selected window…", "در حال گرفتن تصویر پنجرهٔ انتخابی…"))
         self.busy("window")
         self.conceal()
-        win.activate(target)
         self.due = time.monotonic() + 0.45
 
     def capture(self):
@@ -538,6 +558,13 @@ class VisionDialog(QDialog):
             return
         if win.emergency():
             self.stop()
+            return
+        if self.job == "wait-focus":
+            if time.monotonic() >= self.due:
+                raise win.NotForeground()
+            if win.in_front(self.pending):
+                win.foreground(self.pending)
+                self.begin_window_capture()
             return
         if self.job == "armed":
             gesture = self.gesture

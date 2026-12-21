@@ -40,10 +40,17 @@ def install(choice):
     subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in (*PACKAGES, "4"):
+def main(args):
+    if len(args) != 1 or args[0] not in (*PACKAGES, "4"):
         raise SystemExit("Run Setup-Vision.bat")
     try:
-        install(sys.argv[1])
+        install(args[0])
+    except KeyboardInterrupt:
+        raise SystemExit("Vision setup cancelled. Run Setup-Vision.bat again to resume.") from None
     except (ImportError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"Vision setup stopped. {exc}") from None
+    print("Ready. Start Jarvis and open Vision.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

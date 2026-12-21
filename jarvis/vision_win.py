@@ -6,9 +6,10 @@ from functools import lru_cache
 
 import psutil
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QImage
 
 from .vision import Target, MAX_PIXELS
+from .language import tr
 
 
 class Monitor(c.Structure):
@@ -111,42 +112,165 @@ def windows():
     return choices
 
 
+class CaptureError(OSError):
+    """A user-facing capture failure, with no title, application path or image data."""
+
+
+class NotForeground(CaptureError):
+    def __init__(self):
+        super().__init__(tr("V02 • The selected window is not in front. Try again or use Select region.",
+                            "V02 • پنجرهٔ انتخابی در جلو نیست. دوباره امتحان کن یا «انتخاب ناحیه» را بزن."))
+
+
+def checked_monitor(target):
+    try:
+        current, rect = inspect(target.handle)
+    except OSError:
+        raise CaptureError(tr("V01 • Window unavailable. Restore it and list windows again.",
+                              "V01 • پنجره در دسترس نیست. آن را باز کن و دوباره «فهرست پنجره‌ها» را بزن.")) from None
+    if current != target:
+        raise CaptureError(tr("V01 • The window changed. List windows and select it again.",
+                              "V01 • پنجره تغییر کرده. «فهرست پنجره‌ها» را بزن و دوباره انتخابش کن."))
+    return rect
+
+
+def in_front(target):
+    return user32().GetForegroundWindow() == target.handle
+
+
 def activate(target):
-    if inspect(target.handle)[0] != target:
-        raise OSError
-    a = user32()
-    if a.GetForegroundWindow() != target.handle and not a.SetForegroundWindow(w.HWND(target.handle)):
-        raise OSError
+    checked_monitor(target)
+    if not in_front(target) and not user32().SetForegroundWindow(w.HWND(target.handle)):
+        raise NotForeground()
 
 
 def foreground(target):
-    current, screen = inspect(target.handle)
-    if current != target or user32().GetForegroundWindow() != target.handle:
-        raise OSError
+    screen = checked_monitor(target)
+    if not in_front(target):
+        raise NotForeground()
     return screen
 
 
 def screenshot(screen):
     if screen not in QGuiApplication.screens():
-        raise OSError
+        raise CaptureError(tr("V03 • Display disconnected. Refresh the list.",
+                              "V03 • نمایشگر جدا شده. فهرست را تازه کن."))
     image = screen.grabWindow(0).toImage()
     image.setDevicePixelRatio(1)
     if image.isNull() or image.width() * image.height() > MAX_PIXELS:
-        raise OSError
+        raise CaptureError(tr("V03 • Cannot read this display. Try capturing a smaller window.",
+                              "V03 • تصویر نمایشگر در دسترس نیست. یک پنجرهٔ کوچک‌تر را امتحان کن."))
     return image
 
 
-def visible_image(target):
-    x, y, right, bottom = foreground(target)
-    screen = next((s for s in QGuiApplication.screens() if s.name().lower() == target.monitor.lower()), None)
-    if screen is None:
-        raise OSError
-    image = screenshot(screen)
+def qt_crop(monitor, bounds):
+    # Qt may show a panel model while Win32 reports a display device path.
+    # Windows keeps screen origins in desktop coordinates. Qt sizes can be
+    # scaled, so verify the actual grab's pixels, not the logical geometry size.
+    x, y, right, bottom = monitor
+    matches = [s for s in QGuiApplication.screens() if s.geometry().getCoords()[:2] == (x, y)]
+    if len(matches) != 1 or (right - x) * (bottom - y) > MAX_PIXELS:
+        return QImage()
+    image = screenshot(matches[0])
     if (image.width(), image.height()) != (right - x, bottom - y):
-        raise OSError
-    foreground(target)
-    left, top, end, base = target.bounds
+        return QImage()
+    left, top, end, base = bounds
     return image.copy(left - x, top - y, end - left, base - top)
+
+
+class BitmapInfo(c.Structure):
+    # BITMAPINFOHEADER with an unused RGBQUAD. Negative height means top-down.
+    _fields_ = [("size", c.c_uint32), ("width", c.c_int32), ("height", c.c_int32),
+                ("planes", c.c_uint16), ("bits", c.c_uint16), ("rest", c.c_uint32 * 7)]
+
+
+@lru_cache(maxsize=1)
+def capture_apis():
+    user = user32()
+    gdi = c.WinDLL("gdi32", use_last_error=True)
+    handle, integer = c.c_void_p, c.c_int
+    for api, name, result, args in (
+        (user, "GetDC", handle, [w.HWND]),
+        (user, "ReleaseDC", integer, [w.HWND, handle]),
+        (gdi, "CreateCompatibleDC", handle, [handle]),
+        (gdi, "CreateDIBSection", handle, [handle, c.POINTER(BitmapInfo), c.c_uint32,
+                                           c.POINTER(handle), handle, c.c_uint32]),
+        (gdi, "SelectObject", handle, [handle, handle]),
+        (gdi, "BitBlt", integer, [handle, integer, integer, integer, integer, handle, integer, integer, c.c_uint32]),
+        (gdi, "GdiFlush", integer, []),
+        (gdi, "DeleteObject", integer, [handle]),
+        (gdi, "DeleteDC", integer, [handle]),
+    ):
+        func = getattr(api, name)
+        func.argtypes, func.restype = args, result
+    return user, gdi
+
+
+def desktop_crop(bounds):
+    """Copy only the visible physical rectangle if Qt cannot map the screen."""
+    left, top, right, bottom = bounds
+    width, height = right - left, bottom - top
+    user, gdi = capture_apis()
+    source = user.GetDC(None)
+    if not source:
+        raise OSError
+    dest = bitmap = previous = None
+    try:
+        dest = gdi.CreateCompatibleDC(source)
+        if not dest:
+            raise OSError
+        info = BitmapInfo(size=40, width=width, height=-height, planes=1, bits=24)
+        address = c.c_void_p()
+        bitmap = gdi.CreateDIBSection(source, c.byref(info), 0, c.byref(address), None, 0)
+        if not bitmap or not address.value:
+            raise OSError
+        previous = gdi.SelectObject(dest, bitmap)
+        if not previous:
+            raise OSError
+        # SRCCOPY | CAPTUREBLT includes visible layered overlays.
+        if not gdi.BitBlt(dest, 0, 0, width, height, source, left, top, 0x40CC0020) or not gdi.GdiFlush():
+            raise OSError
+        stride = (width * 3 + 3) & ~3
+        pixels = c.string_at(address, stride * height)
+        return QImage(pixels, width, height, stride, QImage.Format_BGR888).convertToFormat(QImage.Format_RGB32)
+    finally:
+        if previous:
+            gdi.SelectObject(dest, previous)
+        if bitmap:
+            gdi.DeleteObject(bitmap)
+        if dest:
+            gdi.DeleteDC(dest)
+        user.ReleaseDC(None, source)
+
+
+def visible_image(target):
+    monitor = foreground(target)
+    x, y, right, bottom = monitor
+    left, top, end, base = target.bounds
+    if not (x <= left < end <= right and y <= top < base <= bottom):
+        raise CaptureError(tr("V03 • Display layout changed. Refresh the window list.",
+                              "V03 • چیدمان نمایشگرها تغییر کرده. فهرست پنجره‌ها را تازه کن."))
+    size = (end - left, base - top)
+    if size[0] * size[1] > MAX_PIXELS:
+        raise CaptureError(tr("V04 • Window too large. Make it smaller and list windows again.",
+                              "V04 • پنجره بیش از حد بزرگ است. آن را کوچک کن و فهرست را تازه کن."))
+    try:
+        image = qt_crop(monitor, target.bounds)
+    except (OSError, RuntimeError):
+        image = QImage()
+    if image.isNull() or (image.width(), image.height()) != size:
+        foreground(target)
+        try:
+            image = desktop_crop(target.bounds)
+        except (OSError, c.ArgumentError, ValueError):
+            image = QImage()
+    if monitor != foreground(target):
+        raise CaptureError(tr("V03 • Display changed during capture. Refresh the window list.",
+                              "V03 • نمایشگر هنگام ثبت تصویر تغییر کرد. فهرست پنجره‌ها را تازه کن."))
+    if image.isNull() or (image.width(), image.height()) != size:
+        raise CaptureError(tr("V05 • Window capture failed. Try Select region on that display.",
+                              "V05 • گرفتن تصویر پنجره ناموفق بود. روی همان نمایشگر «انتخاب ناحیه» را بزن."))
+    return image.convertToFormat(QImage.Format_RGB32)
 
 
 def emergency():

@@ -20,10 +20,10 @@ if "%MODE%"=="5" exit /b 0
 if not exist ".venv-vision\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -m venv .venv-vision
   if errorlevel 1 goto fail
+  if not exist ".venv-vision\Scripts\python.exe" goto fail
 )
 ".venv-vision\Scripts\python.exe" -m tools.setup_vision "%MODE%"
-if errorlevel 1 goto fail
-echo Ready. Start Jarvis and open Vision.
+if not "%errorlevel%"=="0" goto fail
 pause
 exit /b 0
 :fail

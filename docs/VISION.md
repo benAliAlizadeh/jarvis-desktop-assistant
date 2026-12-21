@@ -21,6 +21,20 @@ Screen and window selection, opening an image, file tools and the single-action 
 
 For an error message choose **1**. Python 3.12 x64 is recommended. Setup uses prebuilt packages only. It reuses matching versions and verifies the two language files against pinned SHA-256 values. Rerun the same option after an interrupted installation. The script does not capture an image, enable camera access, open a browser or pull a language model. The two OCR files total about 4.55 MB. Python packages are additional downloads. Keep the language files in `%LOCALAPPDATA%\JarvisDesktop\vision\tessdata`. Dependencies and model files retain their own licenses and stay outside Git.
 
+## Window capture in 0.7.1
+
+Select **List windows**, pick a restored window such as VS Code and choose **Capture window**. The result appears in the preview. The app does not save an image file automatically. Screen capture uses the desktop app even if the optional OCR tools are absent. If setup previously completed, skip reinstalling it.
+
+If Windows declines to raise the window, use **Alt+Tab** within eight seconds to switch to that exact window. The app waits for a manual switch only during capture. Mouse and keyboard actions still stop immediately on a focus failure. Press Esc to cancel.
+
+| Code | Next step |
+|---|---|
+| V01 | Restore the target, refresh the list and select the window again. Changes to its title or position invalidate the old selection. |
+| V02 | The window was out of focus. Try again and switch to the selected window if prompted. |
+| V03 | The display layout changed or the display is unavailable. Refresh the list. |
+| V04 | Reduce the window size and select it again. |
+| V05 | Try **Select region** on that display. A region supports OCR but cannot be used to send mouse or keyboard input. |
+
 ## Explain an error
 
 1. Leave the error visible. Choose the display and **Select region**. Jarvis hides its windows, freezes the selected display in memory and lets you drag a rectangle. Press Esc to cancel. The frozen screen includes everything visible, so hide sensitive material first.
@@ -68,6 +82,20 @@ Use a harmless test window such as an empty Notepad document. Only **Capture win
 | ۴ | هر سه قابلیت |
 
 برای توضیح خطای روی صفحه گزینهٔ **۱** کافی است. نصب‌کننده از محیط جداگانهٔ `.venv-vision` استفاده می‌کند. فایل‌های زبان حدود ۴٫۵۵ مگابایت‌اند و بسته‌های پایتون جداگانه دانلود می‌شوند. در صورت قطع دانلود همان گزینه را دوباره اجرا کن. نسخه‌های سازگار و مدل‌های تأییدشده استفاده می‌شوند. نصب‌کننده به دوربین دسترسی نمی‌گیرد، از صفحه عکس نمی‌گیرد و مدل گفت‌وگو دانلود نمی‌کند. فایل‌های زبان در `%LOCALAPPDATA%\JarvisDesktop\vision\tessdata` نگهداری می‌شوند.
+
+## تصویر پنجره در نسخهٔ ۰٫۷٫۱
+
+«فهرست پنجره‌ها» را بزن، یک پنجرهٔ باز مثل VS Code را انتخاب کن و «تصویر پنجره» را بزن. نتیجه در کادر پیش‌نمایش دیده می‌شود و فایل عکس خودکار ذخیره نمی‌شود. گرفتن تصویر به نصب ابزار تشخیص متن وابسته نیست. اگر نصب قبلی کامل شده، نیازی به تکرار آن نداری.
+
+اگر ویندوز اجازه نداد پنجره جلو بیاید، با دیدن پیام مربوطه حداکثر تا ۸ ثانیه با **Alt+Tab** به همان پنجره برو. برای لغو Esc را بزن. این مهلت فقط برای عکس گرفتن است. در کنترل موس و صفحه‌کلید اگر پنجرهٔ هدف فعال نباشد کار فوراً متوقف می‌شود.
+
+| کد | راه‌حل |
+|---|---|
+| V01 | پنجره را از حالت کوچک‌شده خارج کن، فهرست را تازه کن و دوباره آن را انتخاب کن. تغییر عنوان یا موقعیت هم انتخاب قبلی را نامعتبر می‌کند. |
+| V02 | پنجرهٔ هدف جلو نبود. دوباره امتحان کن و در صورت نمایش پیام، به پنجرهٔ انتخابی برو. |
+| V03 | نمایشگر در دسترس نیست یا چیدمان تغییر کرده است. فهرست را تازه کن. |
+| V04 | اندازهٔ پنجره را کم کن و دوباره آن را انتخاب کن. |
+| V05 | روی همان نمایشگر «انتخاب ناحیه» را امتحان کن. این روش برای خواندن متن مناسب است و امکان کنترل موس یا صفحه‌کلید نمی‌دهد. |
 
 ## توضیح خطای روی صفحه
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — Window capture
+
+- Matched Windows monitor origins to actual screenshot pixels, including scaled and secondary displays with different Qt and Windows names. Added a native crop of the same visible rectangle when Qt cannot resolve the display.
+- Added capture-specific messages and an eight-second manual switch when Windows declines to bring the selected window forward. Input actions still require immediate focus and fresh validation.
+- Fixed the misleading Ready message after an interrupted vision setup. Existing installations need no package changes.
+
+نسخهٔ ۰٫۷٫۱ مشکل ثبت تصویر پنجره با نام‌های متفاوت نمایشگر را رفع می‌کند. در صورت نیاز، برای رفتن به همان پنجره با Alt+Tab هشت ثانیه فرصت داری. پیام موفقیت نصب فقط پس از تکمیل بررسی‌ها نمایش داده می‌شود.
+
 ## 0.7.0 — Vision and desktop actions
 
 - Added a region and window picker, local image preview, single camera photos and optional Persian and English OCR. A selected excerpt can receive a local explanation without the screenshot, conversation or profile.
