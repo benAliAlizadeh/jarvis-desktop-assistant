@@ -114,7 +114,8 @@ class Assets(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        # Windows runners can supply TEMP through its short (8.3) alias.
+        self.root = Path(tmp.name).resolve()
         self.spec = dict(bytes=4, sha256=hashlib.sha256(b"abcd").hexdigest(),
                          url="https://example.invalid/file", group="test")
         self.dest = self.root / "m.bin"
