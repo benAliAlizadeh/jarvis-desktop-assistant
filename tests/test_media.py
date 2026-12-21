@@ -1,8 +1,9 @@
 import unittest
+import subprocess
 from jarvis.commands import Planner
 from jarvis.memory import Memory
 from jarvis.voice_config import speech_decision
-from jarvis.windows_media import arguments
+from jarvis.windows_media import arguments, POWERSHELL, SELECT_PLAYER
 
 
 class MediaCommands(unittest.TestCase):
@@ -23,6 +24,22 @@ class MediaCommands(unittest.TestCase):
                 decision = speech_decision(phrase, self.planner)
                 self.assertEqual((decision.route, decision.action.target), ("allowed", target))
                 self.assertEqual(self.planner.plan(decision.text).target, target)
+
+    @unittest.skipUnless(POWERSHELL.is_file(), "Requires Windows PowerShell")
+    def test_choose_player_from_windows_sessions(self):
+        script = SELECT_PLAYER + """
+function Is-Playing($player) { return $player -like 'playing*' }
+function Has-Track($player) { return $player -ne 'empty' }
+function Reply($code) { throw $code }
+Select-Player 'empty' @('empty', 'paused')
+Select-Player 'paused' @('paused', 'playing')
+Select-Player 'paused' @('paused', 'queued')
+Select-Player $null @('paused')
+try { Select-Player 'empty' @('empty', 'paused', 'queued') } catch { $_.Exception.Message }
+"""
+        result = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-Command", script],
+                                capture_output=True, text=True, check=True, timeout=15)
+        self.assertEqual(result.stdout.splitlines(), ["paused", "playing", "paused", "paused", "choose-player"])
 
     def test_no_unintended_player_or_action(self):
         for phrase in ("pause Netflix", "don't pause SoundCloud", "آهنگ رو عوض نکن",

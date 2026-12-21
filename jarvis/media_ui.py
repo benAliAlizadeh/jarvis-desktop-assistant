@@ -15,6 +15,8 @@ ERRORS = {
     "proxy-unsupported": ("Could not select the requested proxy mode in v2rayN.", "انتخاب حالت پروکسی در v2rayN ممکن نشد."),
     "missing": ("Play a track in the requested player first.", "اول یک آهنگ در پخش‌کنندهٔ موردنظر پخش کن."),
     "ambiguous": ("Several SoundCloud players are open. Keep one active.", "چند پخش‌کنندهٔ ساندکلود باز است. فقط یکی را فعال نگه دار."),
+    "choose-player": ("Several players have music. Select one in Windows or name SoundCloud.",
+                      "چند پخش‌کننده آهنگ دارند. یکی را در ویندوز انتخاب کن یا در فرمان بگو «ساندکلود»."),
     "unsupported": ("This player declined the command.", "پخش‌کننده این فرمان را نپذیرفت."),
     "no-title": ("This player did not provide a track title.", "پخش‌کننده نام آهنگ را اعلام نکرد."),
     "error": ("Windows media controls are unavailable.", "دسترسی به کنترل پخش ویندوز امکان‌پذیر نیست."),

@@ -5,6 +5,22 @@ POWERSHELL = WIN / "System32/WindowsPowerShell/v1.0/powershell.exe"
 OPERATIONS = {"pause", "play", "next", "previous", "title"}
 TARGETS = {"active", "soundcloud"}
 
+SELECT_PLAYER = r"""
+function Select-Player($current, $sessions) {
+    if ($sessions.Count -eq 0) { return $current }
+    if ($sessions.Count -eq 1) { return $sessions[0] }
+    $playing = @($sessions | Where-Object { Is-Playing $_ })
+    if ($playing.Count -eq 1) { return $playing[0] }
+    if ($current -and (Is-Playing $current)) { return $current }
+    if ($playing.Count -gt 1) { Reply 'choose-player' }
+    if ($current -and (Has-Track $current)) { return $current }
+    $queued = @($sessions | Where-Object { Has-Track $_ })
+    if ($queued.Count -eq 1) { return $queued[0] }
+    if ($queued.Count -gt 1) { Reply 'choose-player' }
+    return $current
+}
+"""
+
 SCRIPT = r"""
 $ProgressPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Stop'
@@ -25,13 +41,25 @@ function Reply($code, $title = '') {
     [pscustomobject]@{code=$code; title=$title} | ConvertTo-Json -Compress
     exit 0
 }
+function Is-Playing($player) {
+    try { return $player.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing' }
+    catch { return $false }
+}
+function Has-Track($player) {
+    try {
+        $type = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+        $props = Await-Operation ($player.TryGetMediaPropertiesAsync()) $type
+        return [bool]$props.Title
+    } catch { return $false }
+}
+""" + SELECT_PLAYER + r"""
 if ($env:JARVIS_MEDIA_TARGET -eq 'soundcloud') {
     $ids = @(Get-StartApps | Where-Object { $_.Name -eq 'SoundCloud' } | ForEach-Object AppID)
     $matches = @($manager.GetSessions() | Where-Object { $ids -contains $_.SourceAppUserModelId })
     if ($matches.Count -gt 1) { Reply 'ambiguous' }
     $session = $matches | Select-Object -First 1
 } else {
-    $session = $manager.GetCurrentSession()
+    $session = Select-Player ($manager.GetCurrentSession()) @($manager.GetSessions())
 }
 if (!$session) { Reply 'missing' }
 $status = $session.GetPlaybackInfo().PlaybackStatus.ToString()
