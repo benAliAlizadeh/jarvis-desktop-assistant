@@ -163,20 +163,53 @@ class Background(unittest.TestCase):
         self.dispatch.assert_called_once()
         self.assertEqual(self.db.settings()["confirm"], "yes")
 
-    def test_song_search_uses_reviewed_title_once(self):
+    def test_song_search_uses_recognized_title_once(self):
         w = self.w
         w.show_mini()
         w.start_listen(True)
         with patch.object(w, "show_main") as reveal:
             self.event("result", text="برو توی یوتیوب، آهنگ باران رو پیدا کن")
             self.event("parked")
-            self.dispatch.assert_not_called()
-            self.assertIn("آهنگ باران", w.review_action.text())
-            expected = w.pending_review[1].action
-            w.accept_voice_review()
+            expected = w.planner.plan("برو توی یوتیوب، آهنگ باران رو پیدا کن")
+            self.assertIn("آهنگ باران", expected.label)
+            self.assertIsNone(w.pending_review)
             w.accept_voice_review()
             self.dispatch.assert_called_once_with(expected, "chrome")
             reveal.assert_not_called()
+
+    def test_everyday_commands_dispatch_from_hidden_ring(self):
+        w = self.w
+        w.show_mini()
+        self.db.save(controls="yes")
+        with patch.object(w, "start_device_action") as media, patch("jarvis.desktop.control") as volume:
+            for words, method, target in (
+                ("Play the music.", media, "active:play"),
+                ("ساندکلود رو مکث کن", media, "soundcloud:pause"),
+                ("previous track on soundcloud", media, "soundcloud:previous"),
+                ("آهنگ رو عوض کن", media, "active:next"),
+                ("open the YouTube.", self.dispatch, "https://www.youtube.com/"),
+                ("جیمیل رو باز کن", self.dispatch, "https://mail.google.com/"),
+                ("search for jazz", self.dispatch, "https://www.google.com/search?q=jazz"),
+                ("turn the volume down", volume, "down"),
+                ("صدا رو زیاد کن", volume, "up"),
+            ):
+                with self.subTest(words=words):
+                    method.reset_mock()
+                    self.assertTrue(w.start_listen(True))
+                    self.event("result", text=words)
+                    self.event("parked")
+                    method.assert_called_once()
+                    value = method.call_args.args[0]
+                    self.assertEqual(value if method is volume else value.target, target)
+                    self.assertIsNone(w.pending_review)
+                    self.assertFalse(w.isVisible())
+        self.db.save(controls="no")
+        with patch("jarvis.desktop.control") as volume:
+            w.start_listen(True)
+            self.event("result", text="volume up")
+            self.event("parked")
+            volume.assert_not_called()
+            self.assertTrue(w.heard_label.text())
 
     def test_personal_command_round_trip_and_permissions(self):
         w = self.w
@@ -394,7 +427,7 @@ class SpeechPolicy(unittest.TestCase):
             self.assertEqual((result.route, result.action.kind, result.action.target), ("allowed", "youtube_play", "باران"))
         for words in ("برو توی یوتیوب، آهنگ باران رو پیدا کن", "توی یوتیوب آهنگ باران رو پیدا کن"):
             result = config.speech_decision(words, self.planner)
-            self.assertEqual(result.route, "confirm")
+            self.assertEqual(result.route, "allowed")
             parsed = urlsplit(result.action.target)
             self.assertEqual((parsed.netloc, parsed.path), ("www.youtube.com", "/results"))
             self.assertEqual(parse_qs(parsed.query), {"search_query": ["آهنگ باران"]})
@@ -418,6 +451,20 @@ class SpeechPolicy(unittest.TestCase):
         self.assertEqual(decision().route, "allowed")
         grants.clear()
         self.assertNotEqual(decision().route, "allowed")
+
+    def test_explicit_personal_destinations_and_named_services(self):
+        self.db.put("the youtube", "folder", r"C:\Music")
+        self.assertEqual(self.planner.plan("open the YouTube.").target, r"C:\Music")
+        self.assertEqual(config.speech_decision("open the YouTube.", self.planner).action.target, r"C:\Music")
+        for name, kind, target in (("records", "folder", r"C:\Records"), ("news", "web", "https://example.org/")):
+            self.db.put(name, kind, target)
+            decision = config.speech_decision("open " + name, self.planner)
+            self.assertEqual((decision.route, decision.action.kind, decision.action.target), ("allowed", kind, target))
+        for words, kind in (("show reminders", "inbox"), ("remind me to call Alex", "reminder"),
+                            ("new tab", "web"), ("راهنما", "info"), ("system status", "status")):
+            with self.subTest(words=words):
+                decision = config.speech_decision(words, self.planner)
+                self.assertEqual((decision.route, decision.action.kind), ("allowed", kind))
 
     def test_chrome_pin_and_declined_conflict(self):
         from pathlib import PureWindowsPath

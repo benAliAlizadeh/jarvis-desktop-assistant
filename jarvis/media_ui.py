@@ -115,6 +115,8 @@ class MediaControl:
         self.voice_turn = origin or spoken
         try:
             self.say(message, error=not ok)
+            if spoken and (not ok or not self.isVisible()):
+                self.ring_message(message)
             if not ok and spoken:
                 self.voice_reply(message, from_voice=True)
         finally:

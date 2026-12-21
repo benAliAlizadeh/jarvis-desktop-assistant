@@ -136,10 +136,20 @@ def strip_request(text, prefs=None):
     return re.sub(r"^(?:لطفا|میشه|please)\s+", "", text, flags=re.I).strip()
 
 
-def open_name(text):
+def open_name(text, known=()):
     m = re.fullmatch(rf"(.+?){OBJ}\s+{OPEN}[.。]*", text, re.I)
     if m:
         return m[1]
+    english = re.fullmatch(r"(?:open|launch|start)\s+(.+?)\.*", text, re.I)
+    if english:
+        name = english[1]
+        article = re.fullmatch(r"the\s+(.+)", name, re.I)
+        if article and key(name) not in known:
+            target = key(article[1])
+            if target in known or any(target in map(key, (*labels, *aliases.split("|")))
+                                      for labels, _, aliases in SERVICES):
+                return article[1]
+        return name
     return re.sub(r"^(?:open|launch|start|باز کن|برو توی?|برو به|برو)\s+", "", text, flags=re.I)
 
 
@@ -313,6 +323,9 @@ class Planner:
         self.apps = apps or {}
         self.last = None
 
+    def open_target(self, request):
+        return open_name(request, self.apps.keys() | self.memory.shortcuts().keys() | self.memory.routines().keys())
+
     def resolve(self, name):
         shortcuts = self.memory.shortcuts()
         seen = set()
@@ -385,8 +398,8 @@ class Planner:
             return Action("reminder", text)
         direct = {
             "status": ("وضعیت سیستم", "وضعیت سیستم چطوره", "مصرف رم", "system status"),
-            "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "volume up"),
-            "down": ("صدا رو کم کن", "صدا را کم کن", "volume down"),
+            "up": ("صدا رو زیاد کن", "صدا را زیاد کن", "turn up the volume", "turn the volume up", "volume up"),
+            "down": ("صدا رو کم کن", "صدا را کم کن", "turn down the volume", "turn the volume down", "volume down"),
             "mute": ("قطع و وصل صدا", "تغییر وضعیت صدا", "toggle mute"),
             "shutdown": ("سیستم رو خاموش کن", "کامپیوتر رو خاموش کن", "shutdown computer"),
         }
@@ -432,7 +445,7 @@ class Planner:
         result = search_request(text, prefs["engine"])
         if result:
             return result
-        name = open_name(text)
+        name = self.open_target(text)
         if youtube_web and re.fullmatch(YT, key(name), re.I):
             return Action("web", "YouTube", "https://www.youtube.com/")
         if key(name) in ("برنامه قبلی", "همون برنامه قبلی", "قبلی", "دوباره", "again"):

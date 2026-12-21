@@ -337,9 +337,11 @@ class HandsFree:
         self.sync_state()
 
     def caption_transcript(self, raw):
-        if not self.show_heard.isChecked() or not raw.strip():
-            return
-        self.heard_label.setText(tr("Heard • ", "شنیدم • ") + raw.strip()[:145])
+        if self.show_heard.isChecked() and raw.strip():
+            self.ring_message(tr("Heard • ", "شنیدم • ") + raw.strip()[:145])
+
+    def ring_message(self, message):
+        self.heard_label.setText(message)
         if self.mini.isVisible():
             bounds = self.mini.screen().availableGeometry()
             ring = self.mini.frameGeometry()
@@ -383,6 +385,11 @@ class HandsFree:
             self.run_spoken(pending[1], pending[0]["browser"])
         else:
             self.show_main()  # Explicit menu click. The user can review/edit their own input here.
+            if not self.entry.text().strip():
+                self.go(0)
+                self.entry.setText(pending[1].text)
+                self.spoken_draft = pending[1].text
+                self.entry.setFocus()
             self.status.setText(tr("Voice request for manual review • ", "درخواست صوتی برای بررسی دستی • ") + pending[1].text)
 
     def valid_wake(self, context):
@@ -427,8 +434,12 @@ class HandsFree:
             self.review_action.setVisible(True)
             self.review_clock.start()
             self.set_phase("review", self.review_action.text())
+            self.ring_message(tr("Right-click the ring or tray icon • ", "روی حلقه یا آیکن کنار ساعت راست‌کلیک کن • ") +
+                              self.review_action.text())
         else:
             self.set_phase("unclear" if decision.text else "idle")
+            if decision.text:
+                self.ring_message(tr("No matching command. Try saying it again.", "فرمان مشخصی پیدا نشد. دوباره بگو."))
 
     def run_spoken(self, decision, browser, timing=None):
         action = decision.action
@@ -439,7 +450,28 @@ class HandsFree:
         if action.kind in ("media", "proxy"):
             self.start_device_action(action, spoken=True)
             return
-        if action.kind == "status":
+        if action.kind == "inbox":
+            self.open_inbox()
+            return
+        if action.kind == "reminder":
+            self.show_main()
+            self.draft(action.label)
+            return
+        if action.kind in ("up", "down", "mute"):
+            if self.memory.settings()["controls"] != "yes":
+                self.ring_message(tr("Enable system controls in Windows settings in Jarvis.",
+                                     "در بخش ویندوزِ جارویس، دسترسی «کنترل سیستم» را روشن کن."))
+                return
+            from . import desktop
+            try:
+                if not self.demo:
+                    desktop.control(action.kind)
+            except (ValueError, OSError) as exc:
+                self.set_phase("error")
+                self.ring_message(str(exc))
+                return
+            message = action.label
+        elif action.kind == "status":
             from .desktop import stats
             message = stats()
         elif action.kind == "info":
@@ -454,14 +486,18 @@ class HandsFree:
                 result, _ = self.open_action(action, browser)
                 if result.kind == "offer_web":
                     self.set_phase("error")
+                    self.ring_message(tr("Could not open ", "باز نشد • ") + action.label)
                     return
-            except (ValueError, OSError):
+            except (ValueError, OSError) as exc:
                 self.set_phase("error")
+                self.ring_message(str(exc))
                 return
             if result.kind != "search":
                 self.planner.last = result
             message = tr("Opened ", "باز شد • ") + result.label
         self.flash("running")
+        if action.kind in ("info", "status"):
+            self.ring_message(message)
         self.voice_reply(message, from_voice=True)
 
     def diagnostic_result(self, data):

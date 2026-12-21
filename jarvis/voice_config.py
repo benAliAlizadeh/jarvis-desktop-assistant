@@ -106,7 +106,7 @@ def protected_speech(raw):
 
 def speech_decision(raw, planner, rules="", official=True, grants=()):
     """Only a complete imperative can authorize a launch. Preserve questions verbatim."""
-    from .commands import key, open_name, strip_request, youtube_media_query, search, Action, YT
+    from .commands import key, strip_request, search_request, Action, YT, SERVICES
     from .windows import chrome_path, WIN
     from pathlib import PureWindowsPath
     raw = raw.strip()
@@ -136,10 +136,12 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
             r"\s+(?:(?:برام|برای من|لطفا)\s+)?باز (?:بکن|کن)", request, re.I)
         if colloquial:
             text = request = colloquial[1] + " رو باز کن"
-    name = key(open_name(request))
+    name = key(planner.open_target(request))
     explicit = name != key(request)
     action = planner.plan(text, youtube_web=official and explicit)
     if action.kind in ("info", "status") and quick_action(text, planner, action):
+        return Decision(text, action, "allowed")
+    if action.kind in ("up", "down", "mute", "inbox", "reminder") or (action.kind == "info" and key(request) in ("help", "راهنما")):
         return Decision(text, action, "allowed")
     if action.kind == "proxy":
         return Decision(text, action, "confirm")
@@ -153,11 +155,11 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
             return Decision(text, action, "allowed")
     if official and action.kind == "youtube_play":
         return Decision(text, action, "allowed")
-    if official and action.kind == "search":
-        query = youtube_media_query(request)
-        if (query and action == search(query, "youtube")) or action.target.startswith((
-                "https://soundcloud.com/search/sounds?q=", "https://www.youtube.com/results?search_query=")):
-            return Decision(text, action, "confirm")
+    if action.kind == "search" and action == search_request(request, prefs["engine"]):
+        return Decision(text, action, "allowed")
+    if (action.kind == "web" and name in ("تب جدید", "یه تب جدید", "یک تب جدید", "new tab")
+            and key(request) not in planner.memory.shortcuts() and key(request) not in planner.apps):
+        return Decision(text, action, "allowed")
     if (not explicit or key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines()
             or key(request) in planner.apps or name in planner.memory.routines()):
         return Decision(text, action, "review" if action.kind not in ("unknown", "suggest") else "repeat")
@@ -166,10 +168,17 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     if quick_action(text, planner, action):
         return Decision(text, action, "allowed")
     shortcut = planner.memory.shortcuts().get(name)
+    if action.kind in ("web", "folder") and shortcut == (action.kind, action.target):
+        return Decision(text, action, "allowed")
     if (shortcut == ("exe", action.target) and action.kind == "exe" and key(action.label) == name
             and [name, "shortcut-exe", action.target] in grants):
         return Decision(text, action, "allowed")
     if not shortcut:
+        for labels, url, aliases in SERVICES:
+            if url and not re.fullmatch(YT, name) and name in map(key, (*labels, *aliases.split("|"))):
+                if ((action.kind == "web" and action.target == url) or
+                        (action.fallback == url and action.kind in ("exe", "store", "link"))):
+                    return Decision(text, action, "allowed")
         # Start-menu links may shadow the Windows binaries. Never authorize the link.
         system = {"ماشین حساب": "calc", "ماشینحساب": "calc", "calculator": "calc",
                   "نوت پد": "notepad", "نوتپد": "notepad", "notepad": "notepad"}
