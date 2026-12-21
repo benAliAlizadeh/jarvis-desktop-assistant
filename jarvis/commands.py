@@ -95,7 +95,7 @@ def search(query, engine):
 OBJ = r"(?:\s+(?:رو|را|ro|ra))?"
 OPEN = r"(?:باز\s*(?:کن(?:ید)?|میکنی)|اجرا\s*کن|بیار(?:ش)?|نشون بده|بازش کن|baz kon|biar)"
 SEARCH = r"(?:سرچ\s*کن|جستجو\s*کن|جستوجو\s*کن|پیدا\s*کن|بگرد|search kon)"
-YT = r"(?:یوتیوب|یوتوب|یو تیوب|youtube|you tube)"
+YT = r"(?:یوتیوب|یوتوب|یو تیوب|یو توب|youtube|you tube)"
 PLACES = rf"(?:{YT}|گوگل|google|کروم|chrome|وب|اینترنت)"
 IN = r"(?:توی|تو|داخل|در|روی|in)"
 
@@ -220,7 +220,23 @@ def teaching(text):
     return m[1], m[2]
 
 
+def youtube_media_query(text):
+    # Opening a named song means presenting matching videos for the user to choose.
+    match = re.fullmatch(
+        rf"(?:برو\s+)?(?:توی?|داخل|در)\s+{YT}(?:\s*[,،]\s*|\s+)"
+        rf"(.+?){OBJ}\s+(?:(?:برام|برای من)\s+)?({SEARCH}|باز کن|پخش کن)", text, re.I)
+    if not match:
+        return ""
+    query, verb = match.groups()
+    if verb in ("باز کن", "پخش کن") and not re.match(r"(?:آهنگ|موزیک|ترانه|ویدیو|ویدئو|کلیپ)\s+\S", query):
+        return ""
+    return query.strip()
+
+
 def search_request(text, default):
+    media = youtube_media_query(text)
+    if media:
+        return search(media, "youtube")
     # "توی یوتیوب سرچ کن پایتون" and "search YouTube for Python"
     direct = re.fullmatch(rf"(?:{IN}\s+)?({PLACES})\s+{SEARCH}\s+(.+)", text, re.I)
     english = re.fullmatch(rf"search\s+({PLACES})\s+for\s+(.+)", text, re.I)

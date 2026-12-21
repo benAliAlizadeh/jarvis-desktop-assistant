@@ -94,7 +94,7 @@ def protected_speech(raw):
 
 def speech_decision(raw, planner, rules="", official=True, grants=()):
     """Only a complete imperative can authorize a launch. Preserve questions verbatim."""
-    from .commands import key, open_name, strip_request, Action, YT
+    from .commands import key, open_name, strip_request, youtube_media_query, search, Action, YT
     from .windows import chrome_path, WIN
     from pathlib import PureWindowsPath
     raw = raw.strip()
@@ -110,11 +110,24 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
         return Decision(text, None, "repeat")
     prefs = planner.memory.settings()
     request = strip_request(text, prefs)
+    # Handle conversational object markers only on this complete spoken imperative.
+    # Exact shortcuts, apps and routines keep their normal precedence.
+    if (key(request) not in planner.memory.shortcuts() and key(request) not in planner.apps
+            and key(request) not in planner.memory.routines()):
+        colloquial = re.fullmatch(
+            rf"(?:برنامه(?: ی)?\s+)?({YT}|ماشین حساب|نوت پد|کروم)(?:و|\s+(?:رو|را))?"
+            r"\s+(?:(?:برام|برای من|لطفا)\s+)?باز (?:بکن|کن)", request, re.I)
+        if colloquial:
+            text = request = colloquial[1] + " رو باز کن"
     name = key(open_name(request))
     explicit = name != key(request)
     action = planner.plan(text, youtube_web=official and explicit)
     if action.kind in ("info", "status") and quick_action(text, planner, action):
         return Decision(text, action, "allowed")
+    if official and action.kind == "search":
+        query = youtube_media_query(request)
+        if query and action == search(query, "youtube"):
+            return Decision(text, action, "confirm")
     if (not explicit or key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines()
             or key(request) in planner.apps or name in planner.memory.routines()):
         return Decision(text, action, "review" if action.kind not in ("unknown", "suggest") else "repeat")

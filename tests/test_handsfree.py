@@ -122,6 +122,21 @@ class Background(unittest.TestCase):
         self.dispatch.assert_called_once()
         self.assertEqual(self.db.settings()["confirm"], "yes")
 
+    def test_song_search_uses_reviewed_title_once(self):
+        w = self.w
+        w.show_mini()
+        w.start_listen(True)
+        with patch.object(w, "show_main") as reveal:
+            self.event("result", text="برو توی یوتیوب، آهنگ باران رو باز کن")
+            self.event("parked")
+            self.dispatch.assert_not_called()
+            self.assertIn("آهنگ باران", w.review_action.text())
+            expected = w.pending_review[1].action
+            w.accept_voice_review()
+            w.accept_voice_review()
+            self.dispatch.assert_called_once_with(expected, "chrome")
+            reveal.assert_not_called()
+
     def test_silence_and_persistent_device_error(self):
         w = self.w
         w.start_listen(True)
@@ -252,6 +267,25 @@ class SpeechPolicy(unittest.TestCase):
             self.assertEqual(config.speech_decision(words, self.planner).action.target, "https://www.youtube.com/")
             self.assertNotEqual(config.speech_decision(words, self.planner, official=False).route, "allowed")
         self.assertEqual(self.planner.plan("یوتیوب رو باز کن").target, "local.exe")
+
+    def test_conversational_open_and_youtube_titles(self):
+        from urllib.parse import urlsplit, parse_qs
+        for words in ("لطفاً یوتیوبو باز کن", "هی جارویس، برنامه یو توب رو برام باز کن", "کروم رو باز نکن"):
+            result = config.speech_decision(words, self.planner)
+            if "نکن" in words:
+                self.assertEqual(result.route, "repeat")
+            else:
+                self.assertEqual((result.route, result.action.target), ("allowed", "https://www.youtube.com/"))
+        for words in ("برو توی یوتیوب، آهنگ باران رو باز کن", "داخل یو تیوب آهنگ باران را برای من پخش کن",
+                      "توی یوتیوب آهنگ باران رو پیدا کن"):
+            result = config.speech_decision(words, self.planner)
+            self.assertEqual(result.route, "confirm")
+            parsed = urlsplit(result.action.target)
+            self.assertEqual((parsed.netloc, parsed.path), ("www.youtube.com", "/results"))
+            self.assertEqual(parse_qs(parsed.query), {"search_query": ["آهنگ باران"]})
+        for words in ("برو توی یوتیوب، آهنگ باران رو باز نکن", "گفتم توی یوتیوب آهنگ باران رو باز کن؟",
+                      "برو توی یوتیوب آهنگ باران رو باز کن و کروم رو باز کن"):
+            self.assertIn(config.speech_decision(words, self.planner).route, ("repeat", "question"))
 
     def test_grants_are_bound_to_source_name_and_exact_target(self):
         action = Action("exe", "Editor", r"C:\Apps\editor.exe")

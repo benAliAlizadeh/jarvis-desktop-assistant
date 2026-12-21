@@ -368,7 +368,8 @@ class HandsFree:
         elif decision.route in ("allowed", "confirm", "review"):
             self.pending_review = (context, decision)
             title = tr("Review in Jarvis", "بازبینی در جارویس") if decision.route == "review" else tr("Allow once", "یک بار اجازه بده")
-            self.review_action.setText(title + " • " + (decision.action.target or decision.action.label)[:100])
+            destination = decision.action.label if decision.action.kind == "search" else decision.action.target or decision.action.label
+            self.review_action.setText(title + " • " + destination[:100])
             self.review_action.setVisible(True)
             self.review_clock.start()
             self.set_phase("review", self.review_action.text())
@@ -397,7 +398,8 @@ class HandsFree:
             except (ValueError, OSError):
                 self.set_phase("error")
                 return
-            self.planner.last = result
+            if result.kind != "search":
+                self.planner.last = result
             message = tr("Opened ", "باز شد • ") + result.label
         self.flash("running")
         self.voice_reply(message, from_voice=True)
