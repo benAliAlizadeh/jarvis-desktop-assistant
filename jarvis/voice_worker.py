@@ -479,6 +479,7 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
     floor = deque(maxlen=32)
     onset = deque(maxlen=2)
     gate = MIN_RMS
+    post_wake_levels = []
     emit("testing" if probe else "armed" if triggered else "listening")
     while not stopped.is_set() and count < (TEST_BLOCKS if probe else MAX_BLOCKS):
         data, overflow = stream.read(block)
@@ -545,6 +546,18 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             frames.append(pcm.copy())
         emit("level", value=min(100, int(rms / 32)))
         peak = max(peak, rms)
+        if triggered and gate > MIN_RMS and count <= 25:
+            # Playback can become much quieter just after the wake word. Two
+            # quieter blocks establish a new floor. Recount early syllables
+            # that were below the original music-based threshold.
+            post_wake_levels.append(rms)
+            if len(post_wake_levels) >= 2:
+                lower_gate = max(MIN_RMS, 2.1 * max(post_wake_levels[-2:]))
+                if lower_gate < gate:
+                    gate = lower_gate
+                    voiced = [i for i, level in enumerate(post_wake_levels[:-1]) if level >= gate]
+                    heard = len(voiced)
+                    quiet = count - 2 - voiced[-1] if voiced else count - 1
         if rms >= gate:
             quiet = 0
             heard += 1

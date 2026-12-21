@@ -638,6 +638,17 @@ class Signals(unittest.TestCase):
             np.testing.assert_array_equal(data[::1280], values[20:])
             self.assertEqual(timing["tail_ms"], 640)
 
+    def test_command_after_loud_music_is_lowered(self):
+        # Soft speech begins immediately, before the new ambient floor is known.
+        levels = [1800]*12 + [1900]*2 + [520]*4 + [40]*8
+        stream, detector, timing = Mock(), Mock(), {}
+        stream.read.side_effect = [(np.full(1280, n, np.int16), False) for n in levels]
+        detector.predict.side_effect = [{"hey": s} for s in [0]*12 + [.9, .9]]
+        audio = worker.collect(stream, 1280, threading.Event(), detector, emit=Mock(), timing=timing)
+        self.assertIsNotNone(audio)
+        self.assertEqual(timing["tail_ms"], 640)
+        self.assertEqual(np.count_nonzero(audio == 520), 4*1280)
+
     def test_bare_acoustic_head_wakes_independently_on_sustained_name(self):
         for scores, expected in [
             ([(.045, .998), (.015, .997)], True),
