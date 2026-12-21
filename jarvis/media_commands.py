@@ -10,9 +10,10 @@ TRANSPORT = {
               rf"(?:{PLAYER}(?: رو| را)? )?(?:مکث کن|متوقف کن|پاز کن|pause کن|نگه دار)"),
     "play": (r"(?:play|resume)(?: (?:the )?(?:music|track|song|playback))?",
              rf"(?:{PLAYER}(?: رو| را)? )?(?:پخش کن|پلی کن|play کن|ادامه بده|شروع کن)"),
-    "next": (r"(?:next|skip)(?: (?:the )?(?:song|track))?",
+    "next": (r"(?:next|skip)(?: (?:the )?(?:song|track|music|موزیک|آهنگ))?",
+             r"نکست(?: (?:موزیک|میوزیک|آهنگ|ترک|music))?",
              r"(?:برو (?:به |روی )?)?(?:آهنگ|موزیک|ترک) بعدی(?: رو (?:بذار|پخش کن))?|(?:آهنگ|موزیک)(?: رو| را)? عوض کن"),
-    "previous": (r"(?:previous|last)(?: (?:the )?(?:song|track))?|go back one track",
+    "previous": (r"(?:previous|last)(?: (?:the )?(?:song|track|music|موزیک|آهنگ))?|go back one track",
                  r"(?:برگرد (?:به |روی )?)?(?:آهنگ|موزیک|ترک) قبلی(?: رو (?:بذار|پخش کن))?"),
     "title": (r"now playing|current (?:song|track)", r"(?:اسم|نام) (?:آهنگ|موزیک) (?:فعلی|در حال پخش)"),
 }

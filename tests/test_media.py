@@ -18,6 +18,9 @@ class MediaCommands(unittest.TestCase):
             ("هی جارویس، ساندکلود رو پاز کن", "soundcloud:pause"),
             ("سان کلود رو pause کن", "soundcloud:pause"), ("resume SoundCloud", "soundcloud:play"),
             ("next track on SoundCloud", "soundcloud:next"), ("آهنگ قبلی", "active:previous"),
+            ("Next music.", "active:next"), ("Jarvis, نکست موزیک", "active:next"),
+            ("نکست میوزیک", "active:next"), ("next موزیک", "active:next"),
+            ("next music on SoundCloud", "soundcloud:next"), ("previous music", "active:previous"),
             ("Pause the music.", "active:pause"), ("now playing", "active:title"),
         ):
             with self.subTest(phrase=phrase):
@@ -75,5 +78,6 @@ try { Select-Player 'empty' @('empty', 'paused', 'queued') } catch { $_.Exceptio
             decision = speech_decision(phrase, self.planner)
             self.assertEqual((decision.route, decision.action.target), ("allowed", dest))
         for phrase in ("یوتیوب و باز نکن", "یوتیوب و باز کن و کروم رو باز کن", "و هنگ رو عوض نکن",
-                       "و هنگ رو عوض کن و ساندکلود رو مکث کن"):
+                       "و هنگ رو عوض کن و ساندکلود رو مکث کن", "don't skip the music", "نکست موزیک نکن",
+                       "next music festival", "next music and open youtube"):
             self.assertNotEqual(speech_decision(phrase, self.planner).route, "allowed")
