@@ -40,13 +40,13 @@ class CommandModel(BilingualASR, Backend):
 class WindowReuse(unittest.TestCase):
     def test_lazy_decoders_are_bound_to_their_own_utterance(self):
         engine = CommandModel()
-        first = np.array([[1., 2., 3.]], dtype=np.float32)
-        second = first + 10
+        first = np.array([[-.75, -.5, 0.]], dtype=np.float32)
+        second = first + 1.5
         a, (lang, scores) = engine.transcribe(first, language="fa-en")
         b, _ = engine.transcribe(second, language="fa-en")
         self.assertEqual((lang, scores[0][0]), ("fa", "ru"))
-        np.testing.assert_array_equal(next(b), [[11, 12, 0, 0, 0, 0]])
-        np.testing.assert_array_equal(next(a), [[1, 2, 0, 0, 0, 0]])
+        np.testing.assert_array_equal(next(b), [[.75, 1, -1, -1, -1, -1]])
+        np.testing.assert_array_equal(next(a), [[-.75, -.5, -1.5, -1.5, -1.5, -1.5]])
         self.assertEqual(engine.encode.call_count, 2)
         self.assertIsNone(engine._pair_encoding)
         fixed, _ = engine.transcribe(first, language="fa")

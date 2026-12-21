@@ -435,6 +435,33 @@ class SpeechPolicy(unittest.TestCase):
 
 @unittest.skipIf(np is None, "Signal tests require NumPy")
 class Signals(unittest.TestCase):
+    def test_same_window_second_reading_needs_review(self):
+        from types import SimpleNamespace
+        def segments(text):
+            return [SimpleNamespace(text=text, no_speech_prob=.02, avg_logprob=-.25, compression_ratio=1)]
+        model = Mock()
+        def transcribe(pcm, *, review_decoders, **kw):
+            review_decoders.update(fa=iter(segments("یوتیوب، رو باز کن")), en=iter(segments("YouTube example.")))
+            return segments("YouTube example."), SimpleNamespace(language="en", language_probability=.2)
+        model.transcribe.side_effect = transcribe
+        audit, timing = {}, {}
+        with patch.object(worker, "load_asr", return_value=model) as load:
+            result = worker.recognize(np.ones(16000, np.int16), "fa-en", model_name="large-v3-turbo",
+                                      strict=True, audit=audit, timing=timing)
+        load.assert_called_once()
+        self.assertEqual(result, "")
+        self.assertEqual((audit["review_command"], audit["first_pass"], timing["language"]), (True, "YouTube example.", "fa"))
+        self.assertEqual(worker.command_target(audit["raw"]), ("open", "YouTube"))
+
+    def test_disagreement_or_negation_vetoes_a_suggestion(self):
+        from types import SimpleNamespace
+        def reading(text):
+            return [SimpleNamespace(text=text, no_speech_prob=.01, avg_logprob=-.3, compression_ratio=1)]
+        for other in ("open SoundCloud", "don't open YouTube", "یوتیوب رو باز نکن"):
+            with self.subTest(other=other):
+                decoders = {"fa": reading("یوتیوب رو باز کن"), "en": reading(other)}
+                self.assertEqual(worker.command_alternative(decoders, "YouTube"), (None, True))
+
     def test_bilingual_switches_each_turn_and_reviews_out_of_pair_detection(self):
         from types import SimpleNamespace
         audio = np.ones(16000, np.int16)

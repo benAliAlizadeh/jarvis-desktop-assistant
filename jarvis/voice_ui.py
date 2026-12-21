@@ -483,7 +483,7 @@ class HandsFree:
         timing = data.get("timing", {})
         lang = timing.get("language")
         language_line = [tr("Detected language", "زبان تشخیص‌داده‌شده") + " • " + lang] if lang else []
-        self.diagnostic.setPlainText("\n".join([*language_line, tr("Raw", "خام") + " • " + raw, tr("Corrected", "اصلاح‌شده") + " • " + decision.text,
+        self.diagnostic.setPlainText("\n".join([*language_line, tr("Raw", "خام") + " • " + data.get("first_pass", raw), tr("Corrected", "اصلاح‌شده") + " • " + decision.text,
             tr("Target", "مقصد") + " • " + target, reason, self.voice_status.text(),
             tr("Worker start / endpoint / model load / decode (ms)", "شروع پردازش / سکوت انتهایی / بارگذاری مدل / تبدیل (میلی‌ثانیه)")
             + " • " + " / ".join(str(v) for v in (self.process_start_ms, timing.get("tail_ms", "—"),

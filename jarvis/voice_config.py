@@ -84,6 +84,10 @@ WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:hey[\s،,]+)?jarvis)(?:[\s�
 def colloquial_command(raw):
     """Normalize only complete imperatives with a split Persian object marker or noun."""
     from .commands import YT
+    # Some decoders insert a comma before the object marker of an otherwise
+    # complete request. Do not remove punctuation between separate actions.
+    raw = re.sub(rf"^({YT})\s*[،,]\s*(ر[وا] باز کن)([.!]?)$", r"\1 \2\3", raw, flags=re.I)
+    raw = re.sub(rf"^({YT})و (باز کن)([.!]?)$", r"\1 رو \2\3", raw, flags=re.I)
     return re.sub(r"^(با هنگ|آ هنگ|اهنگ) (ر[وا] عوض کن)([.!]?)$", r"آهنگ \2\3",
                   re.sub(rf"^({YT}) و (باز کن)([.!]?)$", r"\1 رو \2\3", raw, flags=re.I))
 

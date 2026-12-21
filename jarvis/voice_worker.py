@@ -4,6 +4,7 @@ Only UTF-8 JSON control messages cross the pipes. Audio stays in process memory.
 """
 import json
 import os
+import re
 import sys
 import threading
 from collections import deque
@@ -224,18 +225,54 @@ def load_asr(folder, model_name):
                         cpu_threads=2, num_workers=1, local_files_only=True)
 
 
-def familiar_command(text):
+def command_target(text):
     from .commands import key, open_name, SERVICES
     from .media_commands import transport
     from .voice_config import colloquial_command, protected_speech
-    text = colloquial_command(text.strip(" .!"))
+    text = colloquial_command(text.strip(" .!،,"))
     if protected_speech(text):
-        return False
-    if transport(text):
-        return True
+        return None
+    media = transport(text)
+    if media:
+        return media
     name = key(open_name(text))
-    return name != key(text) and any(name in (key(word) for word in (*labels, *aliases.split("|")))
-                                     for labels, _, aliases in SERVICES)
+    if name != key(text):
+        for labels, _, aliases in SERVICES:
+            if name in (key(word) for word in (*labels, *aliases.split("|"))):
+                return ("open", labels[0])
+    return None
+
+
+def heard_subject(text):
+    from .commands import YT
+    from .media_commands import SOUNDCLOUD
+    for pattern, subject in ((YT, "YouTube"), (SOUNDCLOUD, "SoundCloud"),
+                             (r"(?:آهنگ|موزیک|music|track|song)", "music")):
+        if re.search(rf"(?<!\w){pattern}(?:و)?(?!\w)", text, re.I):
+            return subject
+    return ""
+
+
+def command_alternative(decoders, subject):
+    """A protected reading or conflicting destinations veto the suggestion."""
+    from .voice_config import protected_speech
+    choices = {}
+    for lang, iterator in decoders.items():
+        parts = list(iterator)
+        if not parts or any(s.no_speech_prob >= .4 or s.avg_logprob < -.85 or s.compression_ratio > 2.4
+                            for s in parts):
+            continue
+        text = " ".join(s.text.strip() for s in parts)
+        if protected_speech(text):
+            return None, True
+        dest = command_target(text)
+        if dest:
+            matches = (dest == ("open", subject) or dest[0] == "active" and subject == "music" or
+                       dest[0] == "soundcloud" and subject == "SoundCloud")
+            if not matches:
+                return None, True
+            choices.setdefault(dest, (parts, text, lang))
+    return (next(iter(choices.values())), False) if len(choices) == 1 else (None, bool(choices))
 
 
 def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
@@ -252,7 +289,11 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
                    max_new_tokens=96, without_timestamps=True, vad_filter=True,
                    vad_parameters={"min_silence_duration_ms": 400, "min_speech_duration_ms": 120})
     fixed = None if language == "auto" else language
-    segments, info = model.transcribe(waveform, language=fixed, **options)
+    review_decoders = {}
+    if language == "fa-en" and strict and len(audio) <= 5 * RATE:
+        segments, info = model.transcribe(waveform, language=fixed, review_decoders=review_decoders, **options)
+    else:
+        segments, info = model.transcribe(waveform, language=fixed, **options)
     uncertain_language = False
     if language == "fa-en":
         selected = info.language
@@ -268,33 +309,48 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
             timing["language"] = selected
     segments = list(segments)
     raw = " ".join(seg.text.strip() for seg in segments)
+    primary = raw
     weak_detection = uncertain_language or (strict and getattr(info, "language_probability", 1) < .45)
-    if (language == "fa-en" and weak_detection and model_name == "large-v3-turbo" and len(audio) <= 5 * RATE
-            and not familiar_command(raw) and installed("medium", folder)):
+    from .voice_config import protected_speech
+    retry = (language == "fa-en" and len(audio) <= 5 * RATE and bool(raw)
+             and not command_target(raw) and not protected_speech(raw))
+    subject = heard_subject(raw) if retry and review_decoders else ""
+    imperative = raw.strip(" .!،").endswith((" کن", " کنید"))
+    if subject and (weak_detection or imperative) and all(s.no_speech_prob < .55 for s in segments):
+        choice, veto = command_alternative(review_decoders, subject)
+        if choice:
+            segments, raw, selected = choice
+            uncertain_language = True
+            if timing is not None:
+                timing["language"] = selected
+        retry = not (choice or veto)
+        uncertain_language |= veto
+    review_decoders.clear()
+    if retry and weak_detection and model_name == "large-v3-turbo" and installed("medium", folder):
         # Compare a short, uncertain turn in the other supported language. Keep only a
         # complete command for review. The normal path loads just the selected model.
-        from .voice_config import protected_speech
-        if not protected_speech(raw):
-            other = "fa" if selected == "en" else "en"
-            hint = "یوتیوب، ساندکلود، آهنگ، YouTube، SoundCloud" if other == "fa" else "YouTube, SoundCloud"
-            del model
-            load_asr.cache_clear()
-            try:
-                second = load_asr(folder, "medium")
-                candidates, _ = second.transcribe(waveform, language=other, hotwords=hint, **options)
-                candidates = list(candidates)
-                alternate = " ".join(seg.text.strip() for seg in candidates)
-                if (familiar_command(alternate) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
-                        and seg.compression_ratio <= 2.4 for seg in candidates)):
-                    segments, raw, selected = candidates, alternate, other
-                    uncertain_language = True
-                    if timing is not None:
-                        timing["language"] = other
-            except (OSError, RuntimeError, ValueError):
-                pass  # A missing or unusable secondary model leaves the primary transcript intact.
+        other = "fa" if selected == "en" else "en"
+        hint = "یوتیوب، ساندکلود، آهنگ، YouTube، SoundCloud" if other == "fa" else "YouTube, SoundCloud"
+        del model
+        load_asr.cache_clear()
+        try:
+            second = load_asr(folder, "medium")
+            candidates, _ = second.transcribe(waveform, language=other, hotwords=hint, **options)
+            candidates = list(candidates)
+            alternate = " ".join(seg.text.strip() for seg in candidates)
+            if (command_target(alternate) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
+                    and seg.compression_ratio <= 2.4 for seg in candidates)):
+                segments, raw, selected = candidates, alternate, other
+                uncertain_language = True
+                if timing is not None:
+                    timing["language"] = other
+        except (OSError, RuntimeError, ValueError):
+            pass  # A missing or unusable secondary model leaves the primary transcript intact.
     if audit is not None:
         audit["raw"] = raw[:500]
-        if (uncertain_language and familiar_command(raw) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
+        if raw != primary:
+            audit["first_pass"] = primary[:500]
+        if (uncertain_language and command_target(raw) and all(seg.no_speech_prob < .4 and seg.avg_logprob >= -1
                 and seg.compression_ratio <= 2.4 for seg in segments)):
             audit["review_command"] = True
     if timing is not None:
@@ -500,7 +556,8 @@ def capture(job, stopped, emit=send):
         return
     if (not result and audit and audit.get("review_command") and job["op"] in ("wake", "diagnostic", "wake_test")
             and not timing.get("clipped") and not timing.get("capped")):
-        emit("result", text=audit["raw"], review_only=True, timing=timing)
+        emit("result", text=audit["raw"], review_only=True, timing=timing,
+             **({"first_pass": audit["first_pass"]} if "first_pass" in audit and job["op"] != "wake" else {}))
         return
     if result:
         if len(result) <= 500:
