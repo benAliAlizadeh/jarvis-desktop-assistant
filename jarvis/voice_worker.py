@@ -1,4 +1,4 @@
-"""One local audio task per process. The parent may stop it at any time.
+"""Local audio jobs and a reusable, parent-controlled wake/recognition worker.
 
 Only UTF-8 JSON control messages cross the pipes. Audio stays in process memory.
 """
@@ -6,7 +6,10 @@ import json
 import os
 import sys
 import threading
+from collections import deque
 from contextlib import ExitStack
+from functools import lru_cache
+from time import perf_counter, sleep
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
                   OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -96,6 +99,67 @@ def resample(samples, size):
     return np.interp(np.arange(size) * (len(samples) / size), np.arange(len(samples)), samples).astype(np.int16)
 
 
+def features(pcm):
+    import numpy as np
+    # Four 20 ms log-band-energy frames per wake detector block.
+    frames = np.asarray(pcm, dtype=np.float32).reshape(-1, 320)
+    power = np.abs(np.fft.rfft(frames * np.hanning(320), axis=1)) ** 2
+    edges = np.unique(np.geomspace(2, 151, 21).round().astype(int))
+    bands = np.stack([power[:, a:b].mean(axis=1) for a, b in zip(edges, edges[1:])], axis=1)
+    bands = np.log1p(bands / 1e4)
+    bands -= bands.mean(axis=1, keepdims=True)
+    return bands / np.maximum(np.linalg.norm(bands, axis=1, keepdims=True), 0.01)
+
+
+def template(audio):
+    import numpy as np
+    frames = audio[:len(audio)//320*320].reshape(-1, 320)
+    energy = np.sqrt(np.mean(frames.astype(float)**2, axis=1))
+    active = np.flatnonzero(energy > max(100, energy.max() * .09))
+    if not len(active) or not 15 <= active[-1] - active[0] + 1 <= 80:
+        raise ValueError("length")
+    return features(frames[active[0]:active[-1]+1]).round(3).tolist()
+
+
+def similarity(probe, reference):
+    import numpy as np
+    # Resample duration, then allow one 40 ms local shift for pronunciation jitter.
+    idx = np.linspace(0, len(probe)-1, len(reference)).round().astype(int)
+    candidates = np.stack([probe[np.clip(idx + offset, 0, len(probe)-1)] for offset in (-2, 0, 2)])
+    scores = np.sum(reference * candidates, axis=2)
+    envelope = scores.max(axis=0).mean()
+    # Vowels can have similar spectra in unrelated words. Also compare the order
+    # of changes relative to each candidate's own mean spectrum.
+    left, right = candidates[scores.argmax(axis=0), np.arange(len(reference))], reference
+    left = left - left.mean(axis=0)
+    right = right - right.mean(axis=0)
+    trajectory = np.sum(left*right) / max(.01, np.linalg.norm(left)*np.linalg.norm(right))
+    return float(.60*envelope + .40*trajectory)
+
+
+class Pattern:
+    def __init__(self, samples):
+        import numpy as np
+        self.refs = [np.asarray(sample, dtype=np.float32) for sample in samples]
+        width = features(np.zeros(320)).shape[1]
+        if len(self.refs) != 3 or any(r.ndim != 2 or not 15 <= len(r) <= 80 or r.shape[1] != width
+                                      or not np.isfinite(r).all() for r in self.refs):
+            raise ValueError("Invalid pronunciation templates")
+        self.recent = deque(maxlen=100)
+
+    def matches(self, pcm):
+        import numpy as np
+        self.recent.extend(features(pcm))
+        frames = np.asarray(self.recent)
+        votes = 0
+        for ref in self.refs:
+            sizes = [round(len(ref)*factor) for factor in (.8, .9, 1, 1.1, 1.2)]
+            if any(similarity(frames[end-n:end], ref) >= .86
+                   for end in (len(frames), len(frames)-2) for n in sizes if n <= end):
+                votes += 1
+        return votes >= 2
+
+
 def wake_model(folder=MODELS):
     from openwakeword.model import Model
     models = folder / "wake"
@@ -104,28 +168,41 @@ def wake_model(folder=MODELS):
                  embedding_model_path=str(models / "embedding_model.onnx"), ncpu=1)
 
 
-def recognize(audio, language, folder=MODELS, model_name="base"):
-    import numpy as np
+@lru_cache(maxsize=1)
+def load_asr(folder, model_name):
     from faster_whisper import WhisperModel
+    return WhisperModel(str(folder / model_name), device="cpu", compute_type="int8",
+                        cpu_threads=2, num_workers=1, local_files_only=True)
+
+
+def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
+    import numpy as np
     if language not in ("en", "fa", "auto"):
         raise ValueError("Unknown recognition language")
     if model_name not in ("base", "small"):
         raise ValueError("Unsupported model")
-    # Examples give the multilingual model command context. Review is the default.
-    prompt = ("دستورات ویندوز به فارسی. کروم رو باز کن. ماشین حساب رو باز کن. یوتیوب رو باز کن. "
-              "گوگل رو باز کن. وضعیت سیستم. صدا رو کم کن. ساعت ۸ یادم بنداز.") if language == "fa" else None
-    model = WhisperModel(str(folder / model_name), device="cpu", compute_type="int8",
-                         cpu_threads=2, num_workers=1, local_files_only=True)
+    started = perf_counter()
+    model = load_asr(folder, model_name)
+    loaded = perf_counter()
     segments, _ = model.transcribe(audio.astype(np.float32) / 32768,
                                    language=None if language == "auto" else language,
-                                   initial_prompt=prompt, beam_size=3, temperature=0, condition_on_previous_text=False,
+                                   beam_size=3, temperature=0, condition_on_previous_text=False,
                                    max_new_tokens=96, without_timestamps=True,
                                    vad_filter=True, vad_parameters={"min_silence_duration_ms": 400,
                                                                    "min_speech_duration_ms": 120})
+    segments = list(segments)
+    if audit is not None:
+        audit["raw"] = " ".join(seg.text.strip() for seg in segments)[:500]
+    if timing is not None:
+        timing.update(load_ms=round((loaded-started)*1000), decode_ms=round((perf_counter()-loaded)*1000))
+    if strict and any(seg.no_speech_prob >= .55 or seg.avg_logprob < -.85 or seg.compression_ratio > 2.4
+                      for seg in segments):
+        return ""
     return " ".join(seg.text.strip() for seg in segments if seg.no_speech_prob < 0.75).strip()
 
 
-def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False):
+def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False,
+            patterns=(), endpoint=False, timing=None):
     import numpy as np
     frames = []
     count = 0
@@ -133,43 +210,79 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
     quiet = 0
     above = 0
     peak = 0
-    triggered = detector is not None
+    triggered = detector is not None or bool(patterns)
+    waiting = triggered
+    armed_blocks = 0
+    automatic = triggered or endpoint
+    floor = deque(maxlen=32)
+    onset = deque(maxlen=2)
+    gate = MIN_RMS
     emit("testing" if probe else "armed" if triggered else "listening")
     while not stopped.is_set() and count < (TEST_BLOCKS if probe else MAX_BLOCKS):
         data, overflow = stream.read(block)
         pcm = np.frombuffer(data, dtype=np.int16)
         if len(pcm) != block * channels:
             raise OSError("Incomplete microphone input")
+        if overflow:
+            emit("silence", signal="incomplete")
+            return None
+        clipped = np.count_nonzero(np.abs(pcm.astype(np.int32)) >= 32760) > len(pcm)*.01
         if channels > 1:
             pcm = pcm.reshape(-1, channels).mean(axis=1).astype(np.int16)
         pcm = resample(pcm, BLOCK)
-        if detector is not None:
-            score = max(detector.predict(pcm).values(), default=0)
+        rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2)))
+        if waiting:
+            armed_blocks += 1
+            if armed_blocks % 25 == 0:
+                emit("heartbeat")
+            score = max(detector.predict(pcm).values(), default=0) if detector is not None else 0
+            matched = any(pattern.matches(pcm) for pattern in patterns)
             above = above + 1 if score >= threshold else 0
-            if above >= 2:
-                detector = None
+            if above or matched:
+                onset.append(pcm.copy())
+            else:
+                onset.clear()
+                floor.append(rms)
+            if above >= 2 or matched:
+                if len(floor) >= 8:
+                    gate = max(MIN_RMS, float(np.percentile(floor, 30))*2.1)
+                waiting = False
+                # Only candidate blocks, never audio preceding the detector signal.
+                frames.extend(onset)
                 emit("listening")
             continue
         count += 1
+        if clipped and timing is not None:
+            timing["clipped"] = True
+        if automatic and clipped:
+            emit("silence", signal="clipped")
+            return None
         if not probe:
             frames.append(pcm.copy())
-        rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2)))
         emit("level", value=min(100, int(rms / 32)))
         peak = max(peak, rms)
-        if rms >= MIN_RMS:
+        if rms >= gate:
             quiet = 0
             heard += 1
         else:
             quiet += 1
-        if triggered and ((heard >= 2 and quiet >= 14) or (heard < 2 and len(frames) >= 65)):
+        if automatic and ((heard >= 3 and quiet >= 8) or (heard < 3 and count >= 50)):
             break
     emit("level", value=0)
     if probe:
         emit("tested", signal="ok" if heard >= 2 else "weak" if peak else "silent")
         return None
-    if len(frames) < 3 or heard < 2:
+    if automatic and (count == MAX_BLOCKS or stopped.is_set()):
+        emit("silence", signal="incomplete")
+        return None
+    if count == MAX_BLOCKS and timing is not None:
+        timing["capped"] = True
+    if len(frames) < 3 or heard < (3 if automatic else 2):
         emit("silence", signal="short" if len(frames) < 3 else "weak" if peak else "silent")
         return None
+    if automatic and timing is not None:
+        timing["tail_ms"] = quiet * 80
+        timing["endpoint"] = perf_counter()
     return np.concatenate(frames)
 
 
@@ -194,34 +307,106 @@ def open_input(sd, stack, ident, info):
     raise last
 
 
-def capture(job, stopped):
-    send("stage", step="driver")
+def capture(job, stopped, emit=send):
+    emit("stage", step="driver")
     import sounddevice as sd
     import numpy  # Finish importing before opening a live input stream.
     detector = None
-    if job["op"] == "wake":
-        send("stage", step="wake")
-        detector = wake_model()
-    send("stage", step="input")
+    timing = {}
+    patterns = [Pattern(job[name]) for name in ("patterns", "phrase_patterns") if job.get(name)]
+    if job["op"] in ("wake", "wake_test"):
+        emit("stage", step="wake")
+        if job.get("english", True):
+            detector = session_wake_model()
+            detector.reset()
+        if detector is None and not patterns:
+            raise ValueError("Missing wake detector")
+    emit("stage", step="input")
     try:
         ident = pick(devices(sd, "input"), job["mic"]) if job.get("mic") else None
         info = sd.query_devices(ident, "input")
     except (ValueError, sd.PortAudioError):
-        send("error", step="input")
+        emit("error", step="input")
         return
-    send("stage", step="open")
+    emit("stage", step="open")
     with ExitStack() as stack:
         stream, block, channels = open_input(sd, stack, ident, info)
         audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100,
-                        emit=send, channels=channels, probe=job["op"] == "probe")
+                        emit=emit, channels=channels, probe=job["op"] == "probe", patterns=patterns,
+                        endpoint=job["op"] in ("enroll", "verify", "diagnostic"), timing=timing)
     if audio is None:
         return
-    send("decoding")
-    result = recognize(audio, job["lang"], model_name=job["model"])
+    if job["op"] in ("enroll", "verify"):
+        if job["op"] == "verify":
+            verifier = Pattern(job["references"])
+            match = any(verifier.matches(audio[i:i+BLOCK]) for i in range(0, len(audio)-BLOCK+1, BLOCK))
+            emit("pattern", sample=[], match=match)
+            return
+        try:
+            sample = template(audio)
+        except ValueError:
+            emit("silence", signal="unclear")
+            return
+        refs = job.get("references", [])
+        # Enrollment requires agreement with earlier examples. Detection still
+        # requires two independent template votes at its stricter threshold.
+        valid = all(similarity(numpy.asarray(sample), numpy.asarray(ref)) >= .82 for ref in refs)
+        emit("pattern", sample=sample if job["op"] == "enroll" and valid else [], match=valid)
+        return
+    emit("decoding")
+    quick = job["op"] == "listen" and job.get("quick", False)
+    audit = {} if quick or job["op"] in ("diagnostic", "wake_test") else None
+    result = recognize(audio, job["lang"], model_name=job["model"], strict=quick or job["op"] != "listen", timing=timing, audit=audit)
+    if quick and audit["raw"] and (not result or timing.get("clipped") or timing.get("capped")):
+        emit("result", text=audit["raw"], review_only=True)
+        return
     if result:
-        send("result", text=result[:500])
+        if len(result) <= 500:
+            emit("result", text=result, timing=timing)
+        else:
+            emit("silence", signal="incomplete", timing=timing)
     else:
-        send("silence", signal="unclear")
+        emit("silence", signal="unclear", timing=timing, **(audit or {}))
+
+
+session_wake_model = lru_cache(maxsize=1)(wake_model)
+
+
+def wake_session(job):
+    """Park without a device between turns. Parent EOF also ends an armed worker."""
+    from queue import Queue
+    requests = Queue()
+
+    def read_requests():
+        try:
+            if os.name == "nt":
+                import ctypes
+                import msvcrt
+                handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+                available = ctypes.c_ulong()
+            while True:
+                # A blocking CRT stdin read can deadlock audio DLL imports on Windows.
+                if os.name == "nt":
+                    if not ctypes.windll.kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(available), None):
+                        return
+                    if not available.value:
+                        sleep(.04)
+                        continue
+                line = sys.stdin.buffer.readline(131072)
+                if not line:
+                    return
+                requests.put(json.loads(line))
+        finally:
+            os._exit(0)
+
+    threading.Thread(target=read_requests, daemon=True).start()
+    while job["op"] == "wake":
+        serial = job["turn"]
+        def emit(event, **fields):
+            send(event, turn=serial, **fields)
+        capture(job, threading.Event(), emit)
+        emit("parked")
+        job = requests.get()
 
 
 def synthesize(text, language, speed, folder=MODELS):
@@ -322,11 +507,13 @@ def main():
     if "--check" in sys.argv:
         check(sys.argv[2:])
         return
-    job = json.loads(sys.stdin.buffer.readline(32768))
+    job = json.loads(sys.stdin.buffer.readline(131072))
     op = job["op"]
     if op == "devices":
         enumerate_devices()
-    elif op in ("listen", "wake", "probe"):
+    elif op == "wake" and "turn" in job:
+        wake_session(job)
+    elif op in ("listen", "wake", "wake_test", "probe", "enroll", "verify", "diagnostic"):
         stop = threading.Event()
         threading.Thread(target=monitor, args=(stop,), daemon=True).start()
         capture(job, stop)

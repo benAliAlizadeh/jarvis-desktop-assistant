@@ -1,10 +1,11 @@
-"""Local speech preferences and session-only microphone permissions."""
+"""Local speech, input review, and permission-aware wake sessions."""
 import json
 from collections import deque
 from functools import wraps
+from time import monotonic, perf_counter
 
 from PySide6.QtCore import Qt, QEvent, QProcess, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QAction, QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFormLayout, QPlainTextEdit, QSpinBox,
     QTabWidget, QVBoxLayout, QWidget,
@@ -13,6 +14,8 @@ from PySide6.QtWidgets import (
 from . import ROOT, voice_config as config
 from .language import current, tr
 from .widgets import ask, button, combo, label, row
+from .chat import chat_body
+from .commands import key
 
 
 def input_turn(method):
@@ -93,10 +96,339 @@ def choices(widget, items, previous):
     option(widget, previous)
 
 
-class Voice:
+class HandsFree:
+    def handsfree_settings(self, tab):
+        page = tab(tr("Hands-free", "بی‌دست"))
+        self.voice_serial = 0
+        self.parked = self.turn_context = self.pending_review = self.background_chat = None
+        self.wake_failures = 0
+        self.passive_answer = ""
+        self.samples_in_progress = []
+        prefs = self.voice_prefs
+        def stored_list(name):
+            try:
+                value = json.loads(prefs.get(name, "[]"))
+                return value if isinstance(value, list) else []
+            except ValueError:
+                return []
+        self.patterns = stored_list("voice_patterns")
+        self.phrase_patterns = stored_list("voice_phrase_patterns")
+        self.grants = stored_list("voice_grants")
+        self.official = QCheckBox(tr("Always use the official YouTube website for voice", "برای فرمان صوتی همیشه وب رسمی یوتیوب را باز کن"))
+        self.official.setChecked(prefs.get("voice_official", "yes") == "yes")
+        self.allow_questions = QCheckBox(tr("Answer spoken questions with the enabled local model",
+                                            "پاسخ به پرسش صوتی با مدل محلی فعال"))
+        self.allow_questions.setChecked(prefs.get("voice_questions") == "yes")
+        self.remember_voice = QCheckBox(tr("Restore these listening and execution permissions at startup",
+                                           "مجوزهای فعلی شنیدن و اجرا را هنگام شروع جارویس بازیابی کن"))
+        self.remember_voice.setChecked(prefs.get("voice_remember") == "yes")
+        page.addWidget(self.official)
+        page.addWidget(self.allow_questions)
+        page.addWidget(self.remember_voice)
+        self.target_choice = QComboBox()
+        self.target_choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        page.addLayout(row(self.target_choice, button(tr("Allow target", "اجازه به مقصد"), self.allow_target),
+                           button(tr("Revoke", "لغو مجوز"), self.revoke_target)))
+        self.refresh_voice_targets()
+        self.remember_voice.clicked.connect(self.remember_clicked)
+        for box, name in ((self.official, "voice_official"), (self.allow_questions, "voice_questions")):
+            box.clicked.connect(lambda enabled, k=name: self.save_voice_choice(k, enabled))
+        page.addStretch()
+        pattern = tab(tr("Persian wake • experimental", "بیدارباش فارسی · آزمایشی"))
+        self.pattern_word = combo([("word", "جارویس"), ("phrase", "هی جارویس")])
+        self.pattern_word.currentIndexChanged.connect(self.change_pattern_word)
+        pattern.addWidget(self.pattern_word)
+        note = label(tr("Choose a pronunciation. In a quiet room press Sample, wait for Listening and say the selected words. Repeat three times. Only derived patterns are saved on this device.",
+                        "تلفظ را انتخاب کن. در سکوت «نمونه» را بزن، تا «در حال شنیدن» صبر کن و عبارت انتخابی را بگو. سه بار تکرار کن. فقط ویژگی‌های تلفظ روی دستگاه ذخیره می‌شوند."))
+        note.setWordWrap(True)
+        pattern.addWidget(note)
+        pattern.addLayout(row(button(tr("Sample", "نمونه"), lambda: self.voice_experiment("enroll")),
+                              button(tr("Test word", "آزمون واژه"), lambda: self.voice_experiment("verify")),
+                              button(tr("Delete patterns", "پاک کردن الگوها"), self.delete_patterns)))
+        self.pattern_status = label("", "tiny")
+        pattern.addWidget(self.pattern_status)
+        pattern.addStretch()
+        diag = tab(tr("Diagnostics", "تشخیص محلی"))
+        diag.addWidget(button(tr("Record one command without executing", "ضبط یک فرمان بدون اجرا"),
+                              lambda: self.voice_experiment("diagnostic")))
+        diag.addWidget(button(tr("Test one wake and command without executing", "آزمون یک بیدارباش و فرمان بدون اجرا"),
+                              lambda: self.voice_experiment("wake_test")))
+        self.diagnostic = QPlainTextEdit(readOnly=True)
+        diag.addWidget(self.diagnostic)
+        self.review_clock = QTimer(self, singleShot=True, interval=12000)
+        self.review_clock.timeout.connect(self.expire_voice_review)
+        self.review_action = QAction(self)
+        self.review_action.triggered.connect(self.accept_voice_review)
+        self.review_action.setVisible(False)
+        self.mini.setContextMenuPolicy(Qt.ActionsContextMenu)
+        self.mini.addAction(self.review_action)
+        if self.tray:
+            self.tray.contextMenu().addAction(self.review_action)
+
+    def refresh_voice_targets(self):
+        self.target_choice.clear()
+        targets = sorted({(key(a.label), a.kind, a.target) for a in self.planner.apps.values()
+                          if a.kind in ("exe", "store") and key(a.label) in self.planner.apps})
+        targets.extend((name, "shortcut-exe", target) for name, (kind, target) in self.memory.shortcuts().items()
+                       if kind == "exe")
+        for item in self.grants:
+            if isinstance(item, list) and len(item) == 3 and all(isinstance(s, str) for s in item):
+                if tuple(item) not in targets:
+                    targets.append(tuple(item))
+        for name, kind, target in targets:
+            granted = [name, kind, target] in self.grants
+            self.target_choice.addItem(("✓ " if granted else "") + name + "  •  " + target,
+                                       [name, kind, target])
+
+    def allow_target(self):
+        item = self.target_choice.currentData()
+        if item and item not in self.grants and ask(self, tr("Allow this exact target?", "این مقصد دقیق مجاز باشد؟"),
+                                                     item[0] + "\n" + item[2]):
+            self.grants.append(item)
+            self.save_grants()
+
+    def revoke_target(self):
+        item = self.target_choice.currentData()
+        if item in self.grants:
+            self.grants.remove(item)
+            self.save_grants()
+
+    def save_grants(self):
+        self.memory.save(voice_grants=json.dumps(self.grants))
+        self.refresh_voice_targets()
+        self.invalidate_voice()
+
+    def save_voice_choice(self, name, enabled):
+        self.memory.save(**{name: "yes" if enabled else "no"})
+        self.invalidate_voice()
+
+    def remember_clicked(self, enabled):
+        if enabled and not ask(self, tr("Remember permissions?", "مجوزها به خاطر سپرده شوند؟"),
+                               tr("On future launches Jarvis may listen while hidden and use your selected voice permissions.",
+                                  "در اجراهای بعدی جارویس می‌تواند در پس‌زمینه گوش کند و مجوزهای صوتی انتخاب‌شده را به کار ببرد.")):
+            self.remember_voice.setChecked(False)
+        self.persist_voice()
+
+    def persist_voice(self):
+        if self.closing_audio or self.demo:
+            return
+        remember = self.remember_voice.isChecked()
+        self.memory.save(voice_remember="yes" if remember else "no",
+                         voice_wake="yes" if remember and self.v_wake.isChecked() else "no",
+                         voice_auto="yes" if remember and self.v_auto.isChecked() else "no")
+
+    def restore_voice(self):
+        if self.demo or not self.remember_voice.isChecked():
+            return
+        self.v_auto.setChecked(self.audio_ready and self.voice_prefs.get("voice_auto") == "yes")
+        self.v_wake.setChecked(self.v_wake.isEnabled() and self.voice_prefs.get("voice_wake") == "yes")
+        self.maybe_resume()
+
+    def voice_experiment(self, op):
+        if self.asleep or self.question or not self.audio_ready or (self.audio and self.phase != "armed"):
+            self.v_note.setText(tr("Finish the current task and check voice setup first.", "اول کار فعلی و راه‌اندازی صدا را بررسی کن."))
+            return
+        refs = self.phrase_patterns if self.pattern_word.currentData() == "phrase" else self.patterns
+        if op == "verify" and len(refs) != 3:
+            self.pattern_status.setText(tr("Record three samples first.", "اول سه نمونه بگیر."))
+            return
+        if op == "wake_test" and not self.v_wake.isEnabled():
+            self.diagnostic.setPlainText(tr("Install Hey Jarvis or enroll a Persian wake word first.",
+                                            "ابتدا Hey Jarvis را نصب کن یا واژهٔ فارسی را ثبت کن."))
+            return
+        if op == "enroll" and not self.samples_in_progress and not ask(self, tr("Save local patterns?", "الگو روی دستگاه ذخیره شود؟"),
+                tr("After three samples save derived pronunciation features to your profile. Delete them here at any time.",
+                   "بعد از سه نمونه ویژگی‌های تلفظ در پروفایل ذخیره شوند؟ هر زمان از همین‌جا می‌توانی پاکشان کنی.")):
+            return
+        self.abort_job()
+        self.diagnostic.clear()
+        self.launch_audio(dict(op=op, mic=self.v_mic.currentData(), model=self.v_model.currentData(),
+                               lang=self.v_lang.currentData(), references=refs if op == "verify" else self.samples_in_progress,
+                               patterns=self.patterns if op == "wake_test" else [], english=config.installed("wake"),
+                               phrase_patterns=self.phrase_patterns if op == "wake_test" else [],
+                               sensitivity=self.v_threshold.value()))
+
+    def leave_voice_experiment(self, *_):
+        self.diagnostic.clear()
+        if self.op in ("enroll", "verify", "diagnostic", "wake_test"):
+            self.abort_job()
+            self.set_phase("idle")
+            self.maybe_resume()
+
+    def delete_patterns(self):
+        self.abort_job()
+        self.samples_in_progress.clear()
+        self.patterns = []
+        self.phrase_patterns = []
+        self.memory.save(voice_patterns="[]", voice_phrase_patterns="[]")
+        self.pattern_status.setText(tr("Patterns deleted.", "الگوها پاک شدند."))
+        self.voice_info()
+        if not self.v_wake.isEnabled():
+            self.v_wake.setChecked(False)
+            self.persist_voice()
+        self.set_phase("idle")
+        self.maybe_resume()
+
+    def change_pattern_word(self, *_):
+        self.leave_voice_experiment()
+        self.samples_in_progress.clear()
+        self.pattern_status.clear()
+
+    def pattern_result(self, op, data):
+        if op == "enroll" and data["match"]:
+            self.samples_in_progress.append(data["sample"])
+            n = len(self.samples_in_progress)
+            self.pattern_status.setText(tr(f"{n}/3 matching samples", f"{n}/۳ نمونهٔ سازگار"))
+            if n == 3:
+                samples, self.samples_in_progress = self.samples_in_progress, []
+                encoded = json.dumps(samples, separators=(",", ":"))
+                if self.pattern_word.currentData() == "phrase":
+                    self.phrase_patterns = samples
+                    self.memory.save(voice_phrase_patterns=encoded)
+                else:
+                    self.patterns = samples
+                    self.memory.save(voice_patterns=encoded)
+                self.voice_info()
+        else:
+            self.pattern_status.setText(tr("Match", "مطابق") if data["match"] else tr("No match. Try again.", "مطابق نبود. دوباره بگو."))
+
+    def view_mode(self):
+        if self.isVisible() and self.isMinimized():
+            return "minimized"
+        return "main" if self.isVisible() else "ring" if self.mini.isVisible() else "tray"
+
+    def voice_context(self):
+        prefs = self.memory.settings()
+        return dict(view=self.view_mode(), page=self.pages.currentIndex(), draft=self.entry.text(),
+                    auto=self.v_auto.isChecked(), confirm=prefs["confirm"], browser=prefs["browser"],
+                    official=self.official.isChecked(), questions=self.allow_questions.isChecked(),
+                    apps=self.planner.apps.copy(), shortcuts=self.memory.shortcuts(), routines=self.memory.routines(),
+                    grants=tuple(map(tuple, self.grants)))
+
+    def voice_busy(self):
+        return bool(self.active or self.question or self.proposal or self.ai.operation or self.vision_dialog or
+                    self.online_dialog or self.benchmark or QApplication.activeModalWidget() or
+                    (self.worker and self.worker.isRunning()))
+
+    def invalidate_voice(self):
+        if self.background_chat is not None:
+            self.cancel_chat()
+        if self.op in ("listen", "wake", "enroll", "verify", "diagnostic", "wake_test") or self.pending_review or self.parked:
+            self.abort_job()
+            self.set_phase("idle")
+        self.maybe_resume()
+
+    def expire_voice_review(self):
+        self.review_clock.stop()
+        was_pending = self.pending_review is not None
+        self.pending_review = None
+        self.review_action.setVisible(False)
+        if was_pending:
+            self.set_phase("idle")
+        self.maybe_resume()
+
+    def accept_voice_review(self):
+        pending = self.pending_review
+        self.expire_voice_review()
+        if not pending or not self.valid_wake(pending[0]):
+            return
+        if pending[1].route in ("allowed", "confirm"):
+            self.run_spoken(pending[1], pending[0]["browser"])
+        else:
+            self.show_main()  # Explicit menu click. The user can review/edit their own input here.
+            self.status.setText(tr("Voice request for manual review • ", "درخواست صوتی برای بررسی دستی • ") + pending[1].text)
+
+    def valid_wake(self, context):
+        return (self.v_wake.isChecked() and self.audio is None and not self.asleep and not self.exiting and not self.voice_busy()
+                and context == self.voice_context())
+
+    def assess_voice(self, raw):
+        try:
+            return config.speech_decision(raw, self.planner, self.voice_prefs.get("voice_rules", ""),
+                                          self.official.isChecked(), self.grants)
+        except ValueError:
+            return config.Decision(raw, None, "repeat")
+
+    def background_result(self, raw, context, timing):
+        if not self.valid_wake(context):
+            self.set_phase("idle")
+            return
+        decision = self.assess_voice(raw)
+        if not self.valid_wake(context):
+            self.set_phase("idle")
+            return
+        if decision.route == "question" and self.allow_questions.isChecked() and self.chat_enabled and self.model:
+            self.background_chat = self.voice_serial
+            self.question = decision.text
+            self.ai.start("chat", self.model, chat_body(self.model, self.question, [], current()))
+            self.sync_state()
+        elif decision.route == "allowed" and context["auto"] and (
+                decision.action.kind in ("info", "status") or context["confirm"] == "no"):
+            self.run_spoken(decision, context["browser"], timing)
+        elif decision.route in ("allowed", "confirm", "review"):
+            self.pending_review = (context, decision)
+            title = tr("Review in Jarvis", "بازبینی در جارویس") if decision.route == "review" else tr("Allow once", "یک بار اجازه بده")
+            self.review_action.setText(title + " • " + (decision.action.target or decision.action.label)[:100])
+            self.review_action.setVisible(True)
+            self.review_clock.start()
+            self.set_phase("review", self.review_action.text())
+        else:
+            self.set_phase("unclear" if decision.text else "idle")
+
+    def run_spoken(self, decision, browser, timing=None):
+        action = decision.action
+        self.set_phase("idle")
+        if action.kind == "status":
+            from .desktop import stats
+            message = stats()
+        elif action.kind == "info":
+            message = action.label
+        else:
+            try:
+                if timing and "endpoint" in timing:
+                    delay = round((perf_counter()-timing["endpoint"])*1000)
+                    self.diagnostic.setPlaceholderText(tr(
+                        f"Last launch (ms) • trailing silence {timing['tail_ms']} • endpoint to launch {delay} • model load {timing['load_ms']} • decode {timing['decode_ms']}",
+                        f"آخرین اجرا (میلی‌ثانیه) • سکوت انتهایی {timing['tail_ms']} • از تشخیص سکوت تا اجرا {delay} • بارگیری مدل {timing['load_ms']} • تبدیل {timing['decode_ms']}"))
+                result, _ = self.open_action(action, browser)
+                if result.kind == "offer_web":
+                    self.set_phase("error")
+                    return
+            except (ValueError, OSError):
+                self.set_phase("error")
+                return
+            self.planner.last = result
+            message = tr("Opened ", "باز شد • ") + result.label
+        self.flash("running")
+        self.voice_reply(message, from_voice=True)
+
+    def diagnostic_result(self, data):
+        raw = data.get("raw", data.get("text", ""))
+        decision = self.assess_voice(raw)
+        target = (decision.action.target or decision.action.label) if decision.action else "—"
+        reason = {"repeat": tr("Unclear or incomplete", "نامشخص یا ناقص"),
+                  "question": tr("Question", "پرسش"), "allowed": tr("Recognized", "مجاز"),
+                  "confirm": tr("Exact destination needs approval", "مقصد مشخص نیازمند اجازه است"),
+                  "review": tr("Requires review", "نیازمند بازبینی")}[decision.route]
+        if data.get("event") != "result":
+            reason = tr("Capture or recognition rejected", "رد شدن در ضبط یا تشخیص گفتار")
+        elif decision.route == "allowed" and not self.v_auto.isChecked():
+            reason = tr("Automatic execution is off", "مجوز اجرای خودکار خاموش است")
+        elif decision.route == "allowed" and self.memory.settings()["confirm"] == "yes":
+            reason = tr("Launch confirmation is on", "تأیید عمومی اجرا روشن است")
+        timing = data.get("timing", {})
+        self.diagnostic.setPlainText("\n".join([tr("Raw", "خام") + " • " + raw, tr("Corrected", "اصلاح‌شده") + " • " + decision.text,
+            tr("Target", "مقصد") + " • " + target, reason, self.voice_status.text(),
+            tr("Worker start / endpoint / model load / decode (ms)", "شروع پردازش / سکوت انتهایی / بارگذاری مدل / تبدیل (میلی‌ثانیه)")
+            + " • " + " / ".join(str(v) for v in (self.process_start_ms, timing.get("tail_ms", "—"),
+                                                    timing.get("load_ms", "—"), timing.get("decode_ms", "—")))]))
+
+
+class Voice(HandsFree):
     def voice_page(self, layout):
         self.audio = None
         self.op = ""
+        self.voice_origin = None
         self.phase = ""
         self.audio_step = ""
         self.closing_audio = False
@@ -151,7 +483,7 @@ class Voice:
         form.addRow(tr("CPU model", "مدل پردازنده"), self.v_model)
         form.addRow(tr("Wake threshold", "آستانهٔ بیدارباش"), self.v_threshold)
         inp.addLayout(form)
-        self.v_wake = QCheckBox(tr("Listen for “Hey Jarvis” during this session", "گوش‌به‌زنگ «Hey Jarvis» در این نشست"))
+        self.v_wake = QCheckBox(tr("Listen locally for a wake word, including in the background", "شنیدن محلی بیدارباش، حتی در پس‌زمینه"))
         self.v_auto = QCheckBox(tr("Run a limited set of commands without Enter", "اجرای چند فرمان محدود بدون Enter"))
         inp.addWidget(self.v_wake)
         inp.addWidget(self.v_auto)
@@ -160,6 +492,8 @@ class Voice:
         tip.setWordWrap(True)
         inp.addWidget(tip)
         inp.addStretch()
+        self.handsfree_settings(tab)
+        tabs.currentChanged.connect(self.leave_voice_experiment)
         out = tab(tr("Speech", "پاسخ صوتی"))
         self.v_engine = combo([("sapi", "Windows SAPI"), ("fa", "Piper • فارسی"),
                                ("en", "Piper • English")])
@@ -179,8 +513,8 @@ class Voice:
         out.addLayout(audio)
         self.v_replies = QCheckBox(tr("Read both typed and spoken replies", "خواندن پاسخ به پیام‌های تایپی و صوتی"))
         out.addWidget(self.v_replies)
-        hint = label(tr("The reply mode at the bottom is saved automatically. Voice input starts off.",
-                        "حالت پخش در نوار پایین خودکار ذخیره می‌شود. میکروفن هنگام شروع خاموش است."), "tiny")
+        hint = label(tr("The reply mode at the bottom is saved automatically.",
+                        "حالت پخش در نوار پایین خودکار ذخیره می‌شود."), "tiny")
         hint.setWordWrap(True)
         out.addWidget(hint)
         self.v_test = button(tr("Test voice", "تست صدا"), self.test_voice)
@@ -250,7 +584,8 @@ class Voice:
         self.replay.setVisible(self.audio_ready)
         for field in (self.v_test, self.mic_test, self.refresh_sound, self.v_replies, self.v_auto):
             field.setEnabled(self.audio_ready)
-        self.v_wake.setEnabled(self.audio_ready and config.installed("wake"))
+        self.v_wake.setEnabled(self.audio_ready and (config.installed("wake") or
+                               len(self.patterns) == 3 or len(self.phrase_patterns) == 3))
 
     def populate(self):
         mic = self.v_mic.currentData() if self.v_mic.count() else self.voice_prefs.get("voice_mic")
@@ -277,10 +612,8 @@ class Voice:
         options["voice_sapi_out" if self.v_engine.currentData() == "sapi" else "voice_piper_out"] = self.v_output.currentData()
         self.memory.save(**options)
         self.voice_prefs.update(options)
-        self.v_note.setText(tr("Saved. Listening permissions reset on exit.", "ذخیره شد. دسترسی شنیدن با خروج خاموش می‌شود."))
-        if self.op == "wake" and self.phase == "armed":
-            self.abort_job()
-            self.maybe_resume()
+        self.v_note.setText(tr("Preferences saved.", "تنظیمات ذخیره شد."))
+        self.invalidate_voice()
 
     def show_time_left(self):
         if self.phase != "loading" or not self.deadline.isActive():
@@ -306,7 +639,9 @@ class Voice:
             "unclear": tr("Audio received. Check recognition language and repeat.", "صدا دریافت شد. زبان تشخیص گفتار را بررسی کن و دوباره بگو."),
             "finishing": tr("Finishing recording…", "پایان ضبط…"),
             "devices": tr("Checking sound devices…", "بررسی دستگاه‌های صوتی…"),
-            "armed": tr("Mic on   •   Say “Hey Jarvis”, pause, then speak.", "میکروفن روشن   •   بگو «هی جارویس»، مکث کن و فرمان بده."),
+            "armed": tr("Mic on • Waiting for wake word", "میکروفن روشن • منتظر بیدارباش"),
+            "incomplete": tr("Incomplete audio. Please repeat.", "صدا ناقص بود. دوباره بگو."),
+            "clipped": tr("Input overloaded. Lower mic gain.", "صدا اشباع شده. سطح میکروفن را کمتر کن."),
             "listening": tr("Listening   •   Speak now (12 s max)", "در حال شنیدن   •   صحبت کن (حداکثر ۱۲ ثانیه)"),
             "decoding": tr("Mic off   •   Transcribing locally…", "میکروفن خاموش   •   تبدیل گفتار به متن روی دستگاه…"),
             "synthesis": tr("Mic off   •   Preparing speech…", "میکروفن خاموش   •   آماده‌سازی پاسخ صوتی…"),
@@ -339,14 +674,13 @@ class Voice:
         self.mute.setVisible(bool(self.audio or self.v_wake.isChecked() or self.v_replies.isChecked()))
         if phase not in ("listening", "testing"):
             self.wave.push(None)
-        if phase in ("error", "weak", "unclear", "silent", "silence") and hasattr(self, "state_timer"):
+        if phase in ("error", "weak", "unclear", "silent", "silence", "clipped", "incomplete") and hasattr(self, "state_timer"):
             self.flash("error")
         else:
             self.sync_state()
 
     def read_devices(self):
         if self.audio:
-            self.v_wake.setChecked(False)
             self.abort_job()
         self.launch_audio({"op": "devices"})
 
@@ -363,36 +697,34 @@ class Voice:
 
     def toggle_handsfree(self, enabled):
         if enabled and not ask(self, tr("Quick actions", "اجرای سریع"),
-                               tr("Allow voice to open Calculator, Notepad or YouTube web, greet you and report CPU/RAM without pressing Enter? Other actions still need review.",
-                                  "اجرای ماشین حساب، نوت‌پد، وب یوتیوب، سلام و گزارش سیستم بدون Enter مجاز باشد؟ بقیه نیاز به بررسی دارند.")):
+                               tr("Allow greetings, status, recognized Calculator, Notepad, Chrome, YouTube web and explicitly allowed apps without Enter?",
+                                  "سلام، وضعیت سیستم، ماشین‌حساب، نوت‌پد، کروم، وب یوتیوب و برنامه‌های دارای مجوز بدون Enter اجرا شوند؟")):
             self.v_auto.setChecked(False)
+        self.persist_voice()
+        self.invalidate_voice()
 
     def toggle_wake(self, enabled):
         if not enabled:
-            self.later_wake.stop()
-            if self.op == "wake":
-                self.abort_job()
-                self.set_phase("idle")
+            self.invalidate_voice()
+            self.persist_voice()
             return
         if not ask(self, tr("Enable wake word?", "بیدارباش روشن شود؟"),
                    tr("The microphone will listen locally while Jarvis is open, including in the tray. Stop from the window or tray menu. Audio is not saved.",
                       "با باز بودن جارویس، حتی کنار ساعت، میکروفن محلی گوش می‌دهد. از پنجره یا منوی کنار ساعت قطع کن. فایل صوتی ذخیره نمی‌شود.")):
             self.v_wake.setChecked(False)
             return
-        if self.entry.text().strip():
-            self.set_phase("review")
-        else:
-            self.resume_wake()
+        self.persist_voice()
+        self.wake_failures = 0
+        self.resume_wake()
 
     def corrected_draft(self, text):
         if self.spoken_draft:
             self.spoken_draft = text
 
     def command_changed(self, text):
+        if self.op == "wake" or self.pending_review:
+            self.invalidate_voice()
         if text.strip():
-            if self.op == "wake" and self.phase in ("loading", "armed"):
-                self.abort_job()
-                self.set_phase("review")
             return
         self.spoken_draft = ""
         if self.phase == "review":
@@ -400,23 +732,28 @@ class Voice:
         self.maybe_resume()
 
     def maybe_resume(self, *_):
-        if not self.asleep and not self.closing_audio and not self.question and self.v_wake.isChecked() and not self.entry.text().strip():
+        if (not self.asleep and not self.closing_audio and not self.question and self.v_wake.isChecked()
+                and not self.audio and not self.pending_review and not self.later_wake.isActive()):
             self.later_wake.start()
 
     def resume_wake(self):
-        if self.asleep or self.closing_audio or self.question or not self.v_wake.isChecked() or self.audio or self.entry.text().strip():
+        if self.asleep or self.closing_audio or not self.v_wake.isChecked() or self.audio or self.pending_review:
             return
-        if QApplication.activeModalWidget() or self.active:
+        if self.voice_busy() or (self.isVisible() and self.entry.text().strip()):
             self.later_wake.start()
             return
         self.start_listen(True)
 
     def voice_event(self, obj, event):
+        if self.op == "wake" or self.pending_review:
+            if ((event.type() == QEvent.Show and isinstance(obj, QWidget) and obj.isModal())
+                    or (obj is self and event.type() == QEvent.WindowStateChange)):
+                self.invalidate_voice()
         if (event.type() in (QEvent.KeyPress, QEvent.KeyRelease) and event.key() == Qt.Key_F8
                 and (self.key_held or (self.isActiveWindow() and not QApplication.activeModalWidget()))):
             if not event.isAutoRepeat():
                 if event.type() == QEvent.KeyPress and not self.key_held:
-                    self.key_held = self.start_listen(False)
+                    self.key_held = self.start_listen(False, origin="F8")
                 elif event.type() == QEvent.KeyRelease and self.key_held:
                     self.key_held = False
                     self.finish_recording()
@@ -436,7 +773,7 @@ class Voice:
         else:
             self.start_listen(False)
 
-    def start_listen(self, wake):
+    def start_listen(self, wake, *, origin="button"):
         if self.asleep:
             return False
         if self.question:
@@ -448,22 +785,31 @@ class Voice:
             self.abort_job()
         if not self.audio_ready or not config.installed(self.v_model.currentData()):
             self.v_wake.setChecked(False)
-            self.go(6)
+            if not wake:
+                self.go(6)
             self.set_phase("error", tr("Run Setup-Voice.bat or select an installed model.",
                                        "Setup-Voice.bat را اجرا کن یا مدل نصب‌شده را انتخاب کن."))
             return False
-        if self.entry.text().strip():
+        if self.entry.text().strip() and not wake:
             self.go(0)
             self.set_phase("review")
             return False
         self.pending_voice = self.entry.text()
         self.launch_audio(dict(op="wake" if wake else "listen", mic=self.v_mic.currentData(),
+                               origin="wake" if wake else origin,
+                               quick=self.v_auto.isChecked() and not wake,
                                lang=self.v_lang.currentData(), model=self.v_model.currentData(),
-                               sensitivity=self.v_threshold.value()))
+                               sensitivity=self.v_threshold.value(), english=config.installed("wake"),
+                               phrase_patterns=self.phrase_patterns if wake else [],
+                               patterns=self.patterns if wake else []))
         return True
 
     def finish_recording(self):
-        if self.audio and self.op in ("listen", "wake") and self.phase == "listening":
+        if self.op == "wake" and self.phase == "listening":
+            self.abort_job()
+            self.set_phase("idle")
+            self.maybe_resume()
+        elif self.audio and self.op == "listen" and self.phase == "listening":
             self.deadline.start(5000)
             self.set_phase("finishing")
             self.audio.write(b"1")
@@ -525,7 +871,8 @@ class Voice:
             return
         if self.audio and self.phase in ("listening", "finishing", "decoding"):
             return
-        self.abort_job()
+        if self.audio:
+            self.abort_job()
         engine = self.v_engine.currentData()
         if engine != "sapi" and not config.installed(engine):
             self.set_phase("error", tr("Install the selected Piper voice first.", "اول صدای انتخاب‌شده را نصب کن."))
@@ -538,22 +885,42 @@ class Voice:
     def launch_audio(self, job):
         if self.asleep or self.closing_audio or self.demo or self.audio:
             return
+        if self.pending_review:
+            self.expire_voice_review()
         self.later_wake.stop()
-        worker = QProcess(self)
-        self.audio = worker
         self.op = job["op"]
+        self.voice_origin = job.get("origin", self.op)
+        self.voice_view = self.view_mode()
+        self.voice_serial += 1
+        self.turn_context = self.voice_context() if self.op == "wake" else None
+        if self.op == "wake":
+            job["turn"] = self.voice_serial
+        warm = self.op == "wake" and self.parked is not None
+        worker = self.parked if warm else QProcess(self)
+        if warm:
+            self.parked = None
+        self.audio = worker
         self.audio_step = "engine" if self.op == "speak" else "start"
         self.partial = b""
         self.final_event = None
+        self.set_phase({"speak": "synthesis", "devices": "devices"}.get(self.op, "loading"))
+        self.deadline.start({"listen": 15000, "probe": 15000, "wake": 30000, "devices": 15000}.get(self.op, 90000))
+        payload = (json.dumps(job) + "\n").encode("ascii")
+        self.process_start_ms = 0
+        if warm:
+            worker.write(payload)
+            return
+        started = monotonic()
+        def ready():
+            if self.audio is worker:
+                self.process_start_ms = round((monotonic()-started)*1000)
+                worker.write(payload)
         worker.setWorkingDirectory(str(ROOT))
         worker.setStandardErrorFile(QProcess.nullDevice())
         worker.readyReadStandardOutput.connect(lambda: self.drain(worker))
         worker.finished.connect(lambda code, status: self.job_finished(worker, code))
         worker.errorOccurred.connect(lambda problem: self.job_error(worker, problem))
-        self.set_phase({"speak": "synthesis", "devices": "devices"}.get(self.op, "loading"))
-        self.deadline.start({"listen": 15000, "probe": 15000, "wake": 30000, "devices": 15000}.get(self.op, 90000))
-        payload = (json.dumps(job) + "\n").encode("ascii")
-        worker.started.connect(lambda: worker.write(payload) if self.audio is worker else None)
+        worker.started.connect(ready)
         worker.start(str(config.PYTHON), ["-u", "-X", "utf8", "-m", "jarvis.voice_worker"])
 
     def job_error(self, worker, problem):
@@ -574,6 +941,15 @@ class Voice:
             if not isinstance(data, dict):
                 continue
             event = data.get("event")
+            if self.op == "wake" and data.get("turn") != self.voice_serial:
+                continue
+            if event == "parked" and self.op == "wake":
+                self.parked = worker
+                self.finish_audio(0)
+                return
+            if event == "heartbeat" and self.phase == "armed":
+                self.deadline.start(8000)
+                continue
             if event == "stage" and self.op == "speak":
                 self.audio_step = data.get("step")
             elif event == "stage" and self.phase == "loading":
@@ -583,55 +959,98 @@ class Voice:
                 if self.isVisible():
                     self.wave.push(data.get("value", 0))
             elif event in ("armed", "listening", "testing", "decoding", "speaking"):
+                if event == "listening":
+                    self.passive_answer = ""
                 if event == "armed":
                     self.audio_step = "stream"
-                    self.deadline.stop()
+                    self.state_timer.stop()
+                    self.deadline.start(8000)
                 elif event in ("listening", "testing"):
                     self.audio_step = "stream"
                     self.deadline.start(6500 if event == "testing" else 15500)
                 else:
                     self.audio_step = "decode" if event == "decoding" else "output"
                     self.deadline.start(90000)
-                if event == "listening" and self.op == "wake":
-                    self.show_main()
                 self.set_phase(event)
-            elif event in ("result", "spoken", "error", "silence", "devices", "tested"):
+            elif event in ("result", "spoken", "error", "silence", "devices", "tested", "pattern") and self.final_event is None:
                 self.final_event = data
 
     def job_finished(self, worker, code):
+        if self.parked is worker:
+            self.parked = None
+            worker.deleteLater()
+            return
         if self.audio is not worker:
             return
         self.drain(worker)
+        worker.deleteLater()
+        if self.audio is worker:
+            self.finish_audio(code)
+        elif self.parked is worker:
+            self.parked = None
+
+    def finish_audio(self, code):
         self.deadline.stop()
+        op, context = self.op, self.turn_context
         self.audio = None
         self.op = ""
-        worker.deleteLater()
         data = self.final_event or {}
+        self.final_event = None
         kind = data.get("event")
         if code or kind == "error" or not kind:
-            self.v_wake.setChecked(False)
+            self.abort_job()
             self.set_phase("error", sound_hint(data.get("step", self.audio_step)))
             if data.get("reason"):
                 self.voice_status.setToolTip(data["reason"])
+            if op in ("diagnostic", "wake_test"):
+                self.diagnostic_result(data)
+            if op == "wake" and self.wake_failures == 0:
+                self.wake_failures += 1
+                self.maybe_resume()
+            else:
+                self.v_wake.setChecked(False)
             return
+        if op == "wake" and data.get("signal") == "incomplete":
+            self.wake_failures += 1
+            if self.wake_failures >= 2:
+                self.v_wake.setChecked(False)
+                self.abort_job()
+        elif op == "wake":
+            self.wake_failures = 0
         if kind == "devices":
             self.v_devices = data
             self.populate()
             self.v_note.setText(tr("Devices refreshed.", "دستگاه‌ها بررسی شدند."))
-        if kind == "result":
-            self.transcript(data["text"])
+        if op in ("diagnostic", "wake_test"):
+            self.set_phase("idle" if kind == "result" else data.get("signal", "unclear"))
+            self.diagnostic_result(data)
+        elif kind == "pattern":
+            self.pattern_result(op, data)
+            self.set_phase("idle")
+        elif kind == "result" and op == "wake":
+            self.background_result(data["text"], context, data.get("timing", {}))
+        elif kind == "result" and self.voice_origin in ("F8", "button") and self.voice_view != self.view_mode():
+            self.set_phase("idle")
+        elif kind == "result":
+            self.transcript(data["text"], review_only=data.get("review_only", False))
         elif kind in ("tested", "silence"):
             signal = data.get("signal")
-            self.set_phase(signal if signal in ("short", "weak", "silent", "unclear") else kind)
+            if op in ("verify", "enroll"):
+                self.pattern_status.setText(tr("Repeat one clear word, about 0.3–1.6 seconds.", "واژه را واضح در حدود ۰٫۳ تا ۱٫۶ ثانیه تکرار کن."))
+            if op == "wake" and signal in ("silent", "short"):
+                self.set_phase("idle")
+            else:
+                self.set_phase(signal if signal in ("short", "weak", "silent", "unclear", "clipped", "incomplete") else kind)
         else:
             self.set_phase("review" if self.spoken_draft else "idle")
         self.maybe_resume()
 
-    def transcript(self, raw):
+    def transcript(self, raw, *, review_only=False):
         try:
-            text = config.correct(raw, self.voice_prefs.get("voice_rules", ""))
+            rules = "" if config.protected_speech(raw) else self.voice_prefs.get("voice_rules", "")
+            text = config.correct(raw, rules)
         except ValueError:
-            self.set_phase("error", "Check correction rules")
+            self.set_phase("error", tr("Check correction rules.", "قواعد اصلاح گفتار را بررسی کن."))
             return
         if not text:
             self.set_phase("silence")
@@ -643,28 +1062,40 @@ class Voice:
         self.entry.setText(text)
         self.spoken_draft = text
         self.set_phase("review")
-        if self.v_auto.isChecked() and not self.pending_voice.strip() and config.quick_action(text, self.planner):
-            self.submit()
+        decision = self.assess_voice(raw) if self.v_auto.isChecked() and not review_only else None
+        if decision and not self.pending_voice.strip() and decision.route == "allowed":
+            self.submit(reviewed=decision.action)
             if not self.audio and not self.entry.text():
                 self.set_phase("idle")
 
     def abort_job(self):
+        self.review_clock.stop()
+        self.review_action.setVisible(False)
+        self.pending_review = None
+        self.turn_context = None
         self.deadline.stop()
         self.startup_clock.stop()
         self.later_wake.stop()
         self.key_held = False
         worker, self.audio = self.audio, None
-        if worker:
-            worker.kill()
-            worker.waitForFinished(1500)
-            worker.deleteLater()
+        for process in (worker, self.parked):
+            if process:
+                process.finished.connect(process.deleteLater)
+                process.closeWriteChannel()
+                process.kill()
+        self.parked = None
         self.op = ""
 
     def mute_audio(self):
+        self.passive_answer = ""
+        self.diagnostic.clear()
         if getattr(self, "online_dialog", None) is not None:
             self.online_dialog.stop()
         self.v_wake.setChecked(False)
         self.v_auto.setChecked(False)
+        self.persist_voice()
+        if self.background_chat is not None:
+            self.cancel_chat()
         self.abort_job()
         self.choose_speech("off")
         self.set_phase("idle")
@@ -672,9 +1103,14 @@ class Voice:
     def voice_timeout(self):
         if not self.audio:
             return
-        self.v_wake.setChecked(False)
+        retry = self.op == "wake" and self.wake_failures == 0
+        if retry:
+            self.wake_failures += 1
+        else:
+            self.v_wake.setChecked(False)
         self.abort_job()
         self.set_phase("error", tr("Timed out. ", "مهلت تمام شد. ") + sound_hint(self.audio_step))
+        self.maybe_resume()
 
     def close_voice(self):
         self.closing_audio = True

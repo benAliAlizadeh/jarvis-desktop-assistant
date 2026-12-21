@@ -1,6 +1,7 @@
 """Shared voice settings. No audio dependencies in the desktop process."""
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from .runtime import worker_env
 from .memory import data_dir
@@ -41,13 +42,13 @@ def correct(text, rules):
     return text.strip()
 
 
-def quick_action(text, planner):
+def quick_action(text, planner, action=None):
     """Allow only exact built-in commands, never a custom alias, routine, URL or search."""
     from .commands import key, strip_request, open_name, greeting
     request = strip_request(text, planner.memory.settings())
     if key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines():
         return False
-    action = planner.plan(text)
+    action = action or planner.plan(text)
     if action.kind == "status" or (action.kind == "info" and greeting(request, planner.memory.settings())):
         return True
     target = key(open_name(request))
@@ -66,6 +67,84 @@ def quick_action(text, planner):
     # A Start menu shortcut may share the same display name as a Windows app.
     return ((action.kind == "exe" and PureWindowsPath(action.target) == PureWindowsPath(WIN, "System32", exe))
             or (action.kind == "store" and action.target.casefold() == appid))
+
+
+@dataclass(frozen=True)
+class Decision:
+    text: str
+    action: object
+    route: str
+
+
+WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:hey[\s،,]+)?jarvis)(?:[\s،,]+|$)"
+
+
+def protected_speech(raw):
+    from .commands import TRANSLATE
+    raw = raw.strip().translate(TRANSLATE).replace("\u200c", " ")
+    unsafe = r"""[«»"'“”؟?؛;:\n]|(?:^|\s)(?:نه|نکن\w*|نمی\s*خوا\w*|گفتم|نگفتم|و|بعد|سپس|and|then|don't|not|never)(?=\s|[.!?,،؟]|$)"""
+    question_text = re.sub(WAKE_PREFIX, "", raw, count=1, flags=re.I)
+    question = (raw.endswith(("?", "؟")) or re.search(
+        r"^(?:چرا|چطور|چگونه|آیا|چه|کی|کجا|how|why|what|when|who|where)\s", question_text, re.I))
+    if question:
+        return "question"
+    return "repeat" if re.search(unsafe, raw, re.I) else ""
+
+
+def speech_decision(raw, planner, rules="", official=True, grants=()):
+    """Only a complete imperative can authorize a launch. Preserve questions verbatim."""
+    from .commands import key, open_name, strip_request, Action, YT
+    from .windows import chrome_path, WIN
+    from pathlib import PureWindowsPath
+    raw = raw.strip()
+    protected = protected_speech(raw)
+    if protected:
+        return Decision(raw, None, protected)
+    text = correct(raw, rules).replace("\u200c", " ")
+    if protected_speech(text):
+        return Decision(text, None, "repeat")
+    text = re.sub(WAKE_PREFIX, "", key(text), count=1)
+    text = re.sub(r"\s+باز\s+بکن[.!]*$", " باز کن", text)
+    if not text or len(raw) > 500:
+        return Decision(text, None, "repeat")
+    prefs = planner.memory.settings()
+    request = strip_request(text, prefs)
+    name = key(open_name(request))
+    explicit = name != key(request)
+    action = planner.plan(text, youtube_web=official and explicit)
+    if action.kind in ("info", "status") and quick_action(text, planner, action):
+        return Decision(text, action, "allowed")
+    if (not explicit or key(request) in planner.memory.shortcuts() or key(request) in planner.memory.routines()
+            or key(request) in planner.apps or name in planner.memory.routines()):
+        return Decision(text, action, "review" if action.kind not in ("unknown", "suggest") else "repeat")
+    if official and re.fullmatch(YT, name) and action.kind == "web" and action.target == "https://www.youtube.com/":
+        return Decision(text, action, "allowed")
+    if quick_action(text, planner, action):
+        return Decision(text, action, "allowed")
+    shortcut = planner.memory.shortcuts().get(name)
+    if (shortcut == ("exe", action.target) and action.kind == "exe" and key(action.label) == name
+            and [name, "shortcut-exe", action.target] in grants):
+        return Decision(text, action, "allowed")
+    if not shortcut:
+        # Start-menu links may shadow the Windows binaries. Never authorize the link.
+        system = {"ماشین حساب": "calc", "ماشینحساب": "calc", "calculator": "calc",
+                  "نوت پد": "notepad", "نوتپد": "notepad", "notepad": "notepad"}
+        if name in system:
+            path = WIN / "System32" / (system[name] + ".exe")
+            if path.is_file():
+                return Decision(text, Action("exe", name, str(path)), "allowed")
+        if name in ("chrome", "google chrome", "کروم", "گوگل کروم"):
+            import os
+            path = chrome_path()
+            standard = {PureWindowsPath(os.environ[k], "Google/Chrome/Application/chrome.exe")
+                        for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA") if os.environ.get(k)}
+            if path and PureWindowsPath(path) in standard:
+                return Decision(text, Action("exe", "Google Chrome", str(path)), "allowed")
+        if action.kind in ("exe", "store") and name == key(action.label) and [name, action.kind, action.target] in grants:
+            return Decision(text, action, "allowed")
+    if action.kind in ("exe", "store") and name == key(action.label):
+        return Decision(text, action, "confirm")
+    return Decision(text, action, "review" if action.kind not in ("unknown", "suggest") else "repeat")
 
 
 def spoken_answer(text):

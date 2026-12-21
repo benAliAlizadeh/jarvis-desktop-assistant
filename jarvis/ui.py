@@ -261,7 +261,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         elif self.online_dialog is not None:
             self.online_dialog.stop()
         else:
-            self.stop_flow()
+            self.stop_current()
 
     def open_online(self):
         if not self.workspace_ready():
@@ -432,6 +432,10 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             self.dismiss_proposal()
         elif self.op == "speak" and not self.active:
             self.stop_playback()
+        elif (self.audio or self.pending_review) and not self.active:
+            self.abort_job()
+            self.set_phase("idle")
+            self.maybe_resume()
         else:
             self.stop_flow()
 
@@ -676,10 +680,15 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         if self.native:
             self.sync_watch()
         self.planner.apps = apps
+        self.refresh_voice_targets()
+        self.invalidate_voice()
         self.suggestions.model().setStringList(sorted(app.label for app in apps.values()))
         self.status.setText(tr(f"{len(apps)} apps indexed", f"{len(apps)} برنامه شناسایی شد") if apps else tr("No apps indexed", "فهرست برنامه‌ها خالی است"))
 
     def go(self, index):
+        if hasattr(self, "diagnostic") and index != self.pages.currentIndex():
+            self.diagnostic.clear()
+            self.invalidate_voice()
         if self.asleep:
             index = 8
         if index != 0:
@@ -717,6 +726,8 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.listing.setCurrentRow(-1)
 
     def refresh_list(self):
+        self.refresh_voice_targets()
+        self.invalidate_voice()
         self.listing.clear()
         for name, (kind, value) in self.memory.shortcuts().items():
             item = QListWidgetItem(name + "    ←    " + value)
@@ -791,7 +802,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             self.voice_reply(text)
 
     @input_turn
-    def submit(self):
+    def submit(self, *, reviewed=None):
         if self.proposal:
             self.reject.setFocus()
             return
@@ -800,7 +811,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         if self.active:
             self.say(tr("Stop or finish the current routine first.", "ابتدا اجرای روال را تمام یا متوقف کن."))
             return
-        action = self.planner.plan(self.entry.text())
+        action = reviewed or self.planner.plan(self.entry.text())
         if self.chat_enabled and action.kind == "unknown" and not (self.worker and self.worker.isRunning()):
             text = strip_request(self.entry.text(), self.memory.settings())
             if open_name(text) == text:
@@ -869,16 +880,14 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
                 return
         self.launch_reviewed(action, prefs)
 
+    def open_action(self, action, browser):
+        if not self.demo and desktop.focus(action):
+            return action, True
+        return self.dispatch(action, browser), False
+
     def launch_reviewed(self, action, prefs):
         try:
-            if not self.demo and desktop.focus(action):
-                self.planner.last = action
-                self.memory.record(action)
-                self.entry.clear()
-                self.say(tr("Window found • ", "پنجره پیدا شد • ") + action.label)
-                self.flash("running")
-                return
-            result = self.dispatch(action, prefs["browser"])
+            result, focused = self.open_action(action, prefs["browser"])
             if result.kind == "offer_web":
                 if not ask(self, tr("App failed to open", "برنامه باز نشد"), tr(f"Open the website?\n{result.target}", f"نسخهٔ وب باز بشه؟\n{result.target}")):
                     return
@@ -890,7 +899,8 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
             self.planner.last = result
             self.memory.record(result)
         self.entry.clear()
-        self.say(tr("Request sent • ", "درخواست ارسال شد • ") + result.label)
+        prefix = tr("Window found • ", "پنجره پیدا شد • ") if focused else tr("Request sent • ", "درخواست ارسال شد • ")
+        self.say(prefix + result.label)
         self.flash("running")
 
     def tray_click(self, reason):
@@ -916,10 +926,12 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         if not self.tray or not QSystemTrayIcon.isSystemTrayAvailable():
             self.show_main()
             return
+        self.invalidate_voice()
         self.hide()
         self.mini.hide()
 
     def show_main(self):
+        self.invalidate_voice()
         self.mini.hide()
         self.showNormal()
         self.raise_()
@@ -927,6 +939,7 @@ class Window(QWidget, Organizer, Voice, Chat, Proposals, Dashboard, Personalizat
         self.go(0)
 
     def show_mini(self):
+        self.invalidate_voice()
         self.place_ring()
         self.mini.show()
         self.mini.pulse()

@@ -203,10 +203,11 @@ class Capture(unittest.TestCase):
         return audio, events
 
     def test_wake_rejects_single_high_score_and_excludes_prewake(self):
-        data, events = self.capture([999]*4 + [750]*3 + [0]*14, [.99, 0, .8, .75])
+        data, events = self.capture([999, 999, 610, 640] + [750]*3 + [0]*14, [.99, 0, .8, .75])
         self.assertEqual(events[:2], ["armed", "listening"])
         self.assertEqual(data.max(), 750)
-        self.assertEqual(len(data), 17 * worker.BLOCK)
+        # Only the two adjacent candidate blocks and exactly 640 ms of tail.
+        np.testing.assert_array_equal(data, np.repeat([610, 640] + [750]*3 + [0]*8, worker.BLOCK))
 
     def test_silence_and_cap(self):
         self.assertIsNone(self.capture([0] * 67, [.7, .7])[0])

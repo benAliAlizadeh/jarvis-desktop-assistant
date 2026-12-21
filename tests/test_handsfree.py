@@ -1,0 +1,412 @@
+"""Hands-free regressions with a disposable profile and no device or desktop actions."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+from jarvis.memory import Memory
+from jarvis.ui import Window
+from jarvis import voice_worker as worker, voice_config as config
+from jarvis.commands import Action, Planner
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+
+class Background(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.db = Memory(":memory:")
+        self.addCleanup(self.db.close)
+        self.w = Window(self.db, scan=False)
+        self.addCleanup(self.w.close)
+        self.w.audio_ready = True
+        self.w.v_wake.setChecked(True)
+        self.w.v_auto.setChecked(True)
+        self.process = self.enterContext(patch("jarvis.voice_ui.QProcess")).return_value
+        self.enterContext(patch("jarvis.voice_config.installed", return_value=True))
+        self.dispatch = self.enterContext(patch.object(self.w, "dispatch", side_effect=lambda action, browser: action))
+        self.reply = self.enterContext(patch.object(self.w, "voice_reply"))
+        self.enterContext(patch("jarvis.desktop.focus", return_value=False))
+
+    def event(self, name, **data):
+        data.update(event=name, turn=getattr(self.w, "voice_serial", 0))
+        self.process.readAllStandardOutput.return_value = (json.dumps(data) + "\n").encode()
+        self.w.drain(self.process)
+        self.process.readAllStandardOutput.return_value = b""
+
+    def test_background_never_reveals_window(self):
+        w = self.w
+        for ring in (True, False):
+            for event in ("listening", "result"):
+                with self.subTest(ring=ring, event=event):
+                    w.hide()
+                    w.mini.setVisible(ring)
+                    w.go(2)
+                    self.assertTrue(w.start_listen(True))
+                    with patch.object(w, "show_main", wraps=w.show_main) as reveal, \
+                            patch.object(w, "activateWindow", wraps=w.activateWindow) as focus:
+                        self.event(event, text="یوتیوب رو باز کن")
+                        if event == "result":
+                            w.job_finished(self.process, 0)
+                        self.assertEqual((reveal.call_count, focus.call_count), (0, 0))
+                        self.assertFalse(w.isVisible())
+                        self.assertEqual(w.mini.isVisible(), ring)
+                        self.assertEqual(w.pages.currentIndex(), 2)
+                w.abort_job()
+                w.entry.clear()
+
+    def test_exactly_once_warm_turns_keep_draft_and_destination(self):
+        w = self.w
+        w.entry.setText("unfinished draft")
+        w.go(2)
+        w.show_mini()
+        position = w.mini.geometry()
+        w.planner.apps["youtube"] = Action("link", "YouTube", "other.lnk")
+        for count, words in enumerate(("یوتیوب رو باز کن", "هی جارویس یو تیوب رو باز بکن"), 1):
+            self.assertTrue(w.start_listen(True))
+            self.event("listening")
+            self.reply.assert_not_called()
+            self.event("result", text=words)
+            self.event("result", text="open google")
+            self.event("parked")
+            self.assertEqual(self.dispatch.call_count, count)
+            self.assertEqual(self.dispatch.call_args.args, (Action("web", "YouTube", "https://www.youtube.com/"), "chrome"))
+            self.assertIs(w.parked, self.process)
+            self.assertTrue(w.later_wake.isActive())
+            self.reply.reset_mock()
+        self.assertEqual(self.process.start.call_count, 1)
+        self.assertEqual((w.entry.text(), w.pages.currentIndex(), w.mini.geometry()), ("unfinished draft", 2, position))
+
+    def test_revocation_view_and_late_callbacks(self):
+        w = self.w
+        for change in (w.show_main, w.toggle_sleep, w.mute_audio, lambda: self.db.save(browser="system")):
+            w.show_mini()
+            w.v_wake.setChecked(True)
+            w.v_auto.setChecked(True)
+            w.start_listen(True)
+            self.event("listening")
+            self.event("result", text="open youtube")
+            change()
+            w.job_finished(self.process, 0)
+            self.dispatch.assert_not_called()
+            if w.asleep:
+                w.resume_wake()
+                self.assertIsNone(w.audio)
+                w.toggle_sleep()
+
+    def test_review_expiry_and_global_confirm(self):
+        w = self.w
+        self.db.save(confirm="yes")
+        for complete in (w.expire_voice_review, w.accept_voice_review):
+            w.start_listen(True)
+            self.event("result", text="open youtube")
+            self.event("parked")
+            self.assertTrue(w.pending_review)
+            self.assertFalse(w.later_wake.isActive())
+            self.dispatch.assert_not_called()
+            complete()
+            self.assertTrue(w.later_wake.isActive())
+        w.accept_voice_review()
+        self.dispatch.assert_called_once()
+        self.assertEqual(self.db.settings()["confirm"], "yes")
+
+    def test_silence_and_persistent_device_error(self):
+        w = self.w
+        w.start_listen(True)
+        self.event("silence", signal="silent")
+        self.event("parked")
+        self.assertTrue(w.later_wake.isActive())
+        for retry in (True, False):
+            w.start_listen(True)
+            self.event("error", step="input")
+            w.job_finished(self.process, 1)
+            self.assertEqual(w.later_wake.isActive(), retry)
+        self.dispatch.assert_not_called()
+        self.assertFalse(w.v_wake.isChecked())
+
+    def test_background_question_and_diagnostic_do_not_submit(self):
+        w = self.w
+        w.chat_enabled, w.model = True, "local"
+        w.allow_questions.setChecked(True)
+        w.start_listen(True)
+        with patch.object(w.ai, "start") as ask:
+            self.event("result", text="چرا آسمان آبی است؟")
+            self.event("parked")
+            self.assertEqual(ask.call_args.args[0], "chat")
+        w.chat_finished("chat", "open youtube", False)
+        self.reply.assert_called_once_with("open youtube", chat=True, from_voice=True)
+        w.voice_experiment("diagnostic")
+        self.event("result", text="هی جارویس یو تیوب رو باز بکن")
+        w.job_finished(self.process, 0)
+        self.assertIn("https://www.youtube.com/", w.diagnostic.toPlainText())
+        self.dispatch.assert_not_called()
+
+    def test_sensitive_and_negative_turns_after_wake_never_dispatch(self):
+        w = self.w
+        for phrase in ("یوتیوب رو باز نکن", "گفتم یوتیوب رو باز کن؟", "هی جارویس", "open youtub", "shutdown computer"):
+            w.start_listen(True)
+            self.event("result", text=phrase)
+            self.event("parked")
+            w.expire_voice_review()
+        self.dispatch.assert_not_called()
+        w.voice_prefs["voice_rules"] = "باز نکن => باز کن"
+        w.transcript("یوتیوب رو باز نکن")
+        self.assertEqual(w.entry.text(), "یوتیوب رو باز نکن")
+        self.dispatch.assert_not_called()
+
+    def test_stale_serial_and_changed_review_target(self):
+        w = self.w
+        w.start_listen(True)
+        original_serial = w.voice_serial
+        self.event("silence", signal="silent")
+        self.event("parked")
+        self.db.save(confirm="yes")
+        w.start_listen(True)
+        self.process.readAllStandardOutput.return_value = (json.dumps(dict(
+            event="result", turn=original_serial, text="open youtube"))+"\n").encode()
+        w.drain(self.process)
+        self.assertIsNone(w.final_event)
+        self.event("result", text="open youtube")
+        self.event("parked")
+        self.db.save(browser="system")
+        w.accept_voice_review()
+        self.dispatch.assert_not_called()
+
+    def test_destination_change_during_planning_cancels_turn(self):
+        w = self.w
+        plan = w.planner.plan
+        def changed(raw, **kwargs):
+            action = plan(raw, **kwargs)
+            self.db.save(browser="system")
+            return action
+        w.start_listen(True)
+        with patch.object(w.planner, "plan", side_effect=changed) as planner:
+            self.event("result", text="open youtube")
+            self.event("parked")
+        planner.assert_called_once()
+        self.dispatch.assert_not_called()
+
+    def test_enrollment_requires_consent_and_can_be_deleted(self):
+        w = self.w
+        with patch("jarvis.voice_ui.ask", return_value=False):
+            w.voice_experiment("enroll")
+        self.assertIsNone(w.audio)
+        for i in range(3):
+            with patch("jarvis.voice_ui.ask", return_value=True):
+                w.voice_experiment("enroll")
+            self.event("pattern", match=True, sample=[[i]])
+            w.job_finished(self.process, 0)
+        self.assertEqual(len(json.loads(self.db.settings()["voice_patterns"])), 3)
+        w.delete_patterns()
+        self.assertFalse(w.patterns or w.samples_in_progress)
+        self.assertEqual(self.db.settings()["voice_patterns"], "[]")
+
+    def test_remember_only_after_consent_and_mute_revokes(self):
+        w = self.w
+        self.assertNotEqual(self.db.settings().get("voice_remember"), "yes")
+        w.remember_voice.setChecked(True)
+        with patch("jarvis.voice_ui.ask", return_value=True):
+            w.remember_clicked(True)
+        self.assertEqual(self.db.settings()["voice_wake"], "yes")
+        w.close()
+        other = Window(self.db, scan=False)
+        self.addCleanup(other.close)
+        other.audio_ready = True
+        other.v_wake.setEnabled(True)
+        other.restore_voice()
+        self.assertTrue(other.v_wake.isChecked() and other.v_auto.isChecked() and other.later_wake.isActive())
+        other.mute_audio()
+        self.assertEqual(self.db.settings()["voice_wake"], "no")
+
+
+class SpeechPolicy(unittest.TestCase):
+    def setUp(self):
+        self.db = Memory(":memory:")
+        self.addCleanup(self.db.close)
+        self.planner = Planner(self.db)
+
+    def test_negation_quote_question_multiple_commands_and_near_names(self):
+        for text in ("یوتیوب رو باز نکن", "گفتم یوتیوب رو باز کن؟", "جارویس", "هی جارویس", "«یوتیوب رو باز کن»",
+                     "نه، یوتیوب رو باز کن", "نمی‌خوام یوتیوب رو باز کن", "open youtube and open google",
+                     "open youtub", "shutdown computer", "open https://www.youtube.com/", "again", "توی یوتیوب"):
+            with self.subTest(text=text):
+                result = config.speech_decision(text, self.planner, "باز نکن => باز کن")
+                self.assertNotEqual(result.route, "allowed")
+        self.assertEqual(config.speech_decision("چرا آسمان آبی است؟", self.planner).text, "چرا آسمان آبی است؟")
+
+    def test_normalization_and_explicit_web_pin(self):
+        self.planner.apps["youtube"] = Action("exe", "YouTube", "local.exe")
+        for words in ("هی جارویس، يو تيوب رو باز بكن.", "Hey Jarvis, open YouTube", "جارویس یوتوب رو باز کن"):
+            self.assertEqual(config.speech_decision(words, self.planner).action.target, "https://www.youtube.com/")
+            self.assertNotEqual(config.speech_decision(words, self.planner, official=False).route, "allowed")
+        self.assertEqual(self.planner.plan("یوتیوب رو باز کن").target, "local.exe")
+
+    def test_grants_are_bound_to_source_name_and_exact_target(self):
+        action = Action("exe", "Editor", r"C:\Apps\editor.exe")
+        self.planner.apps["editor"] = action
+        grants = [["editor", "exe", action.target]]
+        def decision():
+            return config.speech_decision("open Editor", self.planner, grants=grants)
+        self.assertEqual(decision().action, action)
+        self.assertEqual(decision().route, "allowed")
+        self.planner.apps["editor"] = Action("exe", "Editor", r"C:\Elsewhere\editor.exe")
+        self.assertNotEqual(decision().route, "allowed")
+        self.db.put("editor", "exe", action.target)
+        self.assertNotEqual(decision().route, "allowed")
+        grants[:] = [["editor", "shortcut-exe", action.target]]
+        self.assertEqual(decision().route, "allowed")
+        grants.clear()
+        self.assertNotEqual(decision().route, "allowed")
+
+    def test_chrome_pin_and_declined_conflict(self):
+        from pathlib import PureWindowsPath
+        chrome = PureWindowsPath(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+        with patch.dict(os.environ, {"ProgramFiles": r"C:\Program Files"}), patch("jarvis.windows.chrome_path", return_value=chrome):
+            plan = config.speech_decision("کروم رو باز کن", self.planner)
+            self.assertEqual((plan.action.target, plan.route), (str(chrome), "allowed"))
+            self.db.put("کروم", "alias", "google")
+            self.assertNotEqual(config.speech_decision("کروم رو باز کن", self.planner).route, "allowed")
+
+    def test_restore_cannot_grant_microphone_or_import_patterns(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        existing = Memory(root/"live.sqlite3")
+        self.addCleanup(existing.close)
+        self.db.save(voice_remember="yes", voice_wake="yes", voice_auto="yes",
+                     voice_grants='[["other","exe","new"]]', voice_patterns="[[1]]", voice_speed="120")
+        self.db.backup(root/"other.sqlite3")
+        existing.restore(root/"other.sqlite3")
+        saved = existing.settings()
+        self.assertFalse(any(k in saved for k in ("voice_wake", "voice_auto", "voice_grants", "voice_patterns")))
+        self.assertEqual(saved["voice_speed"], "120")
+
+
+@unittest.skipIf(np is None, "Signal tests require NumPy")
+class Signals(unittest.TestCase):
+    def test_native_rate_stereo_speech_at_44100_and_48000(self):
+        for rate in (44100, 48000):
+            n = round(rate*.08)
+            stream = Mock()
+            levels = [0]*5 + [800]*4 + [0]*8
+            stream.read.side_effect = [(np.tile(np.array([v, v//2], np.int16), n), False) for v in levels]
+            audio = worker.collect(stream, n, threading.Event(), endpoint=True, channels=2, emit=Mock())
+            np.testing.assert_array_equal(audio, np.repeat([0]*5+[600]*4+[0]*8, worker.BLOCK))
+
+    def test_pause_and_contiguous_command_preserve_first_syllable(self):
+        for pause in (0, 9):
+            values = [8000]*8 + [0]*12 + [210, 380] + [0]*pause + [600]*5 + [0]*4 + [690]*3 + [0]*8
+            stream, wake = Mock(), Mock()
+            stream.read.side_effect = [(np.full(1280, v, np.int16), False) for v in values]
+            wake.predict.side_effect = [{"hey": s} for s in [0]*20 + [.9, .9]]
+            events, timing = [], {}
+            data = worker.collect(stream, 1280, threading.Event(), wake, timing=timing,
+                                  emit=lambda e, **kw: events.append(e))
+            self.assertEqual(events.count("listening"), 1)
+            np.testing.assert_array_equal(data[::1280], values[20:])
+            self.assertEqual(timing["tail_ms"], 640)
+
+    def test_no_decode_on_noise_overflow_clipping_or_duration_cap(self):
+        for volume, overflow in ((350, False), (700, True), (32767, False), (4000, False)):
+            stream, wake = Mock(), Mock()
+            wake.predict.side_effect = [{"hey": s} for s in [0]*12 + [1, 1]]
+            before = [(np.full(1280, 350, np.int16), False)]*14
+            stream.read.side_effect = before + [(np.full(1280, volume, np.int16), overflow)]*150
+            events = []
+            self.assertIsNone(worker.collect(stream, 1280, threading.Event(), wake,
+                                             emit=lambda e, **kw: events.append((e, kw))))
+            self.assertEqual(events[-1][0], "silence")
+
+    def test_personal_pattern_matches_ordered_acoustic_features(self):
+        from jarvis.voice_worker import Pattern, template
+        def word(freqs, length):
+            return np.concatenate([(4500*np.sin(2*np.pi*f*np.arange(length)/16000)).astype(np.int16) for f in freqs])
+        seq = (300, 1200, 750, 2100)
+        refs = [template(word(seq, length)) for length in (2100, 2250, 2400)]
+        for freqs, expected in ((seq, True), (seq[::-1], False), ((300,)*4, False)):
+            detector = Pattern(refs)
+            audio = np.pad(word(freqs, 2200), (3200, 1280))
+            matched = any(detector.matches(audio[i:i+1280]) for i in range(0, len(audio)-1279, 1280))
+            self.assertEqual(matched, expected)
+
+
+@unittest.skipIf(np is None, "Worker pipe integration requires NumPy")
+class WakePipes(unittest.TestCase):
+    def test_two_real_qprocess_turns_with_simulated_mic_model_and_launch(self):
+        app = QApplication.instance() or QApplication([])
+        db = Memory(":memory:")
+        self.addCleanup(db.close)
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder/"openwakeword").mkdir()
+        (folder/"openwakeword/__init__.py").touch()
+        (folder/"openwakeword/model.py").write_text("""
+class Model:
+    def __init__(self, **kw): pass
+    def reset(self): self.i = 0
+    def predict(self, pcm):
+        self.i += 1
+        return {"wake": float(self.i in (13, 14))}
+""", encoding="utf-8")
+        (folder/"sounddevice.py").write_text("""
+import numpy as np
+import time
+PortAudioError = OSError
+count = 0
+def query_devices(*args): return {"default_samplerate": 16000, "max_input_channels": 1}
+class RawInputStream:
+    def __init__(self, **kw):
+        global count
+        count += 1
+        self.blocks = iter([0]*12 + [210, 380] + [0]*(6 if count == 1 else 0) + [700]*5 + [0]*12)
+    def start(self): pass
+    def close(self): pass
+    def read(self, n):
+        time.sleep(.004)
+        return np.full(n, next(self.blocks), dtype=np.int16).tobytes(), False
+""", encoding="utf-8")
+        (folder/"faster_whisper.py").write_text("""
+from types import SimpleNamespace
+class WhisperModel:
+    def __init__(self, *args, **kw): self.n = 0
+    def transcribe(self, pcm, **kw):
+        self.n += 1
+        assert kw['language'] == 'fa' and kw['vad_filter']
+        assert len(pcm) == (21 if self.n == 1 else 15)*1280
+        text = "یوتیوب رو باز کن" if self.n == 1 else "هی جارویس یو تیوب رو باز بکن"
+        return [SimpleNamespace(text=text, no_speech_prob=.01, avg_logprob=-.15, compression_ratio=1)], None
+""", encoding="utf-8")
+        self.enterContext(patch.dict(os.environ, {"PYTHONPATH": str(folder)}))
+        self.enterContext(patch.object(config, "PYTHON", Path(sys.executable)))
+        self.enterContext(patch.object(config, "installed", return_value=True))
+        w = Window(db, scan=False)
+        self.addCleanup(w.close)
+        w.v_lang.setCurrentIndex(w.v_lang.findData("fa"))
+        w.show_mini()
+        w.v_wake.setChecked(True)
+        w.v_auto.setChecked(True)
+        self.enterContext(patch.object(w, "voice_reply"))
+        reveal = self.enterContext(patch.object(w, "show_main"))
+        launches = self.enterContext(patch.object(w, "dispatch", side_effect=lambda a, b: a))
+        w.resume_wake()
+        first = w.audio
+        until = time.monotonic()+15
+        while launches.call_count < 2 and time.monotonic() < until:
+            app.processEvents()
+            time.sleep(.005)
+        self.assertEqual(launches.call_count, 2, (w.phase, w.voice_status.toolTip()))
+        self.assertIs(w.parked, first)
+        self.assertTrue(w.mini.isVisible())
+        reveal.assert_not_called()
+        w.mute_audio()
+        self.assertIsNone(w.audio)
+        self.assertFalse(w.later_wake.isActive())

@@ -1,6 +1,7 @@
 """Dashboard and visible activity. No polling of the network, microphone or foreground applications."""
 from html import escape
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QSystemTrayIcon, QVBoxLayout
 
 from .language import current, tr
@@ -117,10 +118,14 @@ class Dashboard:
             return
         if self.asleep:
             state = "sleep"
+        elif self.pending_review:
+            state = "review"
         elif self.phase in ("testing", "listening", "finishing"):
             state = "listening"
         elif self.phase == "speaking":
             state = "speaking"
+        elif self.phase == "synthesis" and self.state_timer.isActive() and self.flash_state == "running":
+            state = "running"
         elif self.phase in ("loading", "devices", "synthesis", "decoding") or self.question or self.ai.operation:
             state = "thinking"
         elif self.active:
@@ -133,6 +138,7 @@ class Dashboard:
             state = "offline"
         else:
             state = "idle"
+        changed = getattr(self, "activity", None) != state
         self.activity = state
         self.activity_ring.setVisible(state != "idle" and self.pages.currentIndex() != 8 and
                                       (self.pages.currentIndex() != 0 or self.cards.currentIndex() != 0))
@@ -143,9 +149,12 @@ class Dashboard:
         for field in (self.dash_state, self.state_badge):
             field.setText("●   " + title)
             field.setStyleSheet("color: " + accent)
-        self.mini.setToolTip(title + "\n" + tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش."))
+        detail = self.passive_answer or tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش.")
+        self.mini.setToolTip("<p>" + escape(title) + "<br>" + escape(detail) + "</p>")
         if self.tray:
-            self.tray.setToolTip("Jarvis • " + title + "\n" + self.voice_status.text()[:75])
+            if changed:
+                self.tray.setIcon(QIcon(self.activity_ring.grab()))
+            self.tray.setToolTip("Jarvis • " + title + "\n" + (self.passive_answer or self.voice_status.text())[:90])
         sleep_text = tr("Wake up", "بیدار شو") if self.asleep else tr("Sleep", "خواب")
         self.sleep_btn.setText(sleep_text)
         self.dash_ask.setVisible(not self.asleep)
@@ -180,6 +189,8 @@ class Dashboard:
         self.sync_state()
 
     def toggle_sleep(self):
+        if self.background_chat is not None:
+            self.cancel_chat()
         if (QApplication.activeModalWidget() or self.active or self.question or self.online_dialog or self.vision_dialog):
             self.status.setText(tr("Finish the current task before switching modes.", "اول کار جاری را تمام کن."))
             return
@@ -188,6 +199,7 @@ class Dashboard:
         if self.asleep:
             self.v_wake.setChecked(False)
             self.v_auto.setChecked(False)
+            self.persist_voice()
             self.abort_job()
             self.dismiss_proposal()
         self.set_phase("idle")
@@ -246,3 +258,4 @@ class Dashboard:
         else:
             self.go(8 if mode == "dashboard" else 0)
             self.show()
+        self.restore_voice()

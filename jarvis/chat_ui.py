@@ -331,6 +331,8 @@ class Chat:
         self.entry.setFocus()
 
     def append_piece(self, text, color="#e8effa"):
+        if self.background_chat is not None:
+            return
         # insertText keeps URLs, commands and markup inert. Do not move the user's selection.
         bar = self.dialogue.verticalScrollBar()
         follow = bar.value() >= bar.maximum() - 6
@@ -459,6 +461,16 @@ class Chat:
         self.maybe_resume()
 
     def chat_finished(self, op, answer, limited):
+        if op == "chat" and self.background_chat is not None:
+            valid = self.background_chat == self.voice_serial and self.v_wake.isChecked() and not self.asleep and not self.exiting
+            self.question, self.background_chat = "", None
+            if valid:
+                self.passive_answer = answer[:280]
+                if not limited:
+                    self.voice_reply(answer, chat=True, from_voice=True)
+            self.set_phase(self.phase if self.audio else "idle")
+            self.maybe_resume()
+            return
         if op == "list":
             self.ai_notice(tr("Choose a model from the list.", "یک مدل از فهرست انتخاب کن.")
                            if self.models.count() > 1 else
@@ -490,6 +502,11 @@ class Chat:
         self.update_controls()
 
     def chat_failed(self, op, reason, *, cancelled=False):
+        if self.background_chat is not None:
+            self.question, self.background_chat = "", None
+            self.set_phase("idle" if cancelled else "error")
+            self.maybe_resume()
+            return
         if not self.ai.offline and not cancelled and hasattr(self, "state_timer") and not self.exiting:
             self.flash("error")
         self.ai_notice(reason, True)
@@ -520,6 +537,7 @@ class Chat:
 
     def clear_chat(self):
         self.ai.cancel()
+        self.background_chat = None
         self.dismiss_proposal()
         self.one_time = False
         self.reset_ask_button()

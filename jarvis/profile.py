@@ -115,6 +115,15 @@ class Profile:
         # Restoring data cannot grant desktop access or opt users into logging.
         keep = {k: self.settings()[k] for k in ("controls", "hotkeys", "history", "habits", "language",
                                                "ai_provider", "lm_model", "ai_enabled", "ai_model", "ai_keep", "speech_mode")}
+        # A backup cannot supply consent, substitute a speaker pattern or redirect a
+        # remembered listener. Ordinary playback preferences still round-trip.
+        local = self.settings()
+        protected = {"voice_remember", "voice_wake", "voice_auto", "voice_grants", "voice_patterns",
+                     "voice_phrase_patterns", "voice_official", "voice_questions"}
+        if local.get("voice_wake") == "yes":
+            protected.update(("voice_mic", "voice_lang", "voice_model", "voice_threshold", "voice_rules"))
+        rows["prefs"] = [row for row in rows["prefs"] if row[0] not in protected]
+        keep.update({k: local[k] for k in protected if k in local})
         with self.db:
             for table, fields in COLUMNS.items():
                 self.db.execute(f"DELETE FROM {table}")

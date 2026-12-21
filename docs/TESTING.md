@@ -41,9 +41,26 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 | Install and disconnect from the network | Select a microphone and an installed model. Press F8 in the main window. Wait for Listening and speak a short command. Release F8 and check the transcript before Enter. |
 | Try English and Persian | Try “Open Calculator” and “ماشین حساب رو باز کن” separately. Test a name correction. Document recognition mistakes without uploading audio. |
 | Test a speaker | Choose the output and play a Windows voice. Try each installed Piper voice. Check both a slow and a fast rate. |
-| Wake word | If installed, confirm wake mode and wait for amber. Say “Hey Jarvis”, pause for green, then give one command. Confirm silence during spoken output, then rearming after a short delay with an empty command bar. |
-| Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart to verify that microphone permissions reset. |
-| Ambiguous requests | Try a web search and a routine name. Both should stay in the input field for review even with quick actions enabled. |
+| Wake word | If installed, confirm wake mode and wait for amber. Say “Hey Jarvis”, pause for green, then give one command. Confirm the input closes during spoken output and rearms after playback, including with a saved draft behind the ring. |
+| Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart after mute to verify the microphone stays off, including with remembered permissions. |
+| Ambiguous requests | Try a web search and a routine name. Manual capture keeps the transcript editable. Background capture keeps the draft intact and never runs these actions. |
+
+### Hands-free acceptance on the laptop
+
+1. Follow the one-time setup in [Local voice](VOICE.md). Choose the intended browser. Use a disposable profile with default launch confirmation for unattended trials. Separately enable global confirmation and check both menu approval and expiry. Leave a draft on Settings, switch to the ring, and focus another application.
+2. Run ten positive trials. Alternate “Hey Jarvis” and the enrolled «جارویس». For each word use two paused and two continuous requests across quiet and usual background noise. Use the fifth trial for each word in tray-only mode. Include the continuous Persian form «هی جارویس یوتیوب رو باز کن». Ask for the official YouTube site. Close the test tab between trials. Repeat with a same-name app indexed.
+3. Run ten negative trials. Use two wake-only silences, two addressed negative commands («یوتیوب رو باز نکن», «نه، باز نکن»), a quoted question, a similar target name, an interrupted phrase, an unrelated conversation before the wake, ordinary room noise and playback from Jarvis. Count a wake separately from an action. Switch views during decoding, unplug the selected input, mute, sleep, cancel, then test a fresh turn after restoring consent.
+4. Use one-shot wake diagnostics for raw transcript and target scoring, then repeat the same inputs in execution mode and count actual opens. For each set record **wake / raw text / target / correct launches / unintended launches / window appearances / duplicates**. Initial goal is 9/10 correct launches, zero unintended launches, zero reveals and zero duplicates. Note the cold first request after startup separately from later warm requests. Record the tail, model load, decode and endpoint-to-launch figures in milliseconds. The eight-block tail is a detector measurement. Measuring true human speech-end timing requires an independent reference. Keep only counts and timings.
+
+### آزمون بی‌دست روی لپ‌تاپ
+
+۱. طبق [راهنمای صدا](VOICE.md) شنیدن و اجرا را فعال و مرورگر را انتخاب کن. برای آزمون بدون کلیک، از پروفایل آزمایشی با تأیید اجرای پیش‌فرض استفاده کن. تأیید عمومی را هم جداگانه با اجازهٔ یک‌باره و انقضا بسنج. یک پیش‌نویس بگذار، تنظیمات را باز کن، به حلقه برو و در مرورگر یا VS Code مشغول کار شو.
+
+۲. ده بار بازکردن یوتیوب را بسنج. پنج بار با «Hey Jarvis» و پنج بار با «جارویس» ثبت‌شده. برای هر عبارت، حالت مکث و یک‌نفس را در سکوت و نویز معمول امتحان کن و بار پنجم در حالت فقط کنار ساعت بگو. نمونهٔ پیوستهٔ «هی جارویس یوتیوب رو باز کن» را هم بگنجان. بین نوبت‌ها تب آزمایشی را ببند. با یک برنامهٔ هم‌نام در فهرست هم تکرار کن.
+
+۳. ده نمونهٔ منفی بزن. دو بار فقط بیدارباش و سکوت، دو فرمان منفی، یک سؤال نقل‌شده، یک نام مشابه، یک عبارت نیمه‌تمام، گفت‌وگوی نامرتبط پیش از بیدارباش، نویز معمول و صدای پخش‌شدهٔ جارویس. بیداری با اجرای فرمان دو شمارش جدا دارد. تغییر دستی حالت هنگام تبدیل، جداکردن میکروفن، قطع، خواب، لغو و گرفتن مجوز دوباره را هم امتحان کن.
+
+۴. در «تشخیص محلی» متن خام و مقصد را بشمار. همان ورودی‌ها را در حالت اجرا تکرار کن و دفعات بازشدن واقعی را بشمار. برای هر مجموعه، «بیداری درست / متن درست / مقصد درست / اجرای درست / اجرای ناخواسته / نمایش پنجره / اجرای تکراری» را جدا بنویس. هدف اولیه ۹ اجرای درست از ۱۰، صفر ناخواسته، صفر نمایش و صفر تکرار است. زمان سکوت انتهایی، بارگیری مدل، پایان تبدیل و فاصلهٔ تشخیص سکوت تا شروع اجرا را در نوبت سرد و گرم جدا ثبت کن. سکوت هشت‌بلوکی، اندازه‌گیری آشکارساز است. اندازه‌گیری از پایان واقعی صدای انسان مرجع مستقل می‌خواهد. فقط زمان و شمارش لازم است.
 
 ## Interrupted downloads
 

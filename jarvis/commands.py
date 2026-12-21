@@ -310,7 +310,7 @@ class Planner:
         return any(url and name in [key(v) for v in (*labels, *a.split("|"))]
                    for labels, url, a in SERVICES)
 
-    def plan(self, raw):
+    def plan(self, raw, *, youtube_web=False):
         prefs = self.memory.settings()
         text = strip_request(raw, prefs)
         if not text:
@@ -367,6 +367,8 @@ class Planner:
         if result:
             return result
         name = open_name(text)
+        if youtube_web and re.fullmatch(YT, key(name), re.I):
+            return Action("web", "YouTube", "https://www.youtube.com/")
         if key(name) in ("برنامه قبلی", "همون برنامه قبلی", "قبلی", "دوباره", "again"):
             return self.last or Action("info", tr("No previous destination in this session.", "هنوز برنامه یا سایتی در این نشست باز نکردم."))
         if key(name) in ("تب جدید", "یه تب جدید", "یک تب جدید", "new tab"):
