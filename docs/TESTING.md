@@ -45,22 +45,38 @@ Run on a Windows 3.12 x64 Python installation with a test profile. The regular u
 | Mute and exit | From the tray, mute while armed, recording and speaking in separate runs. Check the microphone indicator and worker exit. Restart after mute to verify the microphone stays off, including with remembered permissions. |
 | Ambiguous requests | Try a web search and a routine name. Manual capture keeps the transcript editable. Background capture keeps the draft intact and never runs these actions. |
 
+### Local Persian recognition sample
+
+The first twelve test rows in [Persian Common Voice 21](https://huggingface.co/datasets/aliyzd95/common_voice_21_0_fa) contain 46 reference words. Decode each clip at 16 kHz with the regular local worker, Persian selected, CPU INT8, two inference threads, beam size 3 and VAD on. Compare words after Jarvis text normalization and punctuation removal. Count insertions, deletions and substitutions by minimum edit distance. The following run used a four-core Windows laptop. Times exclude loading and vary with background work.
+
+| Model | Word errors / reference words | Exact utterances | Median decode |
+|---|---:|---:|---:|
+| Small | 37 / 46 | 0 / 12 | 4.4 s |
+| Medium | 31 / 46 | 1 / 12 | 14.2 s |
+| Large-v3-Turbo | 26 / 46 | 3 / 12 | 19.4 s |
+
+These short public clips measure transcription. Test wake recall and command execution separately. In synthetic Piper trials both names woke the worker when spoken alone and before a pause. Connected commands produced misses. The five negative phrases in the final run produced no wakes. Personal microphones, accents and background noise need their own checks.
+
 ### Hands-free acceptance on the laptop
 
 Test the bare acoustic name and the prefixed one separately, first alone, then followed by a pause and by a joined command. Try “service” as a negative control. Repeat with «جارویس» and «هی جارویس» after Persian enrollment. Record wake detection separately from the recognized command.
 
-With two recognizers installed, compare Small and Medium in Voice → Diagnostics on the same mic. Repeat a short command, a negative command and a song search. Compare the raw transcript, destination and decode time. The test must never launch the destination.
+With multiple recognizers installed, compare Small, Medium and Large-v3-Turbo in Voice → Diagnostics on the same mic. Repeat a short command, a negative command and a song search. Compare the raw transcript, destination and decode time. The test must never launch the destination.
 
 1. Follow the one-time setup in [Local voice](VOICE.md). Choose the intended browser. Use a disposable profile with default launch confirmation for unattended trials. Separately enable global confirmation and check both menu approval and expiry. Leave a draft on Settings, switch to the ring, and focus another application.
 2. Run ten positive trials. Alternate “Hey Jarvis” and the enrolled «جارویس». For each word use two paused and two continuous requests across quiet and usual background noise. Use the fifth trial for each word in tray-only mode. Include the continuous Persian form «هی جارویس یوتیوب رو باز کن». Ask for the official YouTube site. Close the test tab between trials. Repeat with a same-name app indexed.
 3. Run ten negative trials. Use two wake-only silences, two addressed negative commands («یوتیوب رو باز نکن», «نه، باز نکن»), a quoted question, a similar target name, an interrupted phrase, an unrelated conversation before the wake, ordinary room noise and playback from Jarvis. Count a wake separately from an action. Switch views during decoding, unplug the selected input, mute, sleep, cancel, then test a fresh turn after restoring consent.
-4. Use one-shot wake diagnostics for raw transcript and target scoring, then repeat the same inputs in execution mode and count actual opens. For each set record **wake / raw text / target / correct launches / unintended launches / window appearances / duplicates**. Initial goal is 9/10 correct launches, zero unintended launches, zero reveals and zero duplicates. Note the cold first request after startup separately from later warm requests. Record the tail, model load, decode and endpoint-to-launch figures in milliseconds. The eight-block tail is a detector measurement. Measuring true human speech-end timing requires an independent reference. Keep only counts and timings.
+4. Use one-shot wake diagnostics for raw transcript and target scoring, then repeat the same inputs in execution mode and count actual opens. For each set record **wake / raw text / target / correct launches / unintended launches / window appearances / duplicates**. Initial goal is 9/10 correct launches, zero unintended launches, zero reveals and zero duplicates. Note the cold first request after startup separately from later warm requests. Record the tail, model load, decode and endpoint-to-launch figures in milliseconds. The tail measures detector silence in 80 ms blocks. At the default pause it is twelve blocks. Measuring true human speech-end timing requires an independent reference. Keep only counts and timings.
+
+### مقایسهٔ محلی تشخیص فارسی
+
+دوازده فایل نخست بخش آزمون [Common Voice 21 فارسی](https://huggingface.co/datasets/aliyzd95/common_voice_21_0_fa) در مجموع ۴۶ کلمهٔ مرجع داشتند. تعداد کلمه‌های اضافه، حذف یا جایگزین‌شده برای Small برابر ۳۷، برای Medium برابر ۳۱ و برای Large-v3-Turbo برابر ۲۶ بود. میانهٔ زمان تبدیل روی لپ‌تاپ چهار‌هسته‌ای ویندوز به‌ترتیب ۴٫۴، ۱۴٫۲ و ۱۹٫۴ ثانیه بود. این مجموعه کوچک است و زمان به بار پردازنده بستگی دارد. در آزمون جدا با صدای مصنوعی، هر دو نام با مکث کار کردند و در بعضی فرمان‌های پیوسته بیدارباش جا افتاد. دقت صدای شخصی و نرخ اجرای درست فرمان را در آزمون زیر جدا بسنج.
 
 ### آزمون بی‌دست روی لپ‌تاپ
 
 برای هر دو عبارت «جارویس» و «هی جارویس» جداگانه، واژهٔ تنها، فرمان با مکث و فرمان پیوسته را امتحان کن. واژهٔ «سرویس» را هم برای بررسی فعال‌شدن اشتباه بگو. نتیجهٔ بیدار شدن و درست نوشتن فرمان را جدا ثبت کن.
 
-اگر Small و Medium نصب شده‌اند، در آزمون تشخیصی صدا با یک میکروفن یک فرمان کوتاه، فرمان منفی و درخواست جست‌وجوی آهنگ را برای هر دو تکرار کن. متن خام، مقصد و زمان تبدیل را مقایسه کن. آزمون نباید مقصد را باز کند.
+اگر Small، Medium و Large-v3-Turbo نصب شده‌اند، در آزمون تشخیصی صدا با یک میکروفن یک فرمان کوتاه، فرمان منفی و درخواست جست‌وجوی آهنگ را برای هر مدل تکرار کن. متن خام، مقصد و زمان تبدیل را مقایسه کن. آزمون نباید مقصد را باز کند.
 
 ۱. طبق [راهنمای صدا](VOICE.md) شنیدن و اجرا را فعال و مرورگر را انتخاب کن. برای آزمون بدون کلیک، از پروفایل آزمایشی با تأیید اجرای پیش‌فرض استفاده کن. تأیید عمومی را هم جداگانه با اجازهٔ یک‌باره و انقضا بسنج. یک پیش‌نویس بگذار، تنظیمات را باز کن، به حلقه برو و در مرورگر یا VS Code مشغول کار شو.
 
@@ -68,7 +84,7 @@ With two recognizers installed, compare Small and Medium in Voice → Diagnostic
 
 ۳. ده نمونهٔ منفی بزن. دو بار فقط بیدارباش و سکوت، دو فرمان منفی، یک سؤال نقل‌شده، یک نام مشابه، یک عبارت نیمه‌تمام، گفت‌وگوی نامرتبط پیش از بیدارباش، نویز معمول و صدای پخش‌شدهٔ جارویس. بیداری با اجرای فرمان دو شمارش جدا دارد. تغییر دستی حالت هنگام تبدیل، جداکردن میکروفن، قطع، خواب، لغو و گرفتن مجوز دوباره را هم امتحان کن.
 
-۴. در «تشخیص محلی» متن خام و مقصد را بشمار. همان ورودی‌ها را در حالت اجرا تکرار کن و دفعات بازشدن واقعی را بشمار. برای هر مجموعه، «بیداری درست / متن درست / مقصد درست / اجرای درست / اجرای ناخواسته / نمایش پنجره / اجرای تکراری» را جدا بنویس. هدف اولیه ۹ اجرای درست از ۱۰، صفر ناخواسته، صفر نمایش و صفر تکرار است. زمان سکوت انتهایی، بارگیری مدل، پایان تبدیل و فاصلهٔ تشخیص سکوت تا شروع اجرا را در نوبت سرد و گرم جدا ثبت کن. سکوت هشت‌بلوکی، اندازه‌گیری آشکارساز است. اندازه‌گیری از پایان واقعی صدای انسان مرجع مستقل می‌خواهد. فقط زمان و شمارش لازم است.
+۴. در «تشخیص محلی» متن خام و مقصد را بشمار. همان ورودی‌ها را در حالت اجرا تکرار کن و دفعات بازشدن واقعی را بشمار. برای هر مجموعه، «بیداری درست / متن درست / مقصد درست / اجرای درست / اجرای ناخواسته / نمایش پنجره / اجرای تکراری» را جدا بنویس. هدف اولیه ۹ اجرای درست از ۱۰، صفر ناخواسته، صفر نمایش و صفر تکرار است. زمان سکوت انتهایی، بارگیری مدل، پایان تبدیل و فاصلهٔ تشخیص سکوت تا شروع اجرا را در نوبت سرد و گرم جدا ثبت کن. آشکارساز سکوت را در بلوک‌های ۸۰ میلی‌ثانیه‌ای می‌شمارد. مقدار پیش‌فرض دوازده بلوک است. اندازه‌گیری از پایان واقعی صدای انسان مرجع مستقل می‌خواهد. فقط زمان و شمارش لازم است.
 
 ## Interrupted downloads
 
