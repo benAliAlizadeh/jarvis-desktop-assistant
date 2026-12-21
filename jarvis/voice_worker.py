@@ -10,6 +10,7 @@ import threading
 from collections import deque
 from contextlib import ExitStack
 from functools import lru_cache
+from pathlib import Path
 from time import perf_counter, sleep
 
 os.environ.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", OMP_NUM_THREADS="2",
@@ -202,6 +203,56 @@ class Pattern:
         return strong >= 2
 
 
+@lru_cache(maxsize=2)
+def wake_references(bilingual):
+    import numpy as np
+    groups = json.loads(Path(__file__).with_name("wake_references.json").read_text(encoding="utf-8"))
+    return [(word in ("Jarvis", "جارویس", "هی جارویس"), np.asarray(ref, dtype=np.float32) / 100)
+            for word, refs in groups.items() if bilingual or word.isascii() for ref in refs]
+
+
+class ReferenceWake:
+    """Compare a bounded spoken word with synthetic names and near-sounding words."""
+    def __init__(self, references):
+        self.references = references
+        self.frames = []
+        self.quiet = 0
+        self.negative_tail = 0
+
+    def update(self, pcm, rms, candidate):
+        import numpy as np
+        self.negative_tail = max(0, self.negative_tail - 1)
+        if rms >= MIN_RMS / 2:
+            self.quiet = 0
+        else:
+            self.quiet += 1
+        if self.quiet >= 3:
+            self.frames.clear()
+        elif not self.quiet or self.frames:
+            if len(self.frames) < 22:
+                self.frames.append(pcm.copy())
+            if 2 <= len(self.frames) < 22 and (self.quiet == 1 or candidate):
+                try:
+                    probe = np.asarray(template(np.concatenate(self.frames)), dtype=np.float32)
+                except ValueError:
+                    return False, self.negative_tail > 0
+                positive = negative = 0
+                for is_name, ref in self.references:
+                    if not .50 <= len(probe) / len(ref) <= 1.8:
+                        continue
+                    score = similarity(probe, ref)
+                    if is_name:
+                        positive = max(positive, score)
+                    else:
+                        negative = max(negative, score)
+                margin = positive - negative
+                if negative >= .77 and margin < .025:
+                    self.negative_tail = 9
+                if (positive >= .80 and margin > .055) or (positive >= .745 and margin > .14):
+                    return True, False
+        return False, self.negative_tail > 0
+
+
 def wake_model(folder=MODELS):
     from openwakeword.model import Model
     models = folder / "wake"
@@ -371,7 +422,7 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
 
 
 def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *, channels=1, probe=False,
-            patterns=(), endpoint=False, timing=None, word_sample=False, pause_ms=640):
+            patterns=(), reference_wake=None, endpoint=False, timing=None, word_sample=False, pause_ms=640):
     import numpy as np
     if pause_ms not in PAUSE_TIMES:
         raise ValueError("Unknown speech pause")
@@ -381,6 +432,9 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
     heard = 0
     quiet = 0
     above = bare_above = 0
+    # The shorter acoustic head also scores similar words such as "service".
+    # Require a sustained match when the name is spoken on its own.
+    bare_threshold = .984 + .016 * threshold
     recent_hey = deque(maxlen=4)
     neural_support = deque(maxlen=4)
     personal_tail = deque(maxlen=5)
@@ -412,17 +466,15 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             if armed_blocks % 25 == 0:
                 emit("heartbeat")
             scores = detector.predict(pcm) if detector is not None else {}
-            # Each head must cross its own threshold on successive blocks. The
-            # shorter name can resemble "service", so also require weak evidence
-            # from the independent Hey Jarvis head within the same 320 ms.
             score = max((v for name, v in scores.items() if name != "jarvis"), default=0)
             bare = scores.get("jarvis", 0)
             recent_hey.append(score)
-            bare_above = bare_above + 1 if bare >= .99 else 0
-            bare_match = bare_above >= 2 and max(recent_hey) >= threshold * .05
+            bare_above = bare_above + 1 if bare >= bare_threshold else 0
+            bare_match = bare_above >= 4 or (bare_above >= 2 and max(recent_hey) >= threshold * .05)
             # Feed all enrolled words every frame, even when one matches.
             matches = [pattern.matches(pcm) for pattern in patterns]
-            matched = any(matches)
+            reference_match, veto = reference_wake.update(pcm, rms, bare_match) if reference_wake else (False, False)
+            matched = any(matches) or reference_match
             neural_support.append(bare >= .35 or score >= threshold)
             personal_votes = sum(bool(pattern.support) for pattern in patterns)
             personal = personal_votes > 0
@@ -440,7 +492,7 @@ def collect(stream, block, stopped, detector=None, threshold=0.55, emit=send, *,
             else:
                 onset.clear()
                 floor.append(rms)
-            if above >= 2 or bare_match or matched or paired:
+            if above >= 2 or (bare_match and not veto) or matched or paired:
                 if len(floor) >= 8:
                     gate = max(MIN_RMS, float(np.percentile(floor, 30))*2.1)
                 waiting = False
@@ -514,11 +566,13 @@ def capture(job, stopped, emit=send):
     detector = None
     timing = {}
     patterns = [Pattern(job[name]) for name in ("patterns", "phrase_patterns") if job.get(name)]
+    reference_wake = None
     if job["op"] in ("wake", "wake_test"):
         emit("stage", step="wake")
         if job.get("english", True):
             detector = session_wake_model()
             detector.reset()
+            reference_wake = ReferenceWake(wake_references(job.get("lang") != "en"))
         if detector is None and not patterns:
             raise ValueError("Missing wake detector")
     emit("stage", step="input")
@@ -533,6 +587,7 @@ def capture(job, stopped, emit=send):
         stream, block, channels = open_input(sd, stack, ident, info)
         audio = collect(stream, block, stopped, detector, float(job.get("sensitivity", 55)) / 100,
                         emit=emit, channels=channels, probe=job["op"] == "probe", patterns=patterns,
+                        reference_wake=reference_wake,
                         endpoint=job["op"] in ("enroll", "verify", "diagnostic"), timing=timing,
                         word_sample=job["op"] in ("enroll", "verify"), pause_ms=job.get("pause_ms", 640))
     if audio is None:
@@ -616,16 +671,21 @@ def wake_session(job):
         job = requests.get()
 
 
-def synthesize(text, language, speed, folder=MODELS):
-    from piper import PiperVoice, PiperConfig, SynthesisConfig
+def load_piper(language, folder):
+    from piper import PiperVoice, PiperConfig
     import onnxruntime as ort
     path = folder / "piper" / (PIPER[language] + ".onnx")
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
     opts.inter_op_num_threads = 1
     settings = json.loads(path.with_suffix(".onnx.json").read_text(encoding="utf-8"))
-    voice = PiperVoice(session=ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"]),
-                       config=PiperConfig.from_dict(settings))
+    return PiperVoice(session=ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"]),
+                      config=PiperConfig.from_dict(settings))
+
+
+def synthesize(text, language, speed, folder=MODELS):
+    from piper import SynthesisConfig
+    voice = load_piper(language, folder)
     config = SynthesisConfig(length_scale=1 / speed)
     for chunk in voice.synthesize(text, syn_config=config):
         yield chunk.sample_rate, chunk.audio_int16_bytes

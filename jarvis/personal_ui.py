@@ -144,9 +144,9 @@ class Personalization:
         tab.addStretch()
         tab.addWidget(hint(tr(
             "Use {name} for your title or name and {assistant} for the assistant. A custom greeting replaces the default. "
-            "Use a comma after a custom name in commands. The wake phrase stays “Hey Jarvis”.",
+            "Use a comma after a custom name in commands. The wake words are “Jarvis” and “Hey Jarvis”.",
             "در خوشامدگویی، {name} برای لقب یا نام شما و {assistant} برای نام دستیار است. متن دلخواه جای سلام پیش‌فرض را می‌گیرد. "
-            "بعد از نام دلخواه در فرمان ویرگول بگذار. عبارت بیدارباش همچنان «Hey Jarvis» است.")))
+            "بعد از نام دلخواه در فرمان ویرگول بگذار. عبارت‌های بیدارباش «Jarvis» و «Hey Jarvis» هستند.")))
         tab.addWidget(hint(tr(
             "Regular local chat uses the assistant name and style. Your name and greeting stay in your profile.",
             "گفت‌وگوی عادی محلی از نام دستیار و لحن استفاده می‌کند. اسم کاربر و خوشامدگویی در پروفایل می‌مانند.")))

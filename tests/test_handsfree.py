@@ -602,10 +602,12 @@ class Signals(unittest.TestCase):
             np.testing.assert_array_equal(data[::1280], values[20:])
             self.assertEqual(timing["tail_ms"], 640)
 
-    def test_bare_acoustic_head_needs_two_hits_and_independent_support(self):
+    def test_bare_acoustic_head_wakes_independently_on_sustained_name(self):
         for scores, expected in [
             ([(.045, .998), (.015, .997)], True),
             ([(.001, .998), (.002, .997)], False),
+            ([(0, .994), (0, .995), (0, .994), (0, .996)], True),
+            ([(0, .95), (0, .98), (0, .99), (0, .96)], False),
             ([(.01, .997), (.6, .01)], False),
             ([(.9, .001), (.8, .001)], True),
         ]:
@@ -620,6 +622,20 @@ class Signals(unittest.TestCase):
             events = []
             worker.collect(stream, 1280, stop, wake, emit=lambda e, **kw: events.append(e))
             self.assertEqual(events.count("listening"), int(expected))
+
+    def test_whole_word_references_and_confusable_veto(self):
+        def word(frequencies):
+            return np.concatenate([(3600*np.sin(2*np.pi*f*np.arange(1280)/16000)).astype(np.int16)
+                                   for f in frequencies])
+        name = word((340, 1200, 750, 2100))
+        similar = word((3100, 560, 1000, 470))
+        refs = [(True, np.asarray(worker.template(name))), (False, np.asarray(worker.template(similar)))]
+        for sound, expected in ((name, (True, False)), (similar, (False, True))):
+            detector = worker.ReferenceWake(refs)
+            for chunk in np.split(sound, 4):
+                detector.update(chunk, 1000, False)
+            self.assertEqual(detector.update(np.zeros(1280, np.int16), 0, False), expected)
+        self.assertGreater(len(worker.wake_references(True)), len(worker.wake_references(False)))
 
     def test_fast_personal_name_can_be_enrolled_and_detected(self):
         lengths = (850, 900, 950)
