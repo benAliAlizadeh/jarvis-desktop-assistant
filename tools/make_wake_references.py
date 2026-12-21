@@ -21,9 +21,11 @@ def main():
         voice = load_piper(language, MODELS)
         for word in names:
             samples = []
-            for scale in (.90, 1, 1.12, 1.25, 1.4, 1.6):
+            forms = (word + ".", word) if word == "جارویس" else (word + ".",)
+            variations = [(form, scale) for scale in (.90, 1, 1.12, 1.25, 1.4, 1.6) for form in forms]
+            for form, scale in variations:
                 options = SynthesisConfig(length_scale=scale)
-                chunks = list(voice.synthesize(word + ".", syn_config=options))
+                chunks = list(voice.synthesize(form, syn_config=options))
                 pcm = np.frombuffer(b"".join(c.audio_int16_bytes for c in chunks), np.int16)
                 pcm = resample(pcm, round(len(pcm) * RATE / chunks[0].sample_rate))
                 try:
@@ -31,7 +33,7 @@ def main():
                 except ValueError:
                     continue
                 samples.append(np.rint(sample * 100).astype(int).tolist())
-                if len(samples) == 3:
+                if len(samples) == (9 if word == "جارویس" else 3):
                     break
             if not samples:
                 raise ValueError(f"No usable reference for {word}")
