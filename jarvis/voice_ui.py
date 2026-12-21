@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QEvent, QProcess, QTimer
 from PySide6.QtGui import QAction, QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFormLayout, QPlainTextEdit, QSpinBox,
-    QTabWidget, QVBoxLayout, QWidget,
+    QLabel, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from . import ROOT, voice_config as config
@@ -116,6 +116,15 @@ class HandsFree:
         self.grants = stored_list("voice_grants")
         self.official = QCheckBox(tr("Always use the official YouTube website for voice", "برای فرمان صوتی همیشه وب رسمی یوتیوب را باز کن"))
         self.official.setChecked(prefs.get("voice_official", "yes") == "yes")
+        self.show_heard = QCheckBox(tr("Briefly show what Jarvis heard", "متنی را که جارویس شنیده چند ثانیه نشان بده"))
+        self.show_heard.setChecked(prefs.get("voice_captions") == "yes")
+        self.heard_label = QLabel(self.mini, Qt.ToolTip | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.heard_label.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.heard_label.setTextFormat(Qt.PlainText)
+        self.heard_label.setWordWrap(True)
+        self.heard_label.setMargin(8)
+        self.caption_clock = QTimer(self, singleShot=True, interval=5000)
+        self.caption_clock.timeout.connect(self.clear_caption)
         self.allow_questions = QCheckBox(tr("Answer spoken questions with the enabled local model",
                                             "پاسخ به پرسش صوتی با مدل محلی فعال"))
         self.allow_questions.setChecked(prefs.get("voice_questions") == "yes")
@@ -123,6 +132,7 @@ class HandsFree:
                                            "مجوزهای فعلی شنیدن و اجرا را هنگام شروع جارویس بازیابی کن"))
         self.remember_voice.setChecked(prefs.get("voice_remember") == "yes")
         page.addWidget(self.official)
+        page.addWidget(self.show_heard)
         page.addWidget(self.allow_questions)
         page.addWidget(self.remember_voice)
         self.target_choice = QComboBox()
@@ -131,7 +141,8 @@ class HandsFree:
                            button(tr("Revoke", "لغو مجوز"), self.revoke_target)))
         self.refresh_voice_targets()
         self.remember_voice.clicked.connect(self.remember_clicked)
-        for box, name in ((self.official, "voice_official"), (self.allow_questions, "voice_questions")):
+        for box, name in ((self.official, "voice_official"), (self.show_heard, "voice_captions"),
+                          (self.allow_questions, "voice_questions")):
             box.clicked.connect(lambda enabled, k=name: self.save_voice_choice(k, enabled))
         page.addStretch()
         pattern = tab(tr("Persian wake • experimental", "بیدارباش فارسی · آزمایشی"))
@@ -311,7 +322,33 @@ class HandsFree:
                     self.online_dialog or self.benchmark or QApplication.activeModalWidget() or
                     (self.worker and self.worker.isRunning()))
 
+    def clear_caption(self):
+        self.caption_clock.stop()
+        self.heard_label.hide()
+        self.heard_label.clear()
+        self.sync_state()
+
+    def caption_transcript(self, raw):
+        if not self.show_heard.isChecked() or not raw.strip():
+            return
+        self.heard_label.setText(tr("Heard • ", "شنیدم • ") + raw.strip()[:145])
+        if self.mini.isVisible():
+            bounds = self.mini.screen().availableGeometry()
+            ring = self.mini.frameGeometry()
+            self.heard_label.setMaximumWidth(min(300, bounds.width()))
+            self.heard_label.adjustSize()
+            x = min(max(ring.center().x() - self.heard_label.width()//2, bounds.left()),
+                    bounds.right() - self.heard_label.width() + 1)
+            y = ring.bottom() + 5
+            if y + self.heard_label.height() > bounds.bottom():
+                y = max(bounds.top(), ring.top() - self.heard_label.height() - 5)
+            self.heard_label.move(x, y)
+            self.heard_label.show()
+        self.caption_clock.start()
+        self.sync_state()
+
     def invalidate_voice(self):
+        self.clear_caption()
         if self.background_chat is not None:
             self.cancel_chat()
         if self.op in ("listen", "wake", "enroll", "verify", "diagnostic", "wake_test") or self.pending_review or self.parked:
@@ -358,6 +395,7 @@ class HandsFree:
         if not self.valid_wake(context):
             self.set_phase("idle")
             return
+        self.caption_transcript(raw)
         if decision.route == "question" and self.allow_questions.isChecked() and self.chat_enabled and self.model:
             self.background_chat = self.voice_serial
             self.question = decision.text
@@ -815,7 +853,7 @@ class Voice(HandsFree):
         self.pending_voice = self.entry.text()
         self.launch_audio(dict(op="wake" if wake else "listen", mic=self.v_mic.currentData(),
                                origin="wake" if wake else origin,
-                               quick=self.v_auto.isChecked() and not wake,
+                               quick=self.v_auto.isChecked() and not wake, captions=wake and self.show_heard.isChecked(),
                                lang=self.v_lang.currentData(), model=self.v_model.currentData(),
                                sensitivity=self.v_threshold.value(), english=config.installed("wake"),
                                pause_ms=int(self.v_pause.currentData()),
@@ -979,6 +1017,7 @@ class Voice(HandsFree):
                     self.wave.push(data.get("value", 0))
             elif event in ("armed", "listening", "testing", "decoding", "speaking"):
                 if event == "listening":
+                    self.clear_caption()
                     self.passive_answer = ""
                 if event == "armed":
                     self.audio_step = "stream"
@@ -1053,6 +1092,8 @@ class Voice(HandsFree):
         elif kind == "result":
             self.transcript(data["text"], review_only=data.get("review_only", False))
         elif kind in ("tested", "silence"):
+            if op == "wake" and self.valid_wake(context):
+                self.caption_transcript(data.get("raw", ""))
             signal = data.get("signal")
             if op in ("verify", "enroll"):
                 self.pattern_status.setText(tr("Repeat one clear word, about 0.2–1.6 seconds.", "واژه را واضح در حدود ۰٫۲ تا ۱٫۶ ثانیه تکرار کن."))
@@ -1106,6 +1147,7 @@ class Voice(HandsFree):
         self.op = ""
 
     def mute_audio(self):
+        self.clear_caption()
         self.passive_answer = ""
         self.diagnostic.clear()
         if getattr(self, "online_dialog", None) is not None:

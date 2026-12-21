@@ -149,12 +149,13 @@ class Dashboard:
         for field in (self.dash_state, self.state_badge):
             field.setText("●   " + title)
             field.setStyleSheet("color: " + accent)
-        detail = self.passive_answer or tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش.")
+        transcript = self.heard_label.text()
+        detail = transcript or self.passive_answer or tr("Click to restore. Drag to move.", "برای بازگشت کلیک کن. برای جابه‌جایی بکش.")
         self.mini.setToolTip("<p>" + escape(title) + "<br>" + escape(detail) + "</p>")
         if self.tray:
             if changed:
                 self.tray.setIcon(QIcon(self.activity_ring.grab()))
-            self.tray.setToolTip("Jarvis • " + title + "\n" + (self.passive_answer or self.voice_status.text())[:90])
+            self.tray.setToolTip("Jarvis • " + title + "\n" + (transcript or self.passive_answer or self.voice_status.text())[:90])
         sleep_text = tr("Wake up", "بیدار شو") if self.asleep else tr("Sleep", "خواب")
         self.sleep_btn.setText(sleep_text)
         self.dash_ask.setVisible(not self.asleep)

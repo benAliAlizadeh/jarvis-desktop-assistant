@@ -106,6 +106,26 @@ class Background(unittest.TestCase):
                 self.assertIsNone(w.audio)
                 w.toggle_sleep()
 
+    def test_passive_caption_is_optional_plain_text_and_expires(self):
+        w = self.w
+        w.show_mini()
+        with patch.object(w, "show_main") as reveal:
+            w.caption_transcript("test")
+            self.assertFalse(w.heard_label.isVisible())
+            w.show_heard.setChecked(True)
+            w.caption_transcript("<b>یوتیوب</b>")
+            self.assertTrue(w.heard_label.isVisible())
+            self.assertIn("<b>یوتیوب</b>", w.heard_label.text())
+            self.assertTrue(w.caption_clock.isActive())
+            w.clear_caption()
+            self.assertFalse(w.heard_label.isVisible())
+            w.mini.hide()
+            w.caption_transcript("tray")
+            self.assertFalse(w.heard_label.isVisible())
+            w.mute_audio()
+            self.assertEqual(w.heard_label.text(), "")
+            reveal.assert_not_called()
+
     def test_review_expiry_and_global_confirm(self):
         w = self.w
         self.db.save(confirm="yes")

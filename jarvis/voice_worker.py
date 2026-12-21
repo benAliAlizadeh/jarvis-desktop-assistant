@@ -431,7 +431,7 @@ def capture(job, stopped, emit=send):
         return
     emit("decoding")
     quick = job["op"] == "listen" and job.get("quick", False)
-    audit = {} if quick or job["op"] in ("diagnostic", "wake_test") else None
+    audit = {} if quick or job.get("captions") or job["op"] in ("diagnostic", "wake_test") else None
     result = recognize(audio, job["lang"], model_name=job["model"], strict=quick or job["op"] != "listen", timing=timing, audit=audit)
     if quick and audit["raw"] and (not result or timing.get("clipped") or timing.get("capped")):
         emit("result", text=audit["raw"], review_only=True)
