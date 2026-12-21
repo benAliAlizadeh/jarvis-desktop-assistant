@@ -125,6 +125,8 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     action = planner.plan(text, youtube_web=official and explicit)
     if action.kind in ("info", "status") and quick_action(text, planner, action):
         return Decision(text, action, "allowed")
+    if action.kind == "proxy":
+        return Decision(text, action, "confirm")
     if action.kind == "media":
         from .media_commands import transport
         media = transport(request)

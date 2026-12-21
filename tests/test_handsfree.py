@@ -178,6 +178,24 @@ class Background(unittest.TestCase):
             self.dispatch.assert_called_once_with(expected, "chrome")
             reveal.assert_not_called()
 
+    def test_proxy_requires_one_specific_approval(self):
+        w = self.w
+        with patch.object(w, "start_device_action") as change:
+            w.show_mini()
+            w.start_listen(True)
+            self.event("result", text="clear proxy")
+            self.event("parked")
+            self.assertEqual(w.pending_review[1].route, "confirm")
+            change.assert_not_called()
+            w.accept_voice_review()
+            w.accept_voice_review()
+            change.assert_called_once()
+            self.assertEqual(change.call_args.args[0].target, "clear")
+        with patch("jarvis.ui.ask", return_value=False), patch.object(w, "start_device_action") as change:
+            w.entry.setText("پروکسی سیستم رو ست کن")
+            w.submit()
+            change.assert_not_called()
+
     def test_saved_video_and_keyless_search(self):
         from jarvis.cloud_api import Blocked
         w = self.w

@@ -906,15 +906,16 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
                 return
         if self.question:
             self.cancel_chat()
-        if action.kind in ("media", "youtube_play"):
+        if action.kind in ("media", "proxy", "youtube_play"):
             if self.media_job:
                 return
-            if self.memory.settings()["confirm"] != "yes" or ask(self, tr("Media control", "کنترل پخش"), action.label):
+            confirm = action.kind == "proxy" or self.memory.settings()["confirm"] == "yes"
+            if not confirm or ask(self, tr("Confirm command", "تأیید فرمان"), action.label):
                 self.entry.clear()
                 if action.kind == "youtube_play":
                     self.play_video(action, self.memory.settings()["browser"], self.voice_turn)
                 else:
-                    self.start_media(action, self.voice_turn)
+                    self.start_device_action(action, self.voice_turn)
             return
         if action.kind == "plugin":
             self.run_plugin(action.label)

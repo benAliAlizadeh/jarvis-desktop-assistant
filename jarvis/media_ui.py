@@ -3,7 +3,7 @@ import json
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QLineEdit
-from . import cloud_keys, windows_media
+from . import cloud_keys, proxy_control, windows_media
 from .cloud_api import Blocked
 from .commands import Action, search
 from .video_search import first_video, video_request
@@ -11,6 +11,8 @@ from .widgets import button, label, line, row
 from .language import tr
 
 ERRORS = {
+    "proxy-window": ("Open the v2rayN main window, then repeat the command.", "پنجرهٔ اصلی v2rayN را باز کن، سپس فرمان را تکرار کن."),
+    "proxy-unsupported": ("Could not select the requested proxy mode in v2rayN.", "انتخاب حالت پروکسی در v2rayN ممکن نشد."),
     "missing": ("Play a track in the requested player first.", "اول یک آهنگ در پخش‌کنندهٔ موردنظر پخش کن."),
     "ambiguous": ("Several SoundCloud players are open. Keep one active.", "چند پخش‌کنندهٔ ساندکلود باز است. فقط یکی را فعال نگه دار."),
     "unsupported": ("This player declined the command.", "پخش‌کننده این فرمان را نپذیرفت."),
@@ -119,9 +121,7 @@ class MediaControl:
             self.voice_turn = origin
         self.maybe_resume()
 
-    def start_media(self, action, spoken=False):
-        target, operation = action.target.split(":")
-        args = windows_media.arguments(target, operation)
+    def start_device_action(self, action, spoken=False):
         if self.demo:
             self.say(action.label)
             return
@@ -129,8 +129,15 @@ class MediaControl:
             return
         job = self.media_job = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
-        env.insert("JARVIS_MEDIA_TARGET", target)
-        env.insert("JARVIS_MEDIA_OP", operation)
+        if action.kind == "proxy":
+            args = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", proxy_control.SCRIPT]
+            env.insert("JARVIS_PROXY_MODE", action.target)
+            env.remove("JARVIS_PROXY_INSPECT")
+        else:
+            target, operation = action.target.split(":")
+            args = windows_media.arguments(target, operation)
+            env.insert("JARVIS_MEDIA_TARGET", target)
+            env.insert("JARVIS_MEDIA_OP", operation)
         job.setProcessEnvironment(env)
         timer = QTimer(job, singleShot=True, interval=12000)
 
@@ -151,7 +158,8 @@ class MediaControl:
             code = data.get("code")
             ok = code == "ok"
             title = str(data.get("title", ""))[:180]
-            message = (title or action.label) if ok else tr(*ERRORS.get(code, ERRORS["error"]))
+            default_error = "proxy-unsupported" if action.kind == "proxy" else "error"
+            message = (title or action.label) if ok else tr(*ERRORS.get(code, ERRORS[default_error]))
             self.media_result(message, ok, spoken)
 
         job.finished.connect(finish)

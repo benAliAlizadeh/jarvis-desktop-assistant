@@ -62,3 +62,7 @@ Uninstall a specific version in **Settings → Apps → Installed apps**. For a 
 برای ارتقا ابتدا از حافظه پشتیبان بگیر و برنامه را از کنار ساعت کامل ببند. نسخهٔ جدید در پوشهٔ خودش نصب می‌شود. برای بازگشت، نسخهٔ جدید را ببند و قبلی را باز کن. اجرای هنگام ورود را در نسخهٔ دلخواه فعال کن. برای حذف از بخش برنامه‌های نصب‌شدهٔ ویندوز همان نسخه را انتخاب کن. برای نصب مجدد همان نسخه، پس از حذف، فایل‌های شخصی باقی‌مانده در مسیر نصب را جابه‌جا کن. برای نسخهٔ قابل‌حمل ابتدا اجرای خودکار را خاموش کن. حافظه، تنظیمات، مدل‌ها، محیط‌های جانبی و پشتیبان‌ها در %LOCALAPPDATA%\JarvisDesktop میان نسخه‌ها مشترک‌اند و پس از حذف باقی می‌مانند.
 
 برای ساخت مجدد از سورس، پیش‌نیازهای بخش Build را نصب و **Build-Release.bat** را اجرا کن. خروجی در پوشهٔ dist است. گردش کار دستی گیت‌هاب آزمون‌ها را اجرا می‌کند و فایل‌ها را برای بازبینی تحویل می‌دهد. انتشار خودکار انجام نمی‌شود. پیش از انتشار عمومی، نصب و حذف روی ویندوز تمیز، ارتقا و بازگشت به نسخهٔ واقعی قبلی، صدا و دستگاه‌ها را جداگانه آزمایش کن.
+
+## v2rayN system proxy
+
+With the v2rayN WPF main window open, say “set proxy”, “clear proxy”, «پروکسی رو ست کن» or «پروکسی رو پاک کن». Confirm the named action once. Jarvis selects the matching English or Persian entry in the client’s own system proxy control. The control must be accessible to Jarvis at its existing privilege level. TUN mode has a separate switch in v2rayN.

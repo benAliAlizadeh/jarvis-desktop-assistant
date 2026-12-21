@@ -416,7 +416,7 @@ class HandsFree:
         elif decision.route in ("allowed", "confirm", "review"):
             self.pending_review = (context, decision)
             title = tr("Review in Jarvis", "بازبینی در جارویس") if decision.route == "review" else tr("Allow once", "یک بار اجازه بده")
-            destination = decision.action.label if decision.action.kind in ("search", "media") else decision.action.target or decision.action.label
+            destination = decision.action.label if decision.action.kind in ("search", "media", "proxy") else decision.action.target or decision.action.label
             self.review_action.setText(title + " • " + destination[:100])
             self.review_action.setVisible(True)
             self.review_clock.start()
@@ -430,8 +430,8 @@ class HandsFree:
         if action.kind == "youtube_play":
             self.play_video(action, browser, spoken=True)
             return
-        if action.kind == "media":
-            self.start_media(action, spoken=True)
+        if action.kind in ("media", "proxy"):
+            self.start_device_action(action, spoken=True)
             return
         if action.kind == "status":
             from .desktop import stats

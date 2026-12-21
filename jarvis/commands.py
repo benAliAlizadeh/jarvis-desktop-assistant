@@ -5,6 +5,7 @@ from .schedule import reminder_text
 from .intents import local_intent
 from .media_commands import SOUNDCLOUD, transport, media_label
 from .video_search import saved_video
+from .proxy_control import proxy_label, proxy_mode
 import difflib
 import re
 import unicodedata
@@ -397,6 +398,9 @@ class Planner:
         media = transport(k)
         if media:
             return Action("media", media_label(*media), ":".join(media))
+        proxy = proxy_mode(k)
+        if proxy:
+            return Action("proxy", proxy_label(proxy), proxy)
         intent = local_intent(spoken_words(text))
         if intent:
             return Action("proposal", intent)
