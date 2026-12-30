@@ -30,6 +30,10 @@ Open **Settings → Voice & wake** in the sidebar. On smaller windows use the na
 
 ## Try a local command
 
+To review misheard commands later, enable **Voice & wake → Recognition problems**. It keeps up to 100 distinct problems on this device, with the model, language setting and repeat count. Choose an entry, enter what you meant and select **Save correction**. You can edit saved rules in **Corrections**. For an error without a transcript, check the microphone in **Diagnostics**. Audio is never included in this list.
+
+در «صدا و بیدارباش ← خطاهای شنیدن»، ثبت خطا را روشن کن. برای آزمایش، در «تشخیص محلی» دکمهٔ «ضبط یک فرمان بدون اجرا» را بزن. وقتی برداشتی اشتباه ثبت شد، آن را از فهرست «خطاهای شنیدن» انتخاب کن، شکل درست را بنویس و «ثبت اصلاح» را بزن. همان فرمان را دوباره در «تشخیص محلی» بگو و «اصلاح‌شده» و «مقصد» را ببین. خطاهای بدون متن مثل ورودی ضعیف هم در فهرست قابل تشخیص‌اند. «پاک کردن فهرست» اصلاح‌های ذخیره‌شده را نگه می‌دارد.
+
 1. Run **Start.bat**. In **Voice → Microphone**, click **Refresh devices** and choose your mic, language and installed model. Choose **Persian and English** to switch languages from one request to the next. Fixed-language and general auto-detection modes are also available. In bilingual mode a request first detected as another language can be transcribed for manual review. The automatic endpoint waits 0.96 seconds after speech. Choose 0.64 seconds for a quicker response or 1.28 seconds if you pause in a longer request. Click **Test mic · 3 s** and speak. Look for a moving level meter and an input level result. This checks the microphone alone and discards the samples. Click **Save preferences**.
 2. Open **Assistant** with an empty command bar. Hold **F8** while the main window has focus. Wait for **Listening**, say “Open Calculator”, then release. Alternatively click **Record**, speak and click **Finish**. Capture ends after at most 12 seconds.
 3. Edit the transcript if needed. Press **Enter** to run the command or clear the field to discard it. A command typed during recognition takes priority.

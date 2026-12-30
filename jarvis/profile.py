@@ -119,7 +119,7 @@ class Profile:
         # remembered listener. Ordinary playback preferences still round-trip.
         local = self.settings()
         protected = {"voice_remember", "voice_wake", "voice_auto", "voice_grants", "voice_patterns",
-                     "voice_phrase_patterns", "voice_official", "voice_questions"}
+                     "voice_phrase_patterns", "voice_official", "voice_questions", "voice_review_log"}
         if local.get("voice_wake") == "yes":
             protected.update(("voice_mic", "voice_lang", "voice_model", "voice_threshold", "voice_pause", "voice_rules"))
         rows["prefs"] = [row for row in rows["prefs"] if row[0] not in protected]

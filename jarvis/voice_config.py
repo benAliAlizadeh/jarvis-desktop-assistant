@@ -44,6 +44,17 @@ def correct(text, rules):
     return text.strip()
 
 
+def add_correction(rules, heard, left, right):
+    if (not left or not right or left.casefold() == right.casefold() or "=>" in left + right
+            or any(c in left + right for c in "\r\n") or protected_speech(heard) or protected_speech(right)
+            or not re.search(r"(?<!\w)" + re.escape(left) + r"(?!\w)", heard, re.I)):
+        raise ValueError("Invalid voice correction")
+    pairs = [(left, right), *((a, b) for a, b in correction_pairs(rules) if a.casefold() != left.casefold())]
+    updated = "\n".join(f"{a} => {b}" for a, b in pairs)
+    correction_pairs(updated)
+    return updated
+
+
 def quick_action(text, planner, action=None):
     """Allow only exact built-in commands, never a custom alias, routine, URL or search."""
     from .commands import key, strip_request, open_name, greeting

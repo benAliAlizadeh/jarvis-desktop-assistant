@@ -662,7 +662,8 @@ def capture(job, stopped, emit=send):
         return
     emit("decoding")
     quick = job["op"] == "listen" and job.get("quick", False)
-    audit = {} if quick or job.get("captions") or job["op"] in ("diagnostic", "wake_test") or job["lang"] == "fa-en" else None
+    keep_reading = job.get("review_errors") or job["op"] != "wake"
+    audit = {} if quick or job.get("captions") or job.get("review_errors") or job["op"] in ("diagnostic", "wake_test") or job["lang"] == "fa-en" else None
     result = recognize(audio, job["lang"], model_name=job["model"], strict=quick or job["op"] != "listen", timing=timing, audit=audit)
     if quick and audit["raw"] and (not result or timing.get("clipped") or timing.get("capped")):
         emit("result", text=audit["raw"], review_only=True, timing=timing,
@@ -671,7 +672,7 @@ def capture(job, stopped, emit=send):
     if (audit and audit.get("review_command") and job["op"] in ("listen", "wake", "diagnostic", "wake_test")
             and not timing.get("clipped") and not timing.get("capped")):
         emit("result", text=audit["raw"], review_only=True, timing=timing,
-             **({"first_pass": audit["first_pass"]} if "first_pass" in audit and job["op"] != "wake" else {}))
+             **({"first_pass": audit["first_pass"]} if "first_pass" in audit and keep_reading else {}))
         return
     if result:
         if len(result) <= 500:

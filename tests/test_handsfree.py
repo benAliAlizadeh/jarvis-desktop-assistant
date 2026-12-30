@@ -47,6 +47,61 @@ class Background(unittest.TestCase):
         self.w.drain(self.process)
         self.process.readAllStandardOutput.return_value = b""
 
+    def test_review_recurring_misheard_command_learn_and_reopen(self):
+        w = self.w
+        review = w.voice_review
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        review.path = folder / "test.voice-review.sqlite3"
+        raw = "یوتوب رو باس کن"
+        w.log_voice_result("diagnostic", {"event": "result", "text": raw}, False, None)
+        self.assertFalse(review.path.exists())
+        review.enabled.setChecked(True)
+        event = dict(event="result", text="یوتیوب رو باز کن", first_pass=raw, review_only=True)
+        for _ in range(2):
+            w.log_voice_result("diagnostic", event, False, None)
+        review.close()
+        review.reload()
+        self.assertEqual(review.entries.count(), 1)
+        self.assertIn("×2", review.entries.currentText())
+        self.assertEqual(review.heard.text(), raw)
+        review.meant.setText("یوتیوب رو باز کن")
+        review.apply()
+        self.assertEqual(review.entries.count(), 0)
+        self.assertEqual(w.assess_voice(raw).action.target, "https://www.youtube.com/")
+        self.assertEqual(self.db.settings()["voice_rules"], raw + " => یوتیوب رو باز کن")
+        self.assertTrue(w.start_listen(True))
+        self.event("result", text=raw)
+        w.job_finished(self.process, 0)
+        self.assertEqual(self.dispatch.call_args.args[0].target, "https://www.youtube.com/")
+        self.assertEqual(review.entries.count(), 0)
+        review.close()
+
+    def test_review_without_transcript_and_storage_cap(self):
+        review = self.w.voice_review
+        review.enabled.setChecked(True)
+        self.w.log_voice_result("diagnostic", {"event": "silence", "signal": "weak"}, False, None)
+        self.assertEqual(review.entries.count(), 1)
+        self.assertFalse(review.learn.isEnabled())
+        for n in range(105):
+            review.record("test " + str(n), "unmatched")
+        self.assertEqual(review.entries.count(), 100)
+        review.enabled.setChecked(False)
+        review.record("discard me", "uncertain")
+        self.assertNotIn("discard me", [review.entries.itemData(i)[1] for i in range(review.entries.count())])
+        with patch("jarvis.voice_review.ask", return_value=True):
+            review.clear_log()
+        self.assertEqual(review.entries.count(), 0)
+
+    def test_saved_correction_recovers_weak_reading_for_review(self):
+        w = self.w
+        raw = "یوتوب رو باس کن"
+        w.voice_prefs["voice_rules"] = raw + " => یوتیوب رو باز کن"
+        self.assertTrue(w.start_listen(True))
+        self.event("silence", signal="unclear", raw=raw)
+        w.job_finished(self.process, 0)
+        self.dispatch.assert_not_called()
+        self.assertEqual(w.pending_review[1].action.target, "https://www.youtube.com/")
+
     def test_background_never_reveals_window(self):
         w = self.w
         for ring in (True, False):

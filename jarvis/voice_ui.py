@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from . import ROOT, voice_config as config
 from .audio_duck import PlaybackDucker
+from .voice_review import VoiceReview
 from .language import current, tr
 from .widgets import ask, button, combo, label, row
 from .chat import chat_body
@@ -632,6 +633,7 @@ class Voice(HandsFree):
         self.v_rules.setPlaceholderText("you tube => YouTube\nیو تیوب => یوتیوب")
         self.v_rules.setPlainText(self.voice_prefs.get("voice_rules", ""))
         custom.addWidget(self.v_rules, 1)
+        self.voice_review = VoiceReview(self, tab(tr("Recognition problems", "خطاهای شنیدن")))
         self.v_note = label("", "tiny")
         self.v_note.setWordWrap(True)
         page.addLayout(row(button(tr("Save preferences", "ذخیره تنظیمات"), self.save_voice, "primary"),
@@ -1000,6 +1002,8 @@ class Voice(HandsFree):
             self.expire_voice_review()
         self.later_wake.stop()
         self.op = job["op"]
+        if self.op in ("wake", "listen", "diagnostic", "wake_test") and self.voice_review.enabled.isChecked():
+            job["review_errors"] = True
         self.voice_origin = job.get("origin", self.op)
         self.voice_view = self.view_mode()
         self.voice_serial += 1
@@ -1106,6 +1110,23 @@ class Voice(HandsFree):
         elif self.parked is worker:
             self.parked = None
 
+    def log_voice_result(self, op, data, failed, context):
+        if not self.voice_review.enabled.isChecked() or op not in ("listen", "wake", "diagnostic", "wake_test"):
+            return
+        if op == "wake" and not self.valid_wake(context):
+            return
+        raw = data.get("first_pass") or data.get("raw") or data.get("text", "")
+        if failed:
+            self.voice_review.record("", "device")
+        elif data.get("event") == "silence":
+            self.voice_review.record(raw, data.get("signal", "unclear"))
+        elif data.get("event") == "result":
+            if data.get("review_only"):
+                self.voice_review.record(raw, "uncertain")
+            elif op != "listen" or self.v_auto.isChecked():
+                if self.assess_voice(data["text"]).route == "repeat":
+                    self.voice_review.record(raw, "unmatched")
+
     def finish_audio(self, code):
         self.playback_ducker.end()
         self.deadline.stop()
@@ -1115,6 +1136,17 @@ class Voice(HandsFree):
         data = self.final_event or {}
         self.final_event = None
         kind = data.get("event")
+        self.log_voice_result(op, data, code or kind == "error" or not kind, context)
+        unclear = kind == "silence" and data.get("signal") == "unclear"
+        if not code and (unclear or data.get("review_only")):
+            rules = self.voice_prefs.get("voice_rules", "")
+            primary = data.get("first_pass") or data.get("raw", "")
+            if rules and primary and not config.protected_speech(data.get("text") or primary):
+                decision = self.assess_voice(primary)
+                if decision.route == "allowed" and config.correct(primary, rules) != config.correct(primary, ""):
+                    # A personal correction can recover a weak reading; keep its review requirement.
+                    kind = "result"
+                    data = dict(data, event=kind, text=primary, raw=primary, review_only=True)
         if code or kind == "error" or not kind:
             self.abort_job()
             self.set_phase("error", sound_hint(data.get("step", self.audio_step)))
@@ -1230,6 +1262,8 @@ class Voice(HandsFree):
     def voice_timeout(self):
         if not self.audio:
             return
+        if self.op in ("listen", "wake", "diagnostic", "wake_test"):
+            self.voice_review.record("", "device")
         retry = self.op == "wake" and self.wake_failures == 0
         if retry:
             self.wake_failures += 1
@@ -1241,6 +1275,7 @@ class Voice(HandsFree):
 
     def close_voice(self):
         self.closing_audio = True
+        self.voice_review.close()
         self.playback_ducker.close()
         QApplication.instance().removeEventFilter(self)
         self.mute_audio()
