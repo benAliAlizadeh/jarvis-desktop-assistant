@@ -348,7 +348,10 @@ class HandsFree:
 
     def caption_transcript(self, raw):
         if self.show_heard.isChecked() and raw.strip():
-            self.ring_message(tr("Heard • ", "شنیدم • ") + raw.strip()[:145])
+            message = tr("Heard • ", "شنیدم • ") + raw.strip()[:145]
+            self.ring_message(message)
+            if self.isVisible() and self.pages.currentIndex() == 0 and self.cards.currentIndex() == 0:
+                self.display_answer(message)
 
     def ring_message(self, message):
         self.heard_label.setText(message)
@@ -688,6 +691,10 @@ class Voice(HandsFree):
         self.v_wake.clicked.connect(self.toggle_wake)
         self.v_auto.clicked.connect(self.toggle_handsfree)
         self.speech_mode.currentIndexChanged.connect(self.apply_speech_mode)
+        self.v_wake.toggled.connect(self.sync_home_voice)
+        self.v_auto.toggled.connect(self.sync_home_voice)
+        self.speech_mode.currentIndexChanged.connect(self.sync_home_voice)
+        self.sync_home_voice()
         self.v_replies.clicked.connect(lambda checked: self.choose_speech("all" if checked else "off"))
         self.populate()
         self.voice_info()

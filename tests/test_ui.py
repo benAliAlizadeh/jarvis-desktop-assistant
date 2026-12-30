@@ -60,6 +60,24 @@ class Desktop(unittest.TestCase):
         self.assertIn(tr("friend", "دوست من"), self.w.greeting.text())
         self.assertFalse(self.w.orb.timer.isActive())
 
+    def test_command_desk_offers_direct_actions_and_matches_voice_settings(self):
+        from jarvis.console import CommandTile
+        w = self.w
+        tiles = w.quick_tools.findChildren(CommandTile)
+        self.assertEqual(len(tiles), 3)
+        w.v_auto.setChecked(False)
+        w.audio_ready = True
+        w.v_auto.setEnabled(True)
+        w.auto_switch.click()
+        self.assertTrue(w.v_auto.isChecked() and w.auto_switch.isChecked())
+        w.speech_switch.click()
+        self.assertEqual(w.speech_switch.isChecked(), w.speech_mode.currentData() != "off")
+        w.entry.setText("unsent draft")
+        with patch.object(w, "show_briefing", return_value="ready") as report:
+            tiles[1].click()
+            self.assertEqual(report.call_args.args[0].target, "brief")
+        self.assertEqual(w.entry.text(), "unsent draft")
+
     def test_idle_and_mini(self):
         self.assertFalse(self.w.orb.timer.isActive())
         self.w.show_mini()

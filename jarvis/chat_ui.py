@@ -244,7 +244,8 @@ class Chat:
         self.sync_state()
         enabled = self.chat_enabled
         busy = bool(self.question)
-        self.chat_bar.setVisible(enabled)
+        self.chat_bar.setVisible(enabled and (busy or self.ask_confirm or self.retry_text != "" or
+                                              not self.dialogue.document().isEmpty()))
         self.ask_button.setVisible(enabled)
         self.ask_button.setEnabled(not busy and not self.proposal)
         for control in (self.summary_btn, self.note_btn, self.suggest_btn):
@@ -348,6 +349,8 @@ class Chat:
     def reset_ask_button(self, *_):
         if getattr(self, "ask_confirm", False):
             self.ai_badge.setText(self.ai_state.text())
+            self.ask_confirm = False
+            self.update_controls()
         self.ask_confirm = False
         self.ask_button.setText(tr("Ask AI", "از هوش بپرس"))
 
@@ -373,6 +376,7 @@ class Chat:
             self.ask_button.setText(tr("Ask anyway", "فقط بپرس"))
             self.ai_badge.setText(tr("Press Enter to run this command, or Ask anyway for chat only.",
                                      "برای اجرای فرمان Enter بزن. برای گفت‌وگو بدون اجرا، «فقط بپرس» را بزن."))
+            self.chat_bar.show()
             self.entry.setFocus()
             return
         if self.has_model():
@@ -504,8 +508,13 @@ class Chat:
 
     def chat_failed(self, op, reason, *, cancelled=False):
         if self.background_chat is not None:
+            current_turn = self.background_chat == self.voice_serial and not self.exiting and not self.asleep
             self.question, self.background_chat = "", None
             self.set_phase("idle" if cancelled else "error")
+            if current_turn and not cancelled:
+                self.ring_message(reason)
+                if self.isVisible():
+                    self.display_answer(reason, True)
             self.maybe_resume()
             return
         if not self.ai.offline and not cancelled and hasattr(self, "state_timer") and not self.exiting:

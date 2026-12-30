@@ -171,6 +171,14 @@ class Dashboard:
         for orb in (self.orb, self.mini, self.dash_ring, self.activity_ring):
             orb.set_state(state)
         title = caption(state)
+        self.console_state.setText("●   " + (tr("Say Jarvis", "بگو «جارویس»") if state == "armed" else title))
+        if self.chat_enabled and self.ai.offline:
+            chat_status = tr("Reconnect local chat", "اتصال مجدد گفت‌وگو")
+        elif self.chat_enabled:
+            chat_status = tr("Local chat", "گفت‌وگوی محلی") + " · " + self.provider.currentText()
+        else:
+            chat_status = tr("Set up local chat", "تنظیم گفت‌وگوی محلی")
+        self.home_ai.setText(chat_status)
         accent = STATES[state][2] or "#73e4dc"
         for field in (self.dash_state, self.state_badge):
             field.setText("●   " + title)

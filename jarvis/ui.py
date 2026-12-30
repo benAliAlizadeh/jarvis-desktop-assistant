@@ -18,6 +18,7 @@ from . import VERSION, windows, desktop
 from .routines import VOLUME, CONTROLS, compile_steps, validate_name, preview
 from .commands import Action, ENGINES, Planner, check_shortcut, search, open_name, strip_request
 from .orb import Orb
+from .console import CommandStage, CommandTile, VoiceCore
 from . import personal
 from .personal_ui import Personalization
 from .dashboard import Dashboard
@@ -68,9 +69,9 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         frame.setContentsMargins(0, 0, 0, 0)
         frame.setSpacing(0)
         self.sidebar = QFrame(objectName="sidebar")
-        self.sidebar.setFixedWidth(170)
+        self.sidebar.setFixedWidth(158)
         rail = QVBoxLayout(self.sidebar)
-        rail.setContentsMargins(14, 20, 14, 14)
+        rail.setContentsMargins(12, 24, 12, 16)
         rail.setSpacing(3)
         self.brand = label("JARVIS", "brand")
         rail.addWidget(self.brand)
@@ -81,8 +82,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             (tr("Workspace", "میز کار"), [(0, tr("Assistant", "دستیار")), (8, tr("Overview", "نمای کلی")),
                                           (5, tr("Notes & reminders", "یادداشت و یادآور"))]),
             (tr("Commands", "فرمان‌ها"), [(1, tr("Shortcuts", "میانبرها")), (3, tr("Routines", "روال‌ها"))]),
-            (tr("Settings", "تنظیمات"), [(2, tr("All settings", "همهٔ تنظیمات")), (6, tr("Voice & wake", "صدا و بیدارباش")),
-                                        (4, tr("Windows", "ویندوز")), (7, tr("Local AI", "هوش محلی"))]))
+            (tr("Preferences", "ترجیحات"), [(2, tr("All settings", "همهٔ تنظیمات")), (6, tr("Voice & wake", "صدا و بیدارباش")),
+                                          (4, tr("Windows", "ویندوز")), (7, tr("Local AI", "هوش محلی"))]))
         for heading, items in sections:
             rail.addSpacing(13)
             rail.addWidget(label(heading, "navGroup"))
@@ -91,6 +92,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
                 b.setCheckable(True)
                 self.nav.addButton(b, index)
                 rail.addWidget(b)
+                if index in (4, 6, 7):
+                    b.hide()
                 self.compact_nav.addItem(heading + "  /  " + title, index)
         rail.addStretch()
         rail.addWidget(label("v" + VERSION, "tiny"))
@@ -173,26 +176,29 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
 
     def home_page(self):
         page = self.page()
-        page.addWidget(label(tr("Assistant", "دستیار"), "hello"))
-        card = QFrame(objectName="box")
+        page.addLayout(row(label(tr("Command desk", "میز فرمان"), "consoleTitle"), None,
+                           button(tr("Settings", "تنظیمات"), lambda: self.go(2), "quiet")))
+        card = CommandStage()
         inner = QHBoxLayout(card)
-        inner.setContentsMargins(18, 12, 18, 12)
-        self.orb = Orb(142)
+        inner.setContentsMargins(24, 10, 20, 10)
+        self.orb = VoiceCore(128)
         self.orb.clicked.connect(self.show_mini)
         self.orb.setToolTip(tr("Floating mode", "حالت شناور"))
-        inner.addWidget(self.orb)
         info = QVBoxLayout()
         info.addStretch()
-        self.greeting = label("", "hello")
+        self.console_state = label("", "consoleState")
+        info.addWidget(self.console_state)
+        self.greeting = label("", "consoleGreeting")
         self.greeting.setWordWrap(True)
         info.addWidget(self.greeting)
-        self.answer = label(tr("Ready. What would you like to do?", "آماده‌ام. چه کاری انجام بدم؟"), "answer")
+        self.answer = label(tr("Type a command or use the microphone.", "فرمانت را بنویس یا با میکروفن بگو."), "answer")
         self.answer.setWordWrap(True)
         self.answer.setAlignment((Qt.AlignRight if current() == "fa" else Qt.AlignLeft) | Qt.AlignAbsolute | Qt.AlignVCenter)
         self.answer.setTextInteractionFlags(Qt.TextSelectableByMouse)
         info.addWidget(self.answer)
         info.addStretch()
         inner.addLayout(info, 1)
+        inner.addWidget(self.orb)
         self.chat_card(page, card)
         self.proposal_card()
         self.entry = line(tr("Try “open YouTube”", "مثلاً بنویس «یوتیوب رو باز کن»"))
@@ -211,20 +217,43 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.entry.textChanged.connect(self.reset_ask_button)
         self.entry.textChanged.connect(self.cancel_suggestion)
         self.reset_ask_button()
-        page.addLayout(row(self.entry, self.rec, run))
+        composer = QFrame(objectName="composer")
+        compose = QVBoxLayout(composer)
+        compose.setContentsMargins(14, 12, 14, 12)
+        compose.setSpacing(9)
+        compose.addLayout(row(self.entry, self.rec, run))
+        self.wake_switch = button("", lambda: self.home_voice_choice("wake"), "voiceSwitch")
+        self.auto_switch = button("", lambda: self.home_voice_choice("auto"), "voiceSwitch")
+        self.speech_switch = button("", lambda: self.home_voice_choice("speech"), "voiceSwitch")
+        for switch in (self.wake_switch, self.auto_switch, self.speech_switch):
+            switch.setCheckable(True)
+        compose.addLayout(row(self.wake_switch, self.auto_switch, self.speech_switch, None,
+                              button(tr("Microphone & model", "میکروفن و مدل"), lambda: self.open_setting(6, 0), "quiet")))
+        page.addWidget(composer)
+
+        self.quick_tools = QWidget()
+        tray = QHBoxLayout(self.quick_tools)
+        tray.setContentsMargins(0, 0, 0, 0)
+        tray.setSpacing(10)
+        actions = (
+            ("cameras", tr("City cameras", "دوربین شهرها"), tr("Explore the live map", "انتخاب روی نقشهٔ زنده"), tr("live cameras", "پخش زنده شهرها")),
+            ("brief", tr("My briefing", "گزارش من"), tr("Reminders and system", "یادآورها و وضعیت سیستم"), tr("my briefing", "گزارش من")),
+            ("weather", tr("City weather", "هوای شهرها"), tr("Istanbul · Helsinki · Tokyo", "استانبول، هلسینکی، توکیو"), tr("world weather", "هوای شهرها رو بگو")),
+        )
+        for kind, title, detail, command in actions:
+            tile = CommandTile(kind, title, detail, lambda checked=False, cmd=command: self.submit(reviewed=self.planner.plan(cmd)))
+            tray.addWidget(tile, 1)
+        page.addWidget(self.quick_tools)
         self.more_tools = button(tr("More actions", "ابزارهای بیشتر"), lambda: None)
         self.more_tools.setCheckable(True)
-        page.addLayout(row(self.more_tools, None))
+        self.home_ai = button(tr("Local chat", "گفت‌وگوی محلی"), self.open_home_ai, "quiet")
+        page.addLayout(row(self.more_tools, None, self.home_ai))
         self.home_tools = QWidget()
         tools = QVBoxLayout(self.home_tools)
         tools.setContentsMargins(0, 2, 0, 2)
         page.addWidget(self.home_tools)
         self.home_tools.hide()
         self.more_tools.toggled.connect(self.home_tools.setVisible)
-        tools.addLayout(row(button(tr("My briefing", "گزارش من"),
-                                   lambda: self.submit(reviewed=self.planner.plan(tr("my briefing", "گزارش من")))),
-                            button(tr("City cameras", "دوربین شهرها"),
-                                   lambda: self.submit(reviewed=self.planner.plan(tr("live cameras", "پخش زنده شهرها")))), None))
         self.samples = QWidget()
         sample_box = QVBoxLayout(self.samples)
         sample_box.setContentsMargins(0, 0, 0, 0)
@@ -252,6 +281,39 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.online_btn.setEnabled(not self.demo)
         tools.addLayout(row(button(tr("Floating ring", "حلقهٔ شناور"), self.show_mini), self.hide_button, self.vision_btn, self.online_btn, None,
                            button(tr("Add shortcut  +", "افزودن میانبر  +"), lambda: self.go(1))))
+        page.addStretch()
+        def switch_view(index):
+            self.quick_tools.setVisible(index == 0)
+            page.setStretch(page.indexOf(self.cards), 1 if index == 1 else 0)
+            page.setStretch(page.count() - 1, 0 if index == 1 else 1)
+        self.cards.currentChanged.connect(switch_view)
+        switch_view(0)
+
+    def home_voice_choice(self, feature):
+        if feature == "speech" and self.audio_ready:
+            self.choose_speech("voice" if self.speech_mode.currentData() == "off" else "off")
+        elif feature == "wake" and self.v_wake.isEnabled():
+            self.v_wake.click()
+        elif feature == "auto" and self.audio_ready and self.v_auto.isEnabled():
+            self.v_auto.click()
+        else:
+            self.open_setting(6, 0)
+            self.v_note.setText(self.sound_info.text())
+        self.sync_home_voice()
+
+    def open_home_ai(self):
+        self.go(7)
+        if self.chat_enabled and self.ai.offline and not self.ai.operation:
+            self.refresh_ai()
+
+    def sync_home_voice(self, *_):
+        wake, automatic = self.v_wake.isChecked(), self.v_auto.isChecked()
+        speech = self.speech_mode.currentData() != "off"
+        for control, name, active in ((self.wake_switch, tr("Wake word", "بیدارباش"), wake),
+                                      (self.auto_switch, tr("Auto-run", "اجرای خودکار"), automatic),
+                                      (self.speech_switch, tr("Spoken replies", "پاسخ صوتی"), speech)):
+            control.setChecked(active)
+            control.setText(name + " · " + (tr("On", "روشن") if active else tr("Off", "خاموش")))
 
     def workspace_ready(self):
         if self.asleep or self.demo or self.online_dialog is not None or self.vision_dialog is not None:
@@ -823,7 +885,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.pages.setCurrentIndex(index)
         if index == 2:
             self.settings_tabs.setCurrentIndex(self.settings_home)
-        self.nav.button(index).setChecked(True)
+        self.nav.button(2 if index in (4, 6, 7) else index).setChecked(True)
+        self.state_badge.setVisible(index != 0)
         self.compact_nav.setCurrentIndex(self.compact_nav.findData(index))
         if index == 8:
             self.refresh_dashboard()
