@@ -554,6 +554,20 @@ class Background(unittest.TestCase):
         reopened.present()
         self.assertFalse(reopened.v_wake.isChecked() or reopened.v_auto.isChecked())
 
+    def test_stopping_a_turn_keeps_listening_and_speech_preferences(self):
+        w = self.w
+        w.choose_speech("voice")
+        w.v_auto.setChecked(True)
+        w.v_wake.setChecked(True)
+        w.persist_voice()
+        w.start_listen(True)
+        w.stop_voice_turn()
+        self.assertIsNone(w.audio)
+        self.assertTrue(w.later_wake.isActive())
+        w.close()
+        saved = self.db.settings()
+        self.assertEqual((saved["voice_wake"], saved["voice_auto"], saved["speech_mode"]), ("yes", "yes", "voice"))
+
 
 class SpeechPolicy(unittest.TestCase):
     def setUp(self):

@@ -670,7 +670,7 @@ class Voice(HandsFree):
         self.review_button.hide()
         self.review_action.changed.connect(self.sync_review_button)
         self.wave = Wave()
-        self.mute = button(tr("Mute / stop", "قطع صدا"), self.mute_audio, "danger")
+        self.mute = button(tr("Stop this turn", "توقف همین فرمان"), self.stop_voice_turn, "danger")
         self.mute.hide()
         self.speech_mode = combo([("voice", tr("Voice input only", "پاسخ به گفتار")),
                                   ("all", tr("Read all replies", "همهٔ پاسخ‌ها")),
@@ -697,7 +697,7 @@ class Voice(HandsFree):
         self.entry.textEdited.connect(self.corrected_draft)
         QApplication.instance().installEventFilter(self)
         if self.tray:
-            self.tray.contextMenu().addAction(tr("Mute / stop voice", "قطع میکروفن و گفتار"), self.mute_audio)
+            self.tray.contextMenu().addAction(tr("Turn off wake, automatic actions and speech", "خاموش کردن بیدارباش، اجرای خودکار و گفتار"), self.mute_audio)
 
     def number(self, name, default):
         try:
@@ -827,7 +827,7 @@ class Voice(HandsFree):
         self.rec.setEnabled(not self.audio or cancelling or phase in ("armed", "listening") or self.op == "speak")
         self.refresh_playback()
         self.mic_test.setEnabled(self.audio_ready and (not self.audio or phase == "armed"))
-        self.mute.setVisible(bool(self.audio or self.v_wake.isChecked() or self.v_replies.isChecked()))
+        self.mute.setVisible(bool(self.audio and phase not in ("armed", "idle")))
         if phase not in ("listening", "testing"):
             self.wave.push(None)
         if phase in ("error", "weak", "unclear", "silent", "silence", "clipped", "incomplete") and hasattr(self, "state_timer"):
@@ -1192,8 +1192,10 @@ class Voice(HandsFree):
             if op == "wake" and self.wake_failures == 0:
                 self.wake_failures += 1
                 self.maybe_resume()
-            else:
+            elif op == "wake":
                 self.v_wake.setChecked(False)
+            else:
+                self.maybe_resume()
             return
         if op == "wake" and data.get("signal") == "incomplete":
             self.wake_failures += 1
@@ -1278,6 +1280,14 @@ class Voice(HandsFree):
         self.parked = None
         self.op = ""
 
+    def stop_voice_turn(self):
+        if self.background_chat is not None:
+            self.cancel_chat()
+        self.clear_caption()
+        self.abort_job()
+        self.set_phase("idle")
+        self.maybe_resume()
+
     def mute_audio(self):
         self.cancel_media()
         self.clear_caption()
@@ -1302,7 +1312,7 @@ class Voice(HandsFree):
         retry = self.op == "wake" and self.wake_failures == 0
         if retry:
             self.wake_failures += 1
-        else:
+        elif self.op == "wake":
             self.v_wake.setChecked(False)
         self.abort_job()
         self.set_phase("error", tr("Timed out. ", "مهلت تمام شد. ") + sound_hint(self.audio_step))
