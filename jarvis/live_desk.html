@@ -104,19 +104,19 @@ function displayCamera(city) {
   main.append(card);
   buttons.get(city).setAttribute('aria-pressed', 'true');
   const timer = setTimeout(() => {
-    status.textContent = say('Still waiting for the player. You can also open the source.', 'هنوز پاسخی از پخش‌کننده نرسیده. سایت منبع هم در دسترس است.');
+    status.textContent = say('Playback has not started. Press play or open the source below.', 'پخش هنوز شروع نشده. دکمهٔ پخش را بزن یا از لینک پایین سایت منبع را باز کن.');
   }, 15000);
   loadPlayerApi().then(YT => {
     if (!card.isConnected) return;
     const player = new YT.Player(frame, {events: {
       onReady: event => {
-        clearTimeout(timer);
         status.textContent = say('Player ready', 'پخش‌کننده آماده است');
         event.target.mute();
         event.target.playVideo();
       },
-      onAutoplayBlocked: () => { status.textContent = say('Press play to start', 'برای شروع، پخش را بزن'); },
+      onAutoplayBlocked: () => { clearTimeout(timer); status.textContent = say('Press play to start', 'برای شروع، پخش را بزن'); },
       onStateChange: event => {
+        if ([YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.ENDED].includes(event.data)) clearTimeout(timer);
         if (event.data === YT.PlayerState.PLAYING) status.textContent = say('Playing', 'در حال پخش');
         if (event.data === YT.PlayerState.PAUSED) status.textContent = say('Paused', 'مکث شد');
         if (event.data === YT.PlayerState.ENDED) status.textContent = say('Broadcast ended', 'پخش تمام شد');

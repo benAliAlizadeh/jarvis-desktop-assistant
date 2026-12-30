@@ -77,7 +77,7 @@
     "jarvis/desktop.py": "6d7224f2214d22199b955ece95a6b113bb21dfcccd6a79b0bd8b9265d60851bf",
     "jarvis/intents.py": "e26256a8e97e357174a2e7ef3243a6004be66c05f391a83d7d87e4d58a759616",
     "jarvis/language.py": "ae679fd8e2b4d6d4ee0864941ce26e899e03eac08dc4cfec5af7300b81ead3f4",
-    "jarvis/live_desk.html": "a6c7df378c25d377b6796d599def74a941b6d09ffc32ff142a00b6731c9fa10d",
+    "jarvis/live_desk.html": "188c26a32fcaf47d9726ba1cbd146dc6f14380a9a704bd11d66529afecb20d97",
     "jarvis/live_desk.py": "f7cd98aa91e480f2acb18823f01864f9964d820b4144da34f5e82a912cbd7e29",
     "jarvis/local_service.py": "87a668ccee388327c5b5bf030f3716d90476835bd1c27a6fca93a8883afb415d",
     "jarvis/media_commands.py": "50392a3158945a5eb56bc69de6071a86eacdd2822f3755fad790ee3221baee6e",
