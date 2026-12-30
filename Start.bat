@@ -34,10 +34,14 @@ copy /y "requirements.txt" ".venv\installed" >nul
 ".venv\Scripts\python.exe" -c "from jarvis.ui import Window"
 if errorlevel 1 goto fail
 if /i "%~1"=="--debug" goto debug
+if /i "%~1"=="--background" goto background
+start "" ".venv\Scripts\pythonw.exe" "main.py" --open
+exit /b 0
+:background
 start "" ".venv\Scripts\pythonw.exe" "main.py"
 exit /b 0
 :debug
-".venv\Scripts\python.exe" -X utf8 -X faulthandler "main.py"
+".venv\Scripts\python.exe" -X utf8 -X faulthandler "main.py" --open
 exit /b %errorlevel%
 :fail
 echo Setup failed. Use 64-bit Python 3.12 from python.org and check your connection.

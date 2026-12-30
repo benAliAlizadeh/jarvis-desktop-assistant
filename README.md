@@ -21,7 +21,7 @@ The text parser runs offline without an account, subscription or AI model. Searc
 3. Open **Start.bat**. The first run downloads pinned packages into a private environment. Select English (the default) or فارسی. To switch later, choose **Settings → General → Language**, save, then quit and reopen the app.
 4. Wait for indexing, enter a command and press Enter. If an app is missing, use **Shortcuts** to add a trusted executable or folder.
 
-From the project directory in PowerShell, run `.\Start.bat`. It starts a separate window and returns to the prompt. If no window appears, check the tray and exit any existing copy. Run `.\Start.bat --debug` to see startup errors in the terminal. Review any output for private paths before sharing it.
+From the project directory in PowerShell, run `.\Start.bat`. The window opens and the terminal is ready for another command. Launch it again to bring the existing session forward. Use `.\Start.bat --background` for the startup view saved in settings, or `.\Start.bat --debug` to show diagnostic output.
 
 In **Settings**, enter your preferred name and leave **Address me as** empty to use it. Both fields are optional and stay in the local profile. Ask “What is my name?” to check it. The voice label identifies the speech language.
 

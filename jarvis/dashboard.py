@@ -287,8 +287,11 @@ class Dashboard:
         else:
             self.mini.hide()
 
-    def present(self):
-        mode = "assistant" if self.demo else self.memory.settings()["start_view"]
+    def present(self, *, open_window=False):
+        mode = "assistant" if self.demo or open_window else self.memory.settings()["start_view"]
+        self.restore_voice()
+        if mode == "on-wake" and not self.v_wake.isChecked():
+            mode = "assistant"
         if mode == "ring":
             self.show_mini()
         elif mode == "on-wake":
@@ -298,4 +301,3 @@ class Dashboard:
         else:
             self.go(8 if mode == "dashboard" else 0)
             self.show()
-        self.restore_voice()
