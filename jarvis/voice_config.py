@@ -11,11 +11,14 @@ PYTHON = worker_env("voice") / "Scripts" / "python.exe"
 MODELS = data_dir() / "voice-models"
 PAUSE_TIMES = (640, 960, 1280)
 RECOGNIZERS = ("small", "large-v3-turbo", "medium", "base", "tinyasr")
+LISTENING_MODES = (*RECOGNIZERS, "adaptive")
 PIPER = {"fa": "fa_IR-amir-medium", "en": "en_US-lessac-medium"}
 
 
 def installed(group, folder=None):
     folder = folder or MODELS
+    if group == "adaptive":
+        return installed("tinyasr", folder) and installed("large-v3-turbo", folder)
     files = [(folder / name, entry["bytes"]) for name, entry in ASSETS.items() if entry["group"] == group]
     try:
         return bool(files) and all(p.is_file() and p.stat().st_size == size for p, size in files)

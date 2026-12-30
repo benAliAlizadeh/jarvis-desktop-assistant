@@ -605,8 +605,8 @@ class Voice(HandsFree):
         self.v_mic = device_box()
         self.v_lang = combo([("fa-en", tr("Persian and English", "فارسی و انگلیسی")), ("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
         option(self.v_lang, self.voice_prefs.get("voice_lang", "fa-en"))
-        self.v_model = combo([(model, "Telegram TinyASR • فارسی / English" if model == "tinyasr" else
-                               "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
+        names = {"tinyasr": "Telegram TinyASR", "adaptive": "TinyASR + Whisper Turbo"}
+        self.v_model = combo([(model, names.get(model, "Whisper " + model.title() + " • INT8")) for model in config.LISTENING_MODES])
         option(self.v_model, self.voice_prefs.get("voice_model", "small"))
         self.v_pause = combo([(str(ms), tr(f"{ms / 1000:g} seconds", f"{ms / 1000:g} ثانیه")) for ms in config.PAUSE_TIMES])
         option(self.v_pause, self.voice_prefs.get("voice_pause", "960"))
@@ -625,7 +625,8 @@ class Voice(HandsFree):
         inp.addLayout(form)
         preset_row = row()
         self.model_presets = {}
-        for model, title in (("tinyasr", tr("Fast · TinyASR", "سریع · TinyASR")),
+        for model, title in (("adaptive", tr("Fast with verification", "سریع با بازشنوی")),
+                             ("tinyasr", tr("Fast · TinyASR", "سریع · TinyASR")),
                              ("large-v3-turbo", tr("Accurate · Whisper Turbo", "دقیق · Whisper Turbo"))):
             preset = button(title, lambda code=model: self.choose_model_preset(code), "voiceSwitch")
             preset.setCheckable(True)
@@ -745,7 +746,7 @@ class Voice(HandsFree):
     def voice_info(self):
         self.audio_ready = config.PYTHON.is_file() and not self.demo
         wake_label = "Jarvis / Hey Jarvis" if config.installed("jarvis") else "Hey Jarvis"
-        recognizers = [code for code in config.RECOGNIZERS if config.installed(code)]
+        recognizers = [code for code in config.LISTENING_MODES if config.installed(code)]
         parts = {model: model.title() for model in recognizers}
         parts.update((code, name) for code, name in (("wake", wake_label), ("fa", "Piper FA"), ("en", "Piper EN"))
                      if config.installed(code))

@@ -352,10 +352,41 @@ def matches_subject(dest, subject):
             dest[0] == "soundcloud" and subject == "SoundCloud")
 
 
+def adaptive_command(audio, language, folder, strict, timing, audit):
+    from .tinyasr import recognize as fast
+    from .voice_config import protected_speech
+    readings = audit if audit is not None else {}
+    times = timing if timing is not None else {}
+    text = fast(audio, language, folder, strict, times, readings)
+    if text or not strict or not readings.get("review_command") or len(audio) > 6 * RATE:
+        return text
+    candidate = readings["raw"]
+    target = command_target(candidate)
+    first = readings.get("first_pass", "")
+    if not target or protected_speech(first) or command_target(first) not in (None, target):
+        return ""
+    started = perf_counter()
+    try:
+        # Run the accurate bilingual path independently of the first model's language guess.
+        verified = recognize(audio, language, folder, "large-v3-turbo", strict=True)
+    except (OSError, RuntimeError, ValueError):
+        return ""
+    finally:
+        extra = round((perf_counter() - started) * 1000)
+        times["verify_ms"] = extra
+        times["decode_ms"] = times.get("decode_ms", 0) + extra
+    if command_target(verified) == target:
+        readings.pop("review_command", None)
+        return candidate
+    return ""
+
+
 def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False, timing=None, audit=None):
     import numpy as np
     if language not in ("en", "fa", "auto", "fa-en"):
         raise ValueError("Unknown recognition language")
+    if model_name == "adaptive":
+        return adaptive_command(audio, language, folder, strict, timing, audit)
     if model_name not in RECOGNIZERS:
         raise ValueError("Unsupported model")
     if model_name == "tinyasr":

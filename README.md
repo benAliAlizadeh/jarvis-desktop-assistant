@@ -78,6 +78,8 @@ Try “I want to code” or “It's too loud”. Jarvis shows the proposed actio
 
 ### Compare local models
 
+Under **Command desk → Microphone & model**, choose **Fast with verification** when both TinyASR and Whisper Turbo are installed. Clear commands use TinyASR. If the language is uncertain on a short recognized command, Whisper checks the same recording locally. Matching actions continue through the usual command permissions. Input, language and model selections save immediately.
+
 In **Local AI**, select **Ollama → Compare on CPU**. Run a single installed model or choose two different models. The test uses two fixed Persian questions. Inspect the answers, first visible text time, total time, generation speed and memory reported by Ollama. The active chat model stays selected.
 
 For **LM Studio**, disable LM Link for on-device processing, start the local server on port 1234 and select a downloaded model under **Local AI**. Each provider remembers its model. Switching clears the conversation. See [local services and CPU tests](docs/OLLAMA.md#compare-on-cpu).
