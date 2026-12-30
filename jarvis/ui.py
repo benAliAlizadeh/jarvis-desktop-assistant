@@ -877,7 +877,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.entry.setText(text)
         self.entry.setFocus()
 
-    def say(self, text, error=False):
+    def display_answer(self, text, error=False):
         self.dismiss_proposal()
         self.cards.setCurrentIndex(0)
         self.update_controls()
@@ -886,6 +886,9 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.answer.style().polish(self.answer)
         self.answer.setText(text[:105] + ("…" if len(text) > 105 else ""))
         self.answer.setToolTip("<p>" + escape(text) + "</p>" if len(text) > 105 else "")
+
+    def say(self, text, error=False):
+        self.display_answer(text, error)
         if error:
             self.flash("error")
         else:

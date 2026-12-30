@@ -164,6 +164,8 @@ class MediaControl:
             title = str(data.get("title", ""))[:180]
             default_error = "proxy-unsupported" if action.kind == "proxy" else "error"
             message = (title or action.label) if ok else tr(*ERRORS.get(code, ERRORS[default_error]))
+            if ok and title and action.kind == "media" and not action.target.endswith(":title"):
+                message = action.label + " • " + title
             self.media_result(message, ok, spoken)
 
         job.finished.connect(finish)

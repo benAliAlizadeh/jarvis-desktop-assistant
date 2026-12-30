@@ -125,6 +125,8 @@ class HandsFree:
         self.show_heard = QCheckBox(tr("Briefly show what Jarvis heard", "متنی را که جارویس شنیده چند ثانیه نشان بده"))
         self.show_heard.setChecked(prefs.get("voice_captions") == "yes")
         self.heard_label = QLabel(self.mini, Qt.ToolTip | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.heard_label.setObjectName("ringCard")
+        self.heard_label.setLayoutDirection(self.layoutDirection())
         self.heard_label.setAttribute(Qt.WA_ShowWithoutActivating)
         self.heard_label.setTextFormat(Qt.PlainText)
         self.heard_label.setWordWrap(True)
@@ -489,7 +491,7 @@ class HandsFree:
                     self.diagnostic.setPlaceholderText(tr(
                         f"Last launch (ms) • trailing silence {timing['tail_ms']} • endpoint to launch {delay} • model load {timing['load_ms']} • decode {timing['decode_ms']}",
                         f"آخرین اجرا (میلی‌ثانیه) • سکوت انتهایی {timing['tail_ms']} • از تشخیص سکوت تا اجرا {delay} • بارگیری مدل {timing['load_ms']} • تبدیل {timing['decode_ms']}"))
-                result, _ = self.open_action(action, browser)
+                result, focused = self.open_action(action, browser)
                 if result.kind == "offer_web":
                     self.set_phase("error")
                     self.ring_message(tr("Could not open ", "باز نشد • ") + action.label)
@@ -500,10 +502,12 @@ class HandsFree:
                 return
             if result.kind != "search":
                 self.planner.last = result
-            message = tr("Opened ", "باز شد • ") + result.label
+            prefix = tr("Window found", "پنجره پیدا شد") if focused else tr("Launch requested", "درخواست باز کردن ارسال شد")
+            message = prefix + " • " + result.label
         self.flash("running")
-        if action.kind in ("info", "status"):
-            self.ring_message(message)
+        self.ring_message(message)
+        if self.isVisible():
+            self.display_answer(message)
         self.voice_reply(message, from_voice=True)
 
     def diagnostic_result(self, data):

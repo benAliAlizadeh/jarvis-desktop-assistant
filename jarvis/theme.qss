@@ -32,6 +32,7 @@ QMenu { background: #14283a; border: 1px solid #35536f; padding: 5px; }
 QMenu::item { padding: 7px 17px; }
 QMenu::item:selected { background: #284461; }
 QToolTip { background: #163043; color: #fff; border: 1px solid #449daa; }
+QLabel#ringCard { background: #101f30; color: #edf6ff; border: 1px solid #449daa; border-radius: 9px; padding: 3px 6px; }
 QCheckBox { spacing: 8px; }
 QTabWidget::pane { border: 1px solid #25405a; border-radius: 12px; background: #101f33; }
 QTabBar::tab { margin: 0px 4px 8px 0px; padding: 8px 15px; background: #132941; border-radius: 8px; color: #a7bdd5; }
