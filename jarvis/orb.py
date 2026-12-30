@@ -15,7 +15,7 @@ STATES = {
     "speaking": ("Speaking", "در حال صحبت", "#74baff"),
     "running": ("Running", "در حال اجرا", "#ffca73"),
     "error": ("Error", "خطا", "#ff847a"),
-    "review": ("Check the ring or tray menu", "منوی حلقه یا کنار ساعت را بررسی کن", "#ff9fca"),
+    "review": ("Command needs review", "فرمان منتظر بررسی است", "#ff9fca"),
     "offline": ("Model offline", "مدل در دسترس نیست", "#a1b7cf"),
     "sleep": ("Asleep", "خواب", "#9da4d2"),
 }

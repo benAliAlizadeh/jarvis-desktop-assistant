@@ -348,14 +348,21 @@ class Background(unittest.TestCase):
 
     def test_secondary_speech_requires_review_even_when_auto_is_on(self):
         w = self.w
+        self.enterContext(patch("jarvis.windows.registered_chrome_apps", return_value={("Default", "a" * 32)}))
         w.show_mini()
         w.start_listen(True)
         self.event("result", text="YouTube باز کن.", review_only=True)
         self.event("parked")
         self.dispatch.assert_not_called()
         self.assertEqual(w.pending_review[1].route, "confirm")
-        w.accept_voice_review()
+        self.assertFalse(w.review_button.isHidden())
+        self.assertIn("YouTube", w.review_button.text())
+        self.assertNotIn("Default", w.review_button.text())
+        self.assertNotIn("Enter", w.voice_status.text())
+        w.review_button.click()
         self.dispatch.assert_called_once()
+        self.assertEqual(self.dispatch.call_args.args[0].kind, "chrome_app")
+        self.assertTrue(w.review_button.isHidden())
 
     def test_installed_chrome_service_then_official_site(self):
         from jarvis import windows

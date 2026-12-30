@@ -428,12 +428,18 @@ class HandsFree:
             self.run_spoken(decision, context["browser"], timing)
         elif decision.route in ("allowed", "confirm", "review"):
             self.pending_review = (context, decision)
-            title = tr("Review in Jarvis", "بازبینی در جارویس") if decision.route == "review" else tr("Allow once", "یک بار اجازه بده")
-            destination = decision.action.label if decision.action.kind in ("search", "media", "proxy") else decision.action.target or decision.action.label
-            self.review_action.setText(title + " • " + destination[:100])
+            action = decision.action
+            if decision.route == "review":
+                title = tr("Review in Jarvis", "بررسی در جارویس")
+            elif action.kind in ("web", "chrome_app", "link", "exe", "store", "folder"):
+                title = tr("Open", "باز کردن")
+            else:
+                title = tr("Allow once", "تأیید فرمان")
+            self.review_action.setText(title + " " + action.label[:60])
+            self.review_action.setToolTip(action.fallback if action.kind == "chrome_app" else action.target or action.label)
             self.review_action.setVisible(True)
             self.review_clock.start()
-            self.set_phase("review", self.review_action.text())
+            self.set_phase("review")
             self.ring_message(tr("Right-click the ring or tray icon • ", "روی حلقه یا آیکن کنار ساعت راست‌کلیک کن • ") +
                               self.review_action.text())
         else:
@@ -640,6 +646,9 @@ class Voice(HandsFree):
                            self.v_note, None))
         self.voice_status = label("", "tiny")
         self.voice_status.setWordWrap(True)
+        self.review_button = button("", self.review_action.trigger, "primary")
+        self.review_button.hide()
+        self.review_action.changed.connect(self.sync_review_button)
         self.wave = Wave()
         self.mute = button(tr("Mute / stop", "قطع صدا"), self.mute_audio, "danger")
         self.mute.hide()
@@ -652,7 +661,7 @@ class Voice(HandsFree):
         self.replay.setEnabled(False)
         audio.addRow(tr("Read replies", "پخش پاسخ‌ها"), self.speech_mode)
         out.addWidget(self.replay)
-        status_row = row(self.wave, self.voice_status, self.mute)
+        status_row = row(self.wave, self.voice_status, self.review_button, self.mute)
         status_row.setStretch(1, 1)
         layout.addLayout(status_row)
         self.v_engine.currentIndexChanged.connect(self.engine_changed)
@@ -745,6 +754,11 @@ class Voice(HandsFree):
         self.voice_status.setText(self.startup_text + tr(f"   •   Timeout in {seconds} s",
                                                          f"   •   مهلت اتصال {seconds} ثانیه"))
 
+    def sync_review_button(self):
+        self.review_button.setText(self.review_action.text())
+        self.review_button.setToolTip(self.review_action.toolTip())
+        self.review_button.setVisible(self.review_action.isVisible())
+
     def set_phase(self, phase, details=""):
         self.phase = phase
         captions = {
@@ -767,7 +781,8 @@ class Voice(HandsFree):
             "decoding": tr("Mic off   •   Transcribing locally…", "میکروفن خاموش   •   تبدیل گفتار به متن روی دستگاه…"),
             "synthesis": tr("Mic off   •   Preparing speech…", "میکروفن خاموش   •   آماده‌سازی پاسخ صوتی…"),
             "speaking": tr("Mic off   •   Speaking…", "میکروفن خاموش   •   در حال صحبت…"),
-            "review": tr("Mic off   •   Review, then press Enter or clear the command.", "میکروفن خاموش   •   متن را بررسی کن، Enter بزن یا پاک کن."),
+            "review": (tr("Waiting for your confirmation", "منتظر تأیید فرمان") if self.pending_review else
+                       tr("Mic off   •   Review, then press Enter or clear the command.", "میکروفن خاموش   •   متن را بررسی کن، Enter بزن یا پاک کن.")),
             "silence": tr("No speech detected. Check input and try again.", "گفتاری تشخیص داده نشد. ورودی را بررسی کن."),
             "error": tr("Voice unavailable", "خطای صدا"),
         }
