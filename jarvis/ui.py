@@ -825,6 +825,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             self.settings_tabs.setCurrentIndex(section)
         elif page == 6:
             self.voice_section.setCurrentIndex(section)
+            if section == 0:
+                self.load_input_devices()
 
     def settings_selected(self, index):
         self.settings_heading.setText(self.settings_tabs.tabText(index))

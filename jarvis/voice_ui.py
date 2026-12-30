@@ -575,10 +575,12 @@ class Voice(HandsFree):
         self.startup_clock.timeout.connect(self.show_time_left)
         self.voice_prefs = self.memory.settings()
         self.v_devices = {"inputs": [], "outputs": [], "voices": [], "sapi_outputs": []}
+        self.devices_loaded = False
         page = self.page()
         head = label(tr("Local voice", "گفتار محلی"), "hello")
         self.refresh_sound = button(tr("Refresh devices", "بررسی دستگاه‌ها"), self.read_devices)
-        page.addLayout(row(head, None, self.refresh_sound))
+        page.addLayout(row(head, None, self.refresh_sound,
+                           button(tr("All settings", "همهٔ تنظیمات"), lambda: self.go(2), "quiet")))
         self.sound_info = label("", "tiny")
         self.sound_info.setWordWrap(True)
 
@@ -620,10 +622,36 @@ class Voice(HandsFree):
         inputs.setStretch(0, 1)
         form.addRow(tr("Input", "ورودی"), inputs)
         form.addRow(tr("Recognition", "تشخیص گفتار"), self.v_lang)
-        form.addRow(tr("Speech recognition model", "مدل تشخیص گفتار"), self.v_model)
-        form.addRow(tr("Pause at end of request", "مکث برای پایان فرمان"), self.v_pause)
-
         inp.addLayout(form)
+        preset_row = row()
+        self.model_presets = {}
+        for model, title in (("tinyasr", tr("Fast · TinyASR", "سریع · TinyASR")),
+                             ("large-v3-turbo", tr("Accurate · Whisper Turbo", "دقیق · Whisper Turbo"))):
+            preset = button(title, lambda code=model: self.choose_model_preset(code), "voiceSwitch")
+            preset.setCheckable(True)
+            preset.setEnabled(not self.demo and config.installed(model))
+            self.model_presets[model] = preset
+            preset_row.addWidget(preset)
+        preset_row.addStretch()
+        inp.addWidget(label(tr("Listening model", "مدل شنیدن"), "tileTitle"))
+        inp.addLayout(preset_row)
+        self.current_model = label("", "tiny")
+        inp.addWidget(self.current_model)
+        advanced_input = QCheckBox(tr("Other models and end-of-command pause", "مدل‌های دیگر و مکث پایان فرمان"))
+        advanced_box = QWidget()
+        extras = QFormLayout(advanced_box)
+        extras.setContentsMargins(0, 0, 0, 0)
+        extras.addRow(tr("Model", "مدل"), self.v_model)
+        extras.addRow(tr("End pause", "مکث پایان فرمان"), self.v_pause)
+        advanced_box.hide()
+        advanced_input.toggled.connect(advanced_box.setVisible)
+        inp.addWidget(advanced_input)
+        inp.addWidget(advanced_box)
+        self.v_model.currentIndexChanged.connect(self.sync_model_presets)
+        for control, key_name in ((self.v_mic, "voice_mic"), (self.v_lang, "voice_lang"),
+                                  (self.v_model, "voice_model"), (self.v_pause, "voice_pause")):
+            control.activated.connect(lambda _, box=control, key=key_name: self.save_input_choice(key, box.currentData()))
+        self.sync_model_presets()
         self.v_wake = QCheckBox(tr("Listen for “Jarvis” or “Hey Jarvis”", "با «جارویس» یا «هی جارویس» بیدار شو"))
         self.v_auto = QCheckBox(tr("Run recognized everyday commands automatically", "اجرای خودکار فرمان‌های روزمره"))
         inp.addStretch()
@@ -665,8 +693,10 @@ class Voice(HandsFree):
         self.voice_review = VoiceReview(self, tab(tr("Recognition problems", "خطاهای شنیدن")))
         self.v_note = label("", "tiny")
         self.v_note.setWordWrap(True)
-        page.addLayout(row(button(tr("Save preferences", "ذخیره تنظیمات"), self.save_voice, "primary"),
-                           self.v_note, None))
+        save = button(tr("Save preferences", "ذخیره تنظیمات"), self.save_voice, "primary")
+        save.hide()
+        self.voice_section.currentIndexChanged.connect(lambda index: save.setVisible(index in (1, 4, 5)))
+        page.addLayout(row(save, self.v_note, None))
         self.voice_status = label("", "tiny")
         self.voice_status.setWordWrap(True)
         self.review_button = button("", self.review_action.trigger, "primary")
@@ -846,6 +876,29 @@ class Voice(HandsFree):
         if self.audio:
             self.abort_job()
         self.launch_audio({"op": "devices"})
+
+    def load_input_devices(self):
+        if (self.native and self.audio_ready and not self.devices_loaded and not self.question
+                and (not self.audio or self.phase == "armed")):
+            self.read_devices()
+
+    def choose_model_preset(self, model):
+        option(self.v_model, model)
+        self.save_input_choice("voice_model", model)
+        self.sync_model_presets()
+
+    def sync_model_presets(self, *_):
+        model = self.v_model.currentData()
+        for code, preset in self.model_presets.items():
+            preset.setChecked(code == model)
+        self.current_model.setText(tr("Selected", "مدل انتخابی") + " · " + self.v_model.currentText())
+
+    def save_input_choice(self, key, value):
+        if not self.demo:
+            self.memory.save(**{key: value})
+            self.voice_prefs[key] = value
+            self.v_note.setText(tr("Saved on this device.", "روی همین دستگاه ذخیره شد."))
+            self.invalidate_voice()
 
     def test_mic(self):
         if self.question:
@@ -1212,6 +1265,7 @@ class Voice(HandsFree):
         elif op == "wake":
             self.wake_failures = 0
         if kind == "devices":
+            self.devices_loaded = True
             self.v_devices = data
             self.populate()
             self.v_note.setText(tr("Devices refreshed.", "دستگاه‌ها بررسی شدند."))
@@ -1232,6 +1286,9 @@ class Voice(HandsFree):
             if op == "wake" and self.valid_wake(context):
                 self.caption_transcript(data.get("raw", ""))
             signal = data.get("signal")
+            if op == "probe":
+                self.v_note.setText(tr("Microphone received sound.", "میکروفن صدا دریافت کرد.") if signal == "ok" else
+                                    tr("Check your input device and its level.", "دستگاه ورودی و میزان صدای آن را بررسی کن."))
             if op in ("verify", "enroll"):
                 self.pattern_status.setText(tr("Repeat one clear word, about 0.2–1.6 seconds.", "واژه را واضح در حدود ۰٫۲ تا ۱٫۶ ثانیه تکرار کن."))
             if op == "wake" and signal in ("silent", "short"):

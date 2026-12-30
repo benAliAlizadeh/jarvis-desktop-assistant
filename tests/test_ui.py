@@ -78,6 +78,17 @@ class Desktop(unittest.TestCase):
             self.assertEqual(report.call_args.args[0].target, "brief")
         self.assertEqual(w.entry.text(), "unsent draft")
 
+    def test_microphone_page_saves_model_and_language_as_selected(self):
+        w = self.w
+        w.open_setting(6, 0)
+        w.model_presets["large-v3-turbo"].setEnabled(True)
+        w.model_presets["large-v3-turbo"].click()
+        w.v_lang.setCurrentIndex(w.v_lang.findData("fa-en"))
+        w.v_lang.activated.emit(w.v_lang.currentIndex())
+        self.assertEqual(self.db.settings()["voice_model"], "large-v3-turbo")
+        self.assertEqual(self.db.settings()["voice_lang"], "fa-en")
+        self.assertTrue(w.model_presets["large-v3-turbo"].isChecked())
+
     def test_idle_and_mini(self):
         self.assertFalse(self.w.orb.timer.isActive())
         self.w.show_mini()
