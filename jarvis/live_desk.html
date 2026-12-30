@@ -19,7 +19,7 @@ h1 { font-size: clamp(24px,3vw,40px); margin: 0 0 16px; font-weight: 600; }
 nav, .source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 nav button { display: grid; min-width: 82px; gap: 1px; }
 nav time { font-size: .77rem; font-variant-numeric: tabular-nums; color: #b4cfcf; }
-#full { margin-block-start: 12px; background: transparent; font-size: .86rem; }
+#full, #movement { margin-block-start: 12px; background: transparent; font-size: .86rem; }
 button, a { font: inherit; }
 button { cursor: pointer; padding: 5px 16px; border: 1px solid #455a70; border-radius: 7px; background: #152535; color: inherit; }
 button:hover, button[aria-pressed=true] { background: #214249; border-color: #70cdc3; }
@@ -36,7 +36,7 @@ a { color: #80ded4; }
 .playerState { margin: 0; padding: 3px 14px; font-size: .86rem; color: #b2c3d2; }
 </style>
 <header>
-  <div><h1></h1><p id="mapHint"></p><nav></nav><button id="full" hidden></button></div>
+  <div><h1></h1><p id="mapHint"></p><nav></nav><button id="full" hidden></button> <button id="movement" hidden></button></div>
   <canvas id="map" role="img" aria-describedby="mapHint"></canvas>
 </header>
 <p id="notice" role="status"></p>
@@ -51,6 +51,8 @@ const seen = new Map();
 const buttons = new Map();
 const players = new Map();
 let places, fa, globe, clockTimer, connected = false;
+let gestureWindow, focusedCity;
+const gestureOrigin = 'http://localhost:' + location.port;
 const say = (en, persian) => fa ? persian : en;
 let api;
 function loadPlayerApi() {
@@ -73,6 +75,7 @@ function removeCamera(city) {
 }
 
 function displayCamera(city) {
+  focusedCity = city;
   globe?.focus(city);
   const previous = document.getElementById(city);
   if (previous) { previous.focus({preventScroll: true}); previous.scrollIntoView({block: 'nearest'}); return; }
@@ -190,8 +193,25 @@ function initialize(data) {
       catch { notice.textContent = say('Full screen is unavailable.', 'نمای تمام‌صفحه در دسترس نیست.'); }
     };
   }
+  const movement = document.querySelector('#movement');
+  movement.hidden = false;
+  movement.textContent = say('Hand movement', 'کنترل با حرکت دست');
+  movement.onclick = () => {
+    if (gestureWindow && !gestureWindow.closed) { gestureWindow.focus(); return; }
+    gestureWindow = window.open(gestureOrigin + location.pathname + 'movement#' + document.documentElement.lang,
+                                '_blank', 'popup,width=480,height=440');
+    if (!gestureWindow) notice.textContent = say('Allow this desk to open its camera controls.', 'برای باز کردن کنترل حرکت، پنجرهٔ بازشو را مجاز کن.');
+  };
   connected = true;
 }
+
+window.addEventListener('message', event => {
+  if (!connected || !gestureWindow || event.source !== gestureWindow || event.origin !== gestureOrigin) return;
+  if (!['next', 'previous'].includes(event.data)) return;
+  const cities = Object.keys(places);
+  const index = cities.indexOf(focusedCity);
+  displayCamera(cities[(index + (event.data === 'next' ? 1 : -1) + cities.length) % cities.length]);
+});
 
 async function update() {
   try {
@@ -204,6 +224,8 @@ async function update() {
     }
     setTimeout(update, 1200);
   } catch {
+    connected = false;
+    gestureWindow?.close();
     clearInterval(clockTimer);
     for (const card of [...main.children]) removeCamera(card.id);
     nav.replaceChildren();
@@ -211,7 +233,7 @@ async function update() {
     notice.textContent = say('The camera desk has closed.', 'میز دوربین‌ها بسته شد.');
   }
 }
-window.addEventListener('pagehide', () => { fetch('leave/' + tab, {keepalive: true}).catch(() => {}); });
+window.addEventListener('pagehide', () => { gestureWindow?.close(); fetch('leave/' + tab, {keepalive: true}).catch(() => {}); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 update();
 </script>

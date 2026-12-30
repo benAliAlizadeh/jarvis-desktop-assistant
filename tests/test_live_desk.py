@@ -76,3 +76,19 @@ class CityCameras(unittest.TestCase):
         self.assertEqual(set(state["requested"]), {"krakow"})
         self.assertEqual(state["places"]["krakow"][3], "https://horncam.mkilinski.dev/")
         self.assertEqual(state["places"]["krakow"][6], "Europe/Warsaw")
+
+    def test_only_the_isolated_movement_window_can_request_video(self):
+        from jarvis.live_desk import LiveDesk
+        desk = LiveDesk("en")
+        self.addCleanup(desk.close)
+        controller = desk.url.replace("127.0.0.1", "localhost")
+        with urlopen(desk.url, timeout=2) as response:
+            self.assertIn("camera=()", response.headers["Permissions-Policy"])
+        with urlopen(controller + "movement", timeout=2) as response:
+            self.assertEqual(response.headers["Permissions-Policy"], "microphone=(), camera=(self)")
+            self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
+            self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+        for url in (desk.url + "movement", controller + "state/test", controller):
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(url, timeout=2)
+            self.assertEqual(denied.exception.code, 404)

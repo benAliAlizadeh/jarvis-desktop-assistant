@@ -112,6 +112,8 @@ Drag the globe to rotate it, then select a pin or use the city buttons. The map 
 
 **“Open world desk”** opens the map with the Kraków marina camera playing through the [HORN Sailing Club player](https://horncam.mkilinski.dev/). The city buttons display local times. Use **Full screen** to present the desk.
 
+To switch cities with a webcam, choose **Hand movement** and **Start camera**. Wave on the right side of the preview for the next city or on the left for the previous city. Pause between gestures. The controller processes the video locally and releases the camera when its window is hidden or closed.
+
 Both command languages work regardless of interface language. The parser accepts supported phrases and a few Finglish patterns.
 
 | English | فارسی | Result |

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hand movement · Jarvis</title>
+<style>
+:root { color-scheme: dark; font: 15px/1.65 "Segoe UI", Tahoma, sans-serif; background: #101b25; color: #e9f4f4; }
+body { max-width: 520px; margin: auto; padding: 16px 20px; } h1 { font-size: 22px; margin: 0; } p { margin: 6px 0 12px; }
+section { position: relative; border-radius: 12px; overflow: hidden; background: #172631; }
+video { width: 100%; height: clamp(130px,42vh,240px); object-fit: fill; display:block; transform:scaleX(-1); }
+.zones { position: absolute; inset:0; display:flex; direction:ltr; justify-content:space-between; align-items:center; padding:0 8%; pointer-events:none; }
+.zones span { color:white; background:#142631b8; border-radius:6px; padding:2px 8px; } footer { display:flex; gap:10px; align-items:center; margin-top:12px; }
+button { font:inherit; cursor:pointer; color:#102820; padding:5px 16px; border:0; border-radius:6px; background:#9be6cc; }
+output { color:#abccce; font-size:.9rem; }
+</style>
+<h1></h1><p id="help"></p>
+<section><video autoplay muted playsinline></video><div class="zones"><span>←</span><span>→</span></div></section>
+<footer><button></button><output role="status"></output></footer>
+<script>
+const fa = location.hash === '#fa';
+const say = (en, persian) => fa ? persian : en;
+document.documentElement.lang = fa ? 'fa' : 'en';
+document.documentElement.dir = fa ? 'rtl' : 'ltr';
+document.title = document.querySelector('h1').textContent = say('Hand movement', 'کنترل با حرکت دست');
+document.querySelector('#help').textContent = say(
+  'Start the camera, then wave on the right for the next city or the left for the previous city. Rest your hand between switches. Video stays in this window.',
+  'دوربین را روشن کن. برای شهر بعد دستت را سمت راست تصویر و برای شهر قبل سمت چپ تکان بده. بین دو حرکت مکث کن. تصویر در همین پنجره می‌ماند.');
+const video = document.querySelector('video'), button = document.querySelector('button'), status = document.querySelector('output');
+const surface = document.createElement('canvas');
+surface.width = 64; surface.height = 40;
+const ctx = surface.getContext('2d', {willReadFrequently:true});
+const deskOrigin = 'http://127.0.0.1:' + location.port;
+let stream, timer, request = 0, previous, side = '', count = 0, quiet = 0, armed = false;
+function stop() {
+  request++;
+  clearInterval(timer);
+  stream?.getTracks().forEach(track => track.stop());
+  stream = video.srcObject = previous = null;
+  armed = false; side = ''; count = quiet = 0;
+  button.disabled = false;
+  button.textContent = say('Start camera', 'روشن کردن دوربین');
+  status.textContent = say('Camera off', 'دوربین خاموش است');
+}
+function motion(before, after) {
+  let left = 0, right = 0;
+  for (let y = 3; y < 37; y++) {
+    for (let x = 0; x < 64; x++) {
+      if (x >= 24 && x < 40) continue;
+      const p = (y * 64 + x) * 4;
+      if (Math.abs(after[p + 1] - before[p + 1]) < 24) continue;
+      if (x < 24) right++; else left++; // The preview is mirrored.
+    }
+  }
+  if (right > 45 && right > 2.5 * left + 10) return 'next';
+  if (left > 45 && left > 2.5 * right + 10) return 'previous';
+  return right + left < 24 ? 'still' : '';
+}
+function sample() {
+  if (!stream || video.readyState < 2) return;
+  ctx.drawImage(video, 0, 0, surface.width, surface.height);
+  const pixels = ctx.getImageData(0, 0, surface.width, surface.height).data;
+  const next = previous ? motion(previous, pixels) : '';
+  previous = pixels;
+  quiet = next === 'still' ? quiet + 1 : 0;
+  if (quiet >= 3) armed = true;
+  count = next === side ? count + 1 : 1;
+  side = next;
+  if (armed && count >= 2 && (side === 'next' || side === 'previous')) {
+    window.opener?.postMessage(side, deskOrigin);
+    status.textContent = side === 'next' ? say('Next city', 'شهر بعدی') : say('Previous city', 'شهر قبلی');
+    armed = false;
+  }
+}
+button.onclick = async () => {
+  if (stream) { stop(); return; }
+  const turn = ++request;
+  button.disabled = true;
+  try {
+    const camera = await navigator.mediaDevices.getUserMedia({video: {width:320, height:200}, audio:false});
+    if (request !== turn) { camera.getTracks().forEach(track => track.stop()); return; }
+    stream = video.srcObject = camera;
+    camera.getVideoTracks()[0].addEventListener('ended', stop, {once:true});
+    await video.play();
+    if (request !== turn) return;
+    button.textContent = say('Stop camera', 'قطع دوربین');
+    status.textContent = say('Ready for movement', 'آمادهٔ دریافت حرکت');
+    button.disabled = false;
+    timer = setInterval(sample, 100);
+  } catch {
+    if (request !== turn) return;
+    stop();
+    status.textContent = say('Check camera access or close other camera apps.', 'دسترسی دوربین را بررسی کن یا برنامه‌ای را که دوربین را گرفته ببند.');
+  }
+};
+window.addEventListener('pagehide', stop);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+setInterval(() => { if (!window.opener || window.opener.closed) { stop(); window.close(); } }, 1000);
+stop();
+</script></html>

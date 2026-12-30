@@ -62,6 +62,8 @@ class LiveDesk:
                 ("land", "globe_land.json", "application/json"),
             )
         }
+        # The optional webcam controller runs on a separate loopback origin.
+        gesture_html = Path(__file__).with_name("desk_gestures.html").read_bytes()
         desk = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -69,12 +71,18 @@ class LiveDesk:
                 pass
 
             def do_GET(self):
-                if self.headers.get("Host") != desk.address or not self.path.startswith(desk.path):
+                host = self.headers.get("Host")
+                if not self.path.startswith(desk.path) or host not in (desk.address, desk.gesture_host):
                     self.send_error(404)
                     return
                 route = self.path[len(desk.path):]
                 viewer = re.fullmatch(r"(state|leave)/([a-zA-Z0-9-]{1,48})", route)
-                if route in assets:
+                if host == desk.gesture_host:
+                    if route != "movement":
+                        self.send_error(404)
+                        return
+                    body, mime = gesture_html, "text/html; charset=utf-8"
+                elif route in assets:
                     body, mime = assets[route]
                 elif viewer:
                     kind, tab = viewer.groups()
@@ -96,6 +104,9 @@ class LiveDesk:
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
                 self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Permissions-Policy", "microphone=(), camera=" + ("(self)" if host == desk.gesture_host else "()"))
+                if host == desk.gesture_host:
+                    self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
                 self.end_headers()
                 try:
                     self.wfile.write(body)
@@ -104,6 +115,7 @@ class LiveDesk:
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.address = "127.0.0.1:" + str(self.server.server_port)
+        self.gesture_host = "localhost:" + str(self.server.server_port)
         self.url = "http://" + self.address + self.path
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
         self.thread.start()
