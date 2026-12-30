@@ -1,5 +1,9 @@
 # Online AI (optional)
 
+**Regular ChatGPT.** In **Online AI → My ChatGPT**, enable online access, enter a question and choose **Copy and open ChatGPT**. Paste the question and send it in your browser using your ChatGPT account. The reply appears in that chat.
+
+**چت عادی.** در «هوش آنلاین ← حساب ChatGPT من»، اجازهٔ آنلاین را روشن کن، سؤالت را بنویس و «کپی و باز کردن چت عادی» را بزن. در مرورگر با حساب خودت وارد شو، با Ctrl+V متن را بچسبان و بفرست. پاسخ در همان چت می‌آید.
+
 Jarvis starts in local mode. The **Online AI** window is for one request at a time. The command bar, local chat, microphone, wake word, routines, local model comparison and local speech keep their existing paths. You can leave the window closed and skip this guide. Demo mode disables online access.
 
 ![Online AI with permission off](online.png)

@@ -526,6 +526,18 @@ class OnlineWindowTests(unittest.TestCase):
         self.assertNotIn(FAKE, d.status.text())
         self.posts.assert_not_called()
 
+    def test_regular_chat_handoff_opens_only_the_official_site(self):
+        self.d.account_text.setPlainText("a question")
+        with patch("jarvis.cloud_ui.QDesktopServices.openUrl", return_value=True) as opened, \
+                patch("jarvis.cloud_ui.QApplication.clipboard") as clipboard:
+            self.d.regular_chat()
+            opened.assert_not_called()
+            self.d.allow.setChecked(True)
+            self.d.regular_chat()
+            self.assertEqual(opened.call_args.args[0].toString(), "https://chatgpt.com/")
+            clipboard.return_value.setText.assert_called_once_with("a question")
+            self.posts.assert_not_called()
+
     def test_model_setup_and_task_scoping(self):
         d = self.d
         d.service.setCurrentIndex(d.service.findData("custom"))

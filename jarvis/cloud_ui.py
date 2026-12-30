@@ -3,8 +3,9 @@ from datetime import date
 from functools import wraps
 import sqlite3
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout,
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLineEdit, QPlainTextEdit, QPushButton, QTabWidget,
                                QVBoxLayout, QWidget)
 
@@ -122,10 +123,6 @@ class CloudDialog(QDialog):
                                   "اجازهٔ درخواست آنلاین تا بستن این پنجره"))
         self.allow.toggled.connect(self.permission)
         page.addLayout(row(label(tr("Online AI", "هوش آنلاین"), "hello"), None, self.allow))
-        page.addWidget(help_text(tr("Separate API billing. Local chat and Windows commands stay separate. "
-                                    "No ChatGPT or Codex sign-in. Review every request before sending.",
-                                    "هزینه با حساب مستقل API است. چت محلی و فرمان‌های ویندوز جدا می‌مانند. "
-                                    "از حساب ChatGPT یا Codex استفاده نمی‌شود. هر ارسال تأیید می‌خواهد.")))
         self.tabs = QTabWidget()
         page.addWidget(self.tabs, 1)
         self.status = label("", "answer")
@@ -136,6 +133,7 @@ class CloudDialog(QDialog):
         bottom = row(self.status, self.stop_btn, self.close_btn)
         bottom.setStretch(0, 1)
         page.addLayout(bottom)
+        self.account_tab()
         self.request_tab()
         self.model_tab()
         self.budget_tab()
@@ -154,7 +152,7 @@ class CloudDialog(QDialog):
         return box
 
     def request_tab(self):
-        page = self.tab(tr("Request", "درخواست"))
+        page = self.tab(tr("API request", "درخواست API"))
         self.task = combo([(key, tr(en, fa)) for key, (en, fa, _) in TASKS.items()])
         self.task.currentIndexChanged.connect(self.route_changed)
         self.primary, self.alternate = picker(), picker()
@@ -189,6 +187,29 @@ class CloudDialog(QDialog):
         self.play_btn = button(tr("Replay", "پخش مجدد"), self.play)
         self.clear_btn = button(tr("Clear", "پاک کردن"), self.clear)
         page.addLayout(row(self.review_btn, self.next_btn, self.play_btn, None, self.clear_btn))
+
+    def account_tab(self):
+        page = self.tab(tr("My ChatGPT", "حساب ChatGPT من"))
+        page.addWidget(help_text(tr(
+            "Write a question here. Open your regular ChatGPT chat, paste it and send it there.",
+            "سؤالت را اینجا بنویس. چت عادی ChatGPT را باز کن، متن را با Ctrl+V بچسبان و همان‌جا بفرست.")))
+        self.account_text = QPlainTextEdit()
+        self.account_text.setPlaceholderText(tr("Your question", "سؤال تو"))
+        page.addWidget(self.account_text)
+        self.open_chat = button(tr("Copy and open ChatGPT", "کپی و باز کردن چت عادی"), self.regular_chat, "primary")
+        page.addLayout(row(self.open_chat, None))
+        self.account_layout = page
+
+    def regular_chat(self):
+        if self.ended or self.busy or not self.allow.isChecked():
+            return
+        if not QDesktopServices.openUrl(QUrl("https://chatgpt.com/")):
+            self.notice(tr("Could not open your browser.", "مرورگر باز نشد."), True)
+            return
+        text = self.account_text.toPlainText().strip()
+        if text:
+            QApplication.clipboard().setText(text)
+        self.notice(tr("ChatGPT opened in your browser.", "چت عادی ChatGPT در مرورگر باز شد."))
 
     def model_tab(self):
         page = self.tab(tr("Models and keys", "مدل‌ها و کلیدها"))
@@ -259,7 +280,8 @@ class CloudDialog(QDialog):
 
     def controls(self):
         allowed = self.allow.isChecked() and not self.ended
-        for i in (1, 2):
+        self.open_chat.setEnabled(allowed and not self.busy)
+        for i in (2, 3):
             self.tabs.setTabEnabled(i, not self.busy)
         for field_ in (self.task, self.primary, self.alternate, self.import_btn, self.clear_btn, self.route_btn):
             field_.setEnabled(not self.busy)
@@ -567,3 +589,4 @@ class CloudDialog(QDialog):
         self.allow.setChecked(False)
         self.stop()
         self.clear()
+        self.account_text.clear()
