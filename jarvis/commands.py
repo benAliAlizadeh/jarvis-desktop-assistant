@@ -396,6 +396,16 @@ class Planner:
         if not text:
             return Action("info", tr("Enter a command.", "یک دستور بنویس."))
         k = key(text)
+        report = {
+            "brief": ("give me an update", "my briefing", "daily briefing", "یه آپدیت بده", "یه گزارش بده", "گزارش من", "گزارش امروز"),
+            "details": ("briefing details", "show memory usage", "more details", "جزئیات گزارش", "جزئیاتش رو بگو"),
+            "close": ("close the briefing", "close briefing", "گزارش رو ببند", "ببندش"),
+        }
+        phrase = k.rstrip(".!")
+        if k not in self.memory.shortcuts() and k not in self.apps and k not in self.memory.routines():
+            for operation, phrases in report.items():
+                if phrase in phrases:
+                    return Action("briefing", text, operation)
         # Reserve an explicit local namespace, even for missing or disabled commands.
         # Existing exact shortcuts, apps and routines retain priority.
         if (k.split(" ", 1)[0] in ("plugin", "افزونه") and k not in self.memory.shortcuts()

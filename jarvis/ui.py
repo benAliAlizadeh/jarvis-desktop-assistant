@@ -21,6 +21,7 @@ from .orb import Orb
 from . import personal
 from .personal_ui import Personalization
 from .dashboard import Dashboard
+from .briefing import Briefing
 from .plugin_ui import PluginSettings
 
 
@@ -51,6 +52,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.memory = memory
         self.asleep = self.exiting = self.transient_mode = False
         self.media_job = None
+        self.briefing_panel = None
         self.demo = demo
         self.native = os.name == "nt" and not demo and scan
         self.planner = Planner(memory)
@@ -217,6 +219,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         page.addWidget(self.home_tools)
         self.home_tools.hide()
         self.more_tools.toggled.connect(self.home_tools.setVisible)
+        tools.addLayout(row(button(tr("My briefing", "گزارش من"),
+                                   lambda: self.submit(reviewed=self.planner.plan(tr("my briefing", "گزارش من")))), None))
         self.samples = QWidget()
         sample_box = QVBoxLayout(self.samples)
         sample_box.setContentsMargins(0, 0, 0, 0)
@@ -954,6 +958,10 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "briefing":
+            self.entry.clear()
+            self.say(self.show_briefing(action))
+            return
         if action.kind in ("media", "proxy", "youtube_play"):
             if self.media_job:
                 return
@@ -1028,6 +1036,18 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             if not ask(self, tr("Confirm launch", "اجازهٔ اجرا"), f"{action.label}\n{action.target}"):
                 return
         self.launch_reviewed(action, prefs)
+
+    def show_briefing(self, action):
+        panel = self.briefing_panel
+        fa = not action.label.isascii()
+        if action.target == "close":
+            if panel and panel.isVisible():
+                panel.hide()
+                return "گزارش بسته شد." if fa else "Briefing closed."
+            return "گزارش بازی نداری." if fa else "There is no open briefing."
+        if panel is None:
+            self.briefing_panel = panel = Briefing(self)
+        return panel.present(self.memory, fa, action.target == "details")
 
     def open_action(self, action, browser):
         if not self.demo and desktop.focus(action):
@@ -1111,6 +1131,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
 
     def closeEvent(self, event):
         self.exiting = True
+        if self.briefing_panel:
+            self.briefing_panel.close()
         self.state_timer.stop()
         self.screen_timer.stop()
         if self.benchmark is not None:

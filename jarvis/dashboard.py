@@ -215,6 +215,8 @@ class Dashboard:
         self.sync_state()
 
     def toggle_sleep(self):
+        if self.briefing_panel:
+            self.briefing_panel.hide()
         if self.background_chat is not None:
             self.cancel_chat()
         if (QApplication.activeModalWidget() or self.active or self.question or self.online_dialog or self.vision_dialog):

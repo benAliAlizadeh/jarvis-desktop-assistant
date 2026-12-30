@@ -367,6 +367,20 @@ class Background(unittest.TestCase):
         self.assertEqual(self.dispatch.call_args.args[0].kind, "chrome_app")
         self.assertTrue(w.review_button.isHidden())
 
+    def test_local_briefing_follows_up_without_showing_main_window(self):
+        w = self.w
+        w.show_mini()
+        for phrase, visible in (("give me an update", True), ("جزئیاتش رو بگو", True), ("گزارش رو ببند", False)):
+            w.start_listen(True)
+            self.event("result", text=phrase)
+            self.event("parked")
+            self.assertEqual(w.briefing_panel.isVisible(), visible)
+            self.assertFalse(w.isVisible())
+            if phrase.startswith("جزئیات"):
+                self.assertIn("پردازنده", w.briefing_panel.system.text())
+        self.dispatch.assert_not_called()
+        self.assertEqual(self.reply.call_count, 3)
+
     def test_installed_chrome_service_then_official_site(self):
         from jarvis import windows
         from subprocess import Popen
