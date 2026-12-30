@@ -59,7 +59,7 @@
     "jarvis/audio_duck.py": "c51d03dbf98bf311e5f53ef3a4886df9e60132d23b770a2f08da0bd4f08fb3fd",
     "jarvis/benchmark_voice.py": "8ac02c7d624658f8a63144c4feeffcddbfbe208e3d3ef8665ec46f0a4ce534ff",
     "jarvis/bilingual_asr.py": "6a48e9fd81ae5d08a7b43fdf0c6df90e15a92d3aaa8befa6728c2943ff23dd5f",
-    "jarvis/briefing.py": "6a5f537c5f2c73c207a922ccfcf029ab6e9b1a15c1a52f2c4d0b1c4f35a75ee1",
+    "jarvis/briefing.py": "d50cc44aacfd2d7286108aad7638f1aa6a19cc5a4a4bab155939140419892e01",
     "jarvis/bundles/clock.json": "f192317227e9cc1314cb6b5283ba3466d95016fad68869685d7dae2ffe7fa3df",
     "jarvis/bundles/device.json": "6adfd42f0f3e9d6d405b41f29d8f68c83982c936ced051ba2c8d96d906b796ce",
     "jarvis/chat.py": "bb4622f933c0fa981b290b67c40989ce5a786345c686723c65b90b8d9d67d6af",

@@ -101,6 +101,7 @@ class Briefing(QDialog):
         self.system_title.setText("وضعیت لپ‌تاپ" if fa else "System")
         reminder, system = snapshot(memory, fa, detailed)
         self.next_item.setText(reminder)
+        self.system.setTextFormat(Qt.PlainText)
         self.system.setText(system)
         self.position_and_show()
         return self.next_title.text() + " · " + reminder + ". " + system
@@ -128,6 +129,7 @@ class Briefing(QDialog):
             message = "آب‌وهوا در حالت نمایشی غیرفعال است." if fa else "Weather is offline in demo mode."
         self.next_item.setText(message)
         self.system_title.setText("منبع" if fa else "Source")
+        self.system.setTextFormat(Qt.RichText)
         self.system.setText('<a href="https://open-meteo.com/">Open-Meteo</a> · CC BY 4.0')
         self.system.setOpenExternalLinks(True)
         self.position_and_show()
