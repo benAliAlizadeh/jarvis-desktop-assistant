@@ -1,11 +1,33 @@
 """A short report drawn from this Windows session and the local reminder book."""
 from datetime import datetime
+import json
+import math
 
 import psutil
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QDialog, QVBoxLayout
 
 from .widgets import button, label, row
+from .live_desk import CAMERAS
+
+
+def weather_summary(payload, fa):
+    readings = json.loads(payload)
+    if not isinstance(readings, list) or len(readings) != len(CAMERAS):
+        raise ValueError("Missing city readings")
+    lines = []
+    for city, reading in zip(CAMERAS.values(), readings):
+        current = reading["current"]
+        value = current["temperature_2m"]
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("Invalid temperature")
+        stamp = datetime.fromisoformat(current["time"]).strftime("%Y-%m-%d %H:%M")
+        lines.append((city[0 if fa else 1], f"{value:g}", stamp))
+    degree = "درجه" if fa else "degrees Celsius"
+    spoken = ". ".join(f"{name} {value} {degree}" for name, value, _ in lines)
+    display = "\n".join(f"{name}   {value} °C   ·   {stamp} UTC" for name, value, stamp in lines)
+    return display, spoken
 
 
 def snapshot(memory, fa, detailed):
@@ -44,21 +66,21 @@ class Briefing(QDialog):
             field.setWordWrap(True)
             layout.addWidget(field)
         self.dismiss = button("", self.hide)
-        layout.addLayout(row(None, self.dismiss))
+        self.weather_button = button("", self.open_weather)
+        layout.addLayout(row(self.weather_button, None, self.dismiss))
         self.timeout = QTimer(self, singleShot=True, interval=30000)
         self.timeout.timeout.connect(self.hide)
+        self.network = self.reply = None
 
-    def present(self, memory, fa, detailed):
+    def prepare(self, fa, title):
+        self.cancel_weather()
         self.setLayoutDirection(Qt.RightToLeft if fa else Qt.LeftToRight)
-        self.setWindowTitle("گزارش من" if fa else "My briefing")
+        self.setWindowTitle(title)
         self.heading.setText(self.windowTitle())
         self.time.setText(datetime.now().strftime("%H:%M"))
-        self.next_title.setText("یادآور بعدی" if fa else "Next reminder")
-        self.system_title.setText("وضعیت لپ‌تاپ" if fa else "System")
         self.dismiss.setText("بستن" if fa else "Close")
-        reminder, system = snapshot(memory, fa, detailed)
-        self.next_item.setText(reminder)
-        self.system.setText(system)
+
+    def position_and_show(self):
         self.adjustSize()
         ring = self.parentWidget().mini
         screen = ring.screen().availableGeometry()
@@ -67,4 +89,76 @@ class Briefing(QDialog):
                   max(screen.top(), point.bottom() - self.height() - (ring.height() + 12 if ring.isVisible() else 18)))
         self.show()
         self.timeout.start()
+
+    def present(self, memory, fa, detailed):
+        self.prepare(fa, "گزارش من" if fa else "My briefing")
+        self.weather_button.setText("هوای شهرها · آنلاین" if fa else "City weather · online")
+        self.weather_button.show()
+        self.next_title.setText("یادآور بعدی" if fa else "Next reminder")
+        self.system_title.setText("وضعیت لپ‌تاپ" if fa else "System")
+        reminder, system = snapshot(memory, fa, detailed)
+        self.next_item.setText(reminder)
+        self.system.setText(system)
+        self.position_and_show()
         return self.next_title.text() + " · " + reminder + ". " + system
+
+    def cancel_weather(self):
+        reply, self.reply = self.reply, None
+        if reply is not None:
+            reply.abort()
+
+    def hideEvent(self, event):
+        self.cancel_weather()
+        super().hideEvent(event)
+
+    def open_weather(self):
+        owner = self.parentWidget()
+        fa = self.layoutDirection() == Qt.RightToLeft
+        owner.show_briefing(owner.planner.plan("گزارش آب و هوای شهرها" if fa else "city weather report"))
+
+    def weather(self, fa, announce, *, online):
+        self.prepare(fa, "آب‌وهوای شهرها" if fa else "World weather")
+        self.weather_button.hide()
+        self.next_title.setText("دمای هوا" if fa else "Air temperature")
+        message = "در حال دریافت آب‌وهوا…" if fa else "Getting weather…"
+        if not online:
+            message = "آب‌وهوا در حالت نمایشی غیرفعال است." if fa else "Weather is offline in demo mode."
+        self.next_item.setText(message)
+        self.system_title.setText("منبع" if fa else "Source")
+        self.system.setText('<a href="https://open-meteo.com/">Open-Meteo</a> · CC BY 4.0')
+        self.system.setOpenExternalLinks(True)
+        self.position_and_show()
+        if not online:
+            return message
+        if self.network is None:
+            self.network = QNetworkAccessManager(self)
+        latitudes, longitudes = zip(*(place[5] for place in CAMERAS.values()))
+        coordinates = "latitude=" + ",".join(map(str, latitudes)) + "&longitude=" + ",".join(map(str, longitudes))
+        req = QNetworkRequest(QUrl("https://api.open-meteo.com/v1/forecast?" + coordinates + "&current=temperature_2m&timezone=GMT"))
+        req.setTransferTimeout(10000)
+        job = self.reply = self.network.get(req)
+        limit = 16384
+        job.setReadBufferSize(limit + 1)
+        watchdog = QTimer(job, interval=12000, singleShot=True)
+        watchdog.timeout.connect(job.abort)
+        job.readyRead.connect(lambda: job.abort() if job.bytesAvailable() > limit else None)
+
+        def finish():
+            job.deleteLater()
+            if self.reply is not job:
+                return
+            self.reply = None
+            watchdog.stop()
+            text = "گزارش آب‌وهوا در دسترس نیست." if fa else "Weather is unavailable."
+            display = text
+            if job.error() == QNetworkReply.NoError:
+                try:
+                    display, text = weather_summary(bytes(job.read(limit)), fa)
+                except (KeyError, TypeError, ValueError):
+                    pass
+            self.next_item.setText(display)
+            self.position_and_show()
+            announce(text)
+        job.finished.connect(finish)
+        watchdog.start()
+        return message

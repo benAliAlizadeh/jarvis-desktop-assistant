@@ -102,6 +102,8 @@ On **Assistant**, choose **Online AI** to ask one question, summarize, rewrite, 
 
 Say **“Give me an update”** for a short offline briefing with your reminders and system readings. Follow up with **“Briefing details”** or **“Close the briefing”**.
 
+Say **“Give me a world update”** or select **City weather · online** in the briefing for temperatures in Istanbul, Helsinki and Tokyo with UTC timestamps. The app requests these three fixed locations from [Open-Meteo](https://open-meteo.com/en/terms). Its free endpoint supports non-commercial use.
+
 Say **“Open live camera in Istanbul”**, then **“Show live cameras in Helsinki and Tokyo”** to add those broadcasts side by side. You can also choose a city under **Assistant → More actions → City cameras**. Video requires an internet connection. Each camera includes its broadcaster’s link in case the embedded player is unavailable. Say **“Close live cameras”** to stop the desk.
 
 Drag the globe to rotate it, then select a pin or use the city buttons. The map is bundled with Jarvis and uses [Natural Earth land data](https://www.naturalearthdata.com/).

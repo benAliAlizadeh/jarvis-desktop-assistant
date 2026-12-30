@@ -399,6 +399,8 @@ class Planner:
         k = key(text)
         report = {
             "brief": ("give me an update", "my briefing", "daily briefing", "یه آپدیت بده", "یه گزارش بده", "گزارش من", "گزارش امروز"),
+            "weather": ("give me a world update", "world weather", "city weather report", "گزارش آب و هوای شهرها",
+                        "یه آپدیت از دنیا بده", "گزارش جهان", "هوای شهرها رو بگو"),
             "details": ("briefing details", "show memory usage", "more details", "جزئیات گزارش", "جزئیاتش رو بگو"),
             "close": ("close the briefing", "close briefing", "گزارش رو ببند", "ببندش"),
         }

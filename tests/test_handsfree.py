@@ -381,6 +381,21 @@ class Background(unittest.TestCase):
         self.dispatch.assert_not_called()
         self.assertEqual(self.reply.call_count, 3)
 
+    def test_world_weather_routes_and_missing_readings(self):
+        from jarvis.briefing import weather_summary
+        import json
+
+        for phrase in ("give me a world update", "یه آپدیت از دنیا بده", "هوای شهرها رو بگو"):
+            decision = self.w.assess_voice(phrase)
+            self.assertEqual((decision.route, decision.action.target), ("allowed", "weather"))
+        data = [{"current": {"time": "2025-01-20T15:00", "temperature_2m": t}} for t in (3.5, -2, 11)]
+        display, spoken = weather_summary(json.dumps(data), True)
+        self.assertIn("UTC", display)
+        self.assertIn("هلسینکی -2 درجه", spoken)
+        data[0]["current"]["temperature_2m"] = None
+        with self.assertRaises(ValueError):
+            weather_summary(json.dumps(data), False)
+
     def test_installed_chrome_service_then_official_site(self):
         from jarvis import windows
         from subprocess import Popen

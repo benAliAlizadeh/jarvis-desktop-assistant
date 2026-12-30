@@ -1073,7 +1073,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             return
         self.media_result(message, True, spoken)
 
-    def show_briefing(self, action):
+    def show_briefing(self, action, spoken=False):
         panel = self.briefing_panel
         fa = not action.label.isascii()
         if action.target == "close":
@@ -1083,6 +1083,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             return "گزارش بازی نداری." if fa else "There is no open briefing."
         if panel is None:
             self.briefing_panel = panel = Briefing(self)
+        if action.target == "weather":
+            return panel.weather(fa, lambda text: self.voice_reply(text, from_voice=spoken), online=not self.demo)
         return panel.present(self.memory, fa, action.target == "details")
 
     def open_action(self, action, browser):

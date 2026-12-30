@@ -464,8 +464,9 @@ class HandsFree:
             self.city_camera(action, browser, spoken=True)
             return
         if action.kind == "briefing":
-            message = self.show_briefing(action)
-            self.voice_reply(message, from_voice=True)
+            message = self.show_briefing(action, spoken=True)
+            if action.target != "weather":
+                self.voice_reply(message, from_voice=True)
             return
         if action.kind == "youtube_play":
             self.play_video(action, browser, spoken=True)
