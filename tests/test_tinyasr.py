@@ -34,3 +34,10 @@ class Routing(unittest.TestCase):
         text, _, runtime = self.run_audio("auto", {"de": .8, "fa": .1}, {})
         self.assertEqual(text, "")
         runtime.decode.assert_not_called()
+
+    def test_wrong_supported_language_can_offer_a_review(self):
+        text, audit, _ = self.run_audio("fa-en", {"en": .43, "fa": .08, "af": .12},
+                                        {"en": "Your two probosco.", "fa": "یوتیوب رو باز کن"})
+        self.assertEqual(text, "")
+        self.assertTrue(audit["review_command"])
+        self.assertEqual(audit["raw"], "یوتیوب رو باز کن")

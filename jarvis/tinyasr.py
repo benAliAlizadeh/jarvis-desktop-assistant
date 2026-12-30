@@ -106,6 +106,7 @@ def recognize(audio, language, folder, strict, timing, audit):
     pcm = (audio.astype("<f4") / 32768).tobytes()
     selected = language
     uncertain = False
+    check_other_language = False
     text = ""
     with runtime.buffer(pcm) as ptr:
         if language in ("auto", "fa-en"):
@@ -113,6 +114,7 @@ def recognize(audio, language, folder, strict, timing, audit):
             top = max(scores, key=scores.get) if scores else ""
             selected = max(PACKS, key=lambda code: scores.get(code, 0)) if scores else ""
             uncertain = top != selected
+            check_other_language = uncertain or scores.get(selected, 0) < .5
             if language == "auto" and uncertain:
                 selected = ""
         if selected:
@@ -120,7 +122,7 @@ def recognize(audio, language, folder, strict, timing, audit):
         loaded = perf_counter()
         if selected:
             text = runtime.decode(ptr, len(audio), selected)
-            if strict and uncertain and language == "fa-en" and len(audio) <= 5 * 16000:
+            if strict and check_other_language and language == "fa-en" and len(audio) <= 5 * 16000:
                 from .voice_worker import command_target, needs_command_review
                 if not text or needs_command_review(text):
                     other = "fa" if selected == "en" else "en"
@@ -129,6 +131,7 @@ def recognize(audio, language, folder, strict, timing, audit):
                         if audit is not None:
                             audit["first_pass"] = text[:500]
                         selected, text = other, alternate
+                        uncertain = True
     if timing is not None:
         timing.update(language=selected, load_ms=round(1000 * (loaded - started)),
                       decode_ms=round(1000 * (perf_counter() - loaded)))
