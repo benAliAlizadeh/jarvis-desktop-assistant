@@ -4,6 +4,10 @@
 
 **چت عادی.** در «هوش آنلاین ← حساب ChatGPT من»، اجازهٔ آنلاین را روشن کن، سؤالت را بنویس و «کپی و باز کردن چت عادی» را بزن. در مرورگر با حساب خودت وارد شو، با Ctrl+V متن را بچسبان و بفرست. پاسخ در همان چت می‌آید.
 
+**Reply inside Jarvis.** Install or update the [official Codex CLI](https://developers.openai.com/codex/cli/) and reopen Jarvis. In **My ChatGPT**, choose **Sign in with ChatGPT**, then **Ask Codex in Jarvis**. Review the text before sending. Each question starts a fresh text-only thread with your ChatGPT account's Codex allowance. Account availability and limits depend on your plan. The CLI manages the browser sign-in. Jarvis requires an app-server version that supports isolated, tool-free threads. [Codex authentication](https://developers.openai.com/codex/auth/) · [App-server protocol](https://developers.openai.com/codex/app-server/)
+
+**پاسخ داخل جارویس.** ابزار رسمی Codex CLI را نصب یا به‌روز کن و جارویس را دوباره باز کن. در «حساب ChatGPT من»، «ورود با ChatGPT» را بزن. اگر قبلاً وارد شده‌ای، اتصال تأیید می‌شود. برای هر سؤال، «پاسخ داخل جارویس با Codex» را بزن و متن را تأیید کن. هر پرسش مستقل است و از سهمیهٔ Codex همان حساب استفاده می‌کند.
+
 Jarvis starts in local mode. The **Online AI** window is for one request at a time. The command bar, local chat, microphone, wake word, routines, local model comparison and local speech keep their existing paths. You can leave the window closed and skip this guide. Demo mode disables online access.
 
 ![Online AI with permission off](online.png)
@@ -11,7 +15,7 @@ Jarvis starts in local mode. The **Online AI** window is for one request at a ti
 ## Set up a service
 
 1. Open **Assistant → Online AI → Models and keys**. Select a service. Enter the exact API model ID and the highest applicable input and output prices in USD per million tokens. For ElevenLabs, use the model ID, voice ID and USD per 1,000 characters. Use positive amounts with up to six decimals. If you cannot determine an appropriate rate, leave the service unconfigured.
-2. Choose **Save model**, then **Set API key**. Check the destination and enter a dedicated, restricted API key. Never enter a password, browser cookie or ChatGPT or Codex session token. Jarvis has no account sign-in for those services. API charges are separate. Models of one service share a key and credit. Each custom endpoint has its own entry. Saving another model ID adds a choice.
+2. Choose **Save model**, then **Set API key**. Check the destination and enter a dedicated, restricted API key. Never enter a password, browser cookie or ChatGPT or Codex session token. API charges are separate. Models of one service share a key and credit. Each custom endpoint has its own entry. Saving another model ID adds a choice.
 3. In **Budget**, set both daily and monthly USD limits across all services and save them. Check your provider dashboard. Select the service and confirm how much credit is available today in USD. This is manual. Jarvis makes no balance inquiry. If you use some of the credit elsewhere, enter the new remaining amount. Confirm it again each local day and after changing keys. A new confirmation replaces the balance and keeps past reservations.
 4. In **Request**, select Question, Summary, Rewrite, Translate to Persian, Translate to English or Read aloud. Choose a primary model and optionally a different backup, then **Save choices**. Repeat per task. Choosing **None** for both clears that mapping.
 

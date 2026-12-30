@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFor
                                QVBoxLayout, QWidget)
 
 from . import cloud_keys
+from .codex_account import CodexAccount
 from .cloud_api import Blocked, Profile, SERVICES, TASKS
 from .cloud_budget import dollars, money
 from .cloud_net import Playback, Transport, request_for
@@ -198,7 +199,44 @@ class CloudDialog(QDialog):
         page.addWidget(self.account_text)
         self.open_chat = button(tr("Copy and open ChatGPT", "کپی و باز کردن چت عادی"), self.regular_chat, "primary")
         page.addLayout(row(self.open_chat, None))
-        self.account_layout = page
+        self.codex = CodexAccount(self)
+        self.codex.finished.connect(self.account_finished)
+        self.account_asking = False
+        self.codex_login = button(tr("Sign in with ChatGPT", "ورود با ChatGPT"), lambda: self.account_request(False))
+        self.codex_send = button(tr("Ask Codex in Jarvis", "پاسخ داخل جارویس با Codex"), lambda: self.account_request(True))
+        page.addWidget(help_text(tr("For a reply inside Jarvis, use your ChatGPT account's Codex allowance.",
+                                    "برای دیدن پاسخ داخل جارویس، این گزینه از سهمیهٔ Codex حسابت استفاده می‌کند.")))
+        page.addLayout(row(self.codex_login, self.codex_send, None))
+        self.account_reply = QPlainTextEdit()
+        self.account_reply.setReadOnly(True)
+        self.account_reply.setPlaceholderText(tr("Codex reply", "پاسخ Codex"))
+        page.addWidget(self.account_reply)
+
+    def account_request(self, asking):
+        if self.ended or self.busy or not self.allow.isChecked():
+            return
+        prompt = self.account_text.toPlainText().strip() if asking else None
+        if asking:
+            if not prompt or len(prompt) > 12000:
+                self.notice(tr("Enter a question up to 12,000 characters.", "سؤال را تا ۱۲٬۰۰۰ نویسه بنویس."), True)
+                return
+            if not ask(self, tr("Send this text using your Codex allowance?", "این متن با سهمیهٔ Codex فرستاده شود؟"), prompt):
+                return
+        self.account_asking = asking
+        self.busy = True
+        self.controls()
+        self.notice(tr("Connecting to Codex…", "در حال اتصال به Codex…"))
+        self.codex.start(prompt)
+
+    def account_finished(self, ok, message):
+        self.busy = False
+        if self.ended or not self.allow.isChecked():
+            return
+        if self.account_asking and ok:
+            self.account_reply.setPlainText(message)
+            message = tr("Reply received.", "پاسخ رسید.")
+        self.notice(message, not ok)
+        self.controls()
 
     def regular_chat(self):
         if self.ended or self.busy or not self.allow.isChecked():
@@ -281,6 +319,9 @@ class CloudDialog(QDialog):
     def controls(self):
         allowed = self.allow.isChecked() and not self.ended
         self.open_chat.setEnabled(allowed and not self.busy)
+        self.codex_login.setEnabled(allowed and not self.busy)
+        self.codex_send.setEnabled(allowed and not self.busy)
+        self.account_text.setReadOnly(self.busy)
         for i in (2, 3):
             self.tabs.setTabEnabled(i, not self.busy)
         for field_ in (self.task, self.primary, self.alternate, self.import_btn, self.clear_btn, self.route_btn):
@@ -295,8 +336,8 @@ class CloudDialog(QDialog):
     def permission(self, on):
         if not on:
             self.stop()
-            self.notice(tr("Local only. Set up models and budget here before enabling.",
-                           "فقط محلی. پیش از فعال‌سازی، مدل‌ها و بودجه را تنظیم کن."))
+            self.notice(tr("Enable online access to use the selected service.",
+                           "برای استفاده از سرویس انتخابی، اجازهٔ آنلاین را روشن کن."))
         else:
             self.notice(tr("No data leaves until you approve a preview.", "ارسال فقط بعد از تأیید پیش‌نمایش انجام می‌شود."))
         self.controls()
@@ -573,6 +614,7 @@ class CloudDialog(QDialog):
                        "پخش ناموفق بود. بدون ارسال دوباره، پخش مجدد را بزن."), not ok)
 
     def stop(self):
+        self.codex.cancel()
         self.attempt = self.backup = None
         self.busy = False
         self.net.cancel()
@@ -590,3 +632,4 @@ class CloudDialog(QDialog):
         self.stop()
         self.clear()
         self.account_text.clear()
+        self.account_reply.clear()

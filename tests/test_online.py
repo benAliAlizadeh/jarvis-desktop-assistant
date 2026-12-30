@@ -538,6 +538,22 @@ class OnlineWindowTests(unittest.TestCase):
             clipboard.return_value.setText.assert_called_once_with("a question")
             self.posts.assert_not_called()
 
+    def test_account_question_requires_permission_and_preview(self):
+        self.d.account_text.setPlainText("فقط بنویس آماده")
+        with patch.object(self.d.codex, "start") as start, patch("jarvis.cloud_ui.ask", return_value=False) as review:
+            self.d.account_request(True)
+            review.assert_not_called()
+            self.d.allow.setChecked(True)
+            self.d.account_request(True)
+            start.assert_not_called()
+            review.return_value = True
+            self.d.account_request(True)
+            start.assert_called_once_with("فقط بنویس آماده")
+            self.d.codex.finished.emit(True, "آماده")
+            self.assertFalse(self.d.busy)
+            self.assertEqual(self.d.account_reply.toPlainText(), "آماده")
+            self.posts.assert_not_called()
+
     def test_model_setup_and_task_scoping(self):
         d = self.d
         d.service.setCurrentIndex(d.service.findData("custom"))
