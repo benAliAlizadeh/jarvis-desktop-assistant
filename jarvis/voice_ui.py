@@ -117,7 +117,7 @@ class HandsFree:
         self.phrase_patterns = stored_list("voice_phrase_patterns")
         self.grants = stored_list("voice_grants")
         self.official = QCheckBox(tr("Always use the official YouTube website for voice", "برای فرمان صوتی همیشه وب رسمی یوتیوب را باز کن"))
-        self.official.setChecked(prefs.get("voice_official", "yes") == "yes")
+        self.official.setChecked(prefs.get("voice_official", "no") == "yes")
         self.playback_ducker = PlaybackDucker()
         self.duck_audio = QCheckBox(tr("Lower playback while listening to a wake command",
                                        "کم کردن صدای موسیقی و ویدیو هنگام شنیدن فرمان"))

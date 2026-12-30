@@ -53,7 +53,7 @@ def lookup(path):
     if path.lower().endswith(".lnk"):
         path = QFileInfo(path).symLinkTarget()
         # Browser shortcuts can represent distinct web apps. Never guess which one.
-        if Path(path).name.lower() in ("chrome.exe", "msedge.exe", "firefox.exe"):
+        if Path(path).name.lower() in ("chrome.exe", "chrome_proxy.exe", "msedge.exe", "firefox.exe"):
             return None
     if not path.lower().endswith(".exe") or not Path(path).is_file():
         return None

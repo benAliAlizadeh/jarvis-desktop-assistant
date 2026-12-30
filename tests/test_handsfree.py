@@ -37,6 +37,7 @@ class Background(unittest.TestCase):
         self.w.v_auto.setChecked(True)
         self.process = self.enterContext(patch("jarvis.voice_ui.QProcess")).return_value
         self.enterContext(patch("jarvis.voice_config.installed", return_value=True))
+        self.enterContext(patch("jarvis.windows.registered_chrome_apps", return_value=set()))
         self.dispatch = self.enterContext(patch.object(self.w, "dispatch", side_effect=lambda action, browser: action))
         self.reply = self.enterContext(patch.object(self.w, "voice_reply"))
         self.enterContext(patch("jarvis.desktop.focus", return_value=False))
@@ -143,6 +144,7 @@ class Background(unittest.TestCase):
 
     def test_exactly_once_warm_turns_keep_draft_and_destination(self):
         w = self.w
+        w.official.setChecked(True)
         w.entry.setText("unfinished draft")
         w.go(2)
         w.show_mini()
@@ -354,6 +356,38 @@ class Background(unittest.TestCase):
         self.assertEqual(w.pending_review[1].route, "confirm")
         w.accept_voice_review()
         self.dispatch.assert_called_once()
+
+    def test_installed_chrome_service_then_official_site(self):
+        from jarvis import windows
+        from subprocess import Popen
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        app_id = "a" * 32
+        shortcut = root / "Chrome Apps" / "YouTube.lnk"
+        shortcut.parent.mkdir()
+        shortcut.touch()
+        self.w.planner.apps["youtube"] = Action("link", "YouTube", str(shortcut))
+        url = "https://www.youtube.com/"
+        installed = {("Profile 2", app_id)}
+        with patch.object(windows, "menu_roots", return_value=[root]), \
+                patch.object(windows, "registered_chrome_apps", return_value=installed), \
+                patch.object(windows, "chrome_path", return_value=root / "chrome.exe"), \
+                patch.object(windows.subprocess, "Popen", spec=Popen) as launch, \
+                patch.object(windows, "open_url") as web:
+            for phrase in ("Open the YouTube.", "یوتیوب رو باز کن"):
+                choice = self.w.assess_voice(phrase)
+                self.assertEqual((choice.route, choice.action.kind), ("allowed", "chrome_app"))
+            if os.name == "nt":
+                windows.launch(choice.action, "chrome")
+                launch.assert_called_once_with([str(root / "chrome.exe"), "--profile-directory=Profile 2",
+                                                "--app-id=" + app_id])
+                web.assert_not_called()
+            installed.clear()
+            self.assertEqual(self.w.assess_voice("open YouTube").action, Action("web", "YouTube", url))
+            if os.name == "nt":
+                self.assertEqual(windows.launch(choice.action, "chrome").kind, "web")
+                web.assert_called_once_with(url, "chrome")
+            self.w.planner.apps.clear()
+            self.assertEqual(self.w.assess_voice("open YouTube").action.target, url)
 
     def test_saved_video_and_keyless_search(self):
         from jarvis.cloud_api import Blocked
