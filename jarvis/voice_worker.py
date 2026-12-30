@@ -355,6 +355,9 @@ def recognize(audio, language, folder=MODELS, model_name="base", *, strict=False
         raise ValueError("Unknown recognition language")
     if model_name not in RECOGNIZERS:
         raise ValueError("Unsupported model")
+    if model_name == "tinyasr":
+        from .tinyasr import recognize as transcribe
+        return transcribe(audio, language, folder, strict, timing, audit)
     started = perf_counter()
     model = load_asr(folder, model_name)
     loaded = perf_counter()
@@ -809,7 +812,14 @@ def check(groups):
     import sounddevice
     import numpy as np
     for model_name in groups:
-        if model_name in RECOGNIZERS:
+        if model_name == "tinyasr":
+            from .tinyasr import engine
+            runtime = engine(MODELS)
+            for lang in ("fa", "en"):
+                runtime.model(lang)
+            with runtime.buffer(bytes(16000 * 4)) as silence:
+                runtime.detect(silence, 16000)
+        elif model_name in RECOGNIZERS:
             load_asr(MODELS, model_name)
     if "wake" in groups:
         wake_model().predict(np.zeros(BLOCK, dtype=np.int16))

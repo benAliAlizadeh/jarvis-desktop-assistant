@@ -121,10 +121,11 @@ class Assets(unittest.TestCase):
         self.dest = self.root / "m.bin"
 
     def test_assets(self):
-        self.assertEqual({a["group"] for a in cfg.ASSETS.values()}, {"base", "small", "medium", "large-v3-turbo", "fa", "en", "wake", "jarvis"})
+        self.assertEqual({a["group"] for a in cfg.ASSETS.values()}, {"base", "small", "medium", "large-v3-turbo", "tinyasr", "fa", "en", "wake", "jarvis"})
         for name, info in cfg.ASSETS.items():
             self.assertRegex(info["sha256"], "^[a-f0-9]{64}$")
-            self.assertTrue(info["url"].startswith(("https://huggingface.co/", "https://github.com/")))
+            self.assertTrue(info["url"].startswith(("https://huggingface.co/", "https://github.com/",
+                                                    "https://raw.githubusercontent.com/dkaraush/tinyasr/")))
             self.assertTrue((self.root / name).resolve().is_relative_to(self.root))
 
     @patch("urllib.request.urlopen")

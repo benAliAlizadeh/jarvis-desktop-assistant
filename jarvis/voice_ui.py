@@ -573,7 +573,8 @@ class Voice(HandsFree):
         self.v_mic = device_box()
         self.v_lang = combo([("fa-en", tr("Persian and English", "فارسی و انگلیسی")), ("fa", "فارسی"), ("en", "English"), ("auto", tr("Auto detect", "تشخیص خودکار"))])
         option(self.v_lang, self.voice_prefs.get("voice_lang", "fa-en"))
-        self.v_model = combo([(model, "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
+        self.v_model = combo([(model, "Telegram TinyASR • فارسی / English" if model == "tinyasr" else
+                               "Whisper " + model.title() + " • INT8") for model in config.RECOGNIZERS])
         option(self.v_model, self.voice_prefs.get("voice_model", "small"))
         self.v_pause = combo([(str(ms), tr(f"{ms / 1000:g} seconds", f"{ms / 1000:g} ثانیه")) for ms in config.PAUSE_TIMES])
         option(self.v_pause, self.voice_prefs.get("voice_pause", "960"))
@@ -691,8 +692,8 @@ class Voice(HandsFree):
             hint = tr("Close Jarvis, run Setup-Voice.bat and reopen to use local speech.",
                       "برای استفاده از صدای محلی، جارویس را ببند، Setup-Voice.bat را اجرا کن و دوباره باز کن.")
         elif not recognizers:
-            hint = tr("To recognize speech, install a multilingual Whisper model with Setup-Voice.bat and reopen Jarvis.",
-                      "برای تشخیص گفتار، یکی از مدل‌های چندزبانهٔ Whisper را با Setup-Voice.bat نصب کن و جارویس را دوباره باز کن.")
+            hint = tr("Install TinyASR or Whisper with Setup-Voice.bat and reopen Jarvis.",
+                      "با Setup-Voice.bat مدل TinyASR یا Whisper را نصب کن و جارویس را دوباره باز کن.")
         else:
             ready = tr("Models", "مدل‌ها") + " • " + " / ".join(parts.values())
             hint = ready + tr("   •   Run Setup-Voice.bat to add more.", "   •   نصب بیشتر با Setup-Voice.bat")

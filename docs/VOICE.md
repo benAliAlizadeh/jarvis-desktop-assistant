@@ -6,6 +6,12 @@ Voice is optional. The regular **Start.bat** installation continues to work on i
 
 ## Install once
 
+**Telegram TinyASR (Persian and English).** Run **Setup-Voice.bat**, choose the features you use, then choose recognizer **5**. In **Settings → Voice & wake → Microphone**, select **Telegram TinyASR**, choose the language and save. The two language packs, voice activity detector, language identifier and runtime module total about 76 MB. The optional Wasmtime Python package runs the module locally. The first request loads its model. A fixed language skips language identification. Bilingual mode chooses a pack for each utterance and can show an uncertain command for review. Automatic language selection in this installation covers Persian and English.
+
+**مدل تلگرام برای فارسی و انگلیسی.** در **Setup-Voice.bat** ابتدا امکانات موردنیازت و سپس برای مدل، گزینهٔ **۵** را انتخاب کن. در «تنظیمات ← صدا و بیدارباش ← میکروفن» مدل **Telegram TinyASR** و زبان دلخواه را انتخاب کن و ذخیره کن. برای فرمان‌های هر دو زبان، «فارسی و انگلیسی» را بگذار. با انتخاب «فارسی» یا «English» مرحلهٔ تشخیص زبان حذف می‌شود. مدل بعد از دانلود روی لپ‌تاپ اجرا می‌شود.
+
+The optional setup downloads the published TinyASR module and assets separately. Upstream publishes its licensing terms with the [recognizer source](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) and [Telegram model weights](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239).
+
 Close Jarvis completely, including the tray. Run **Setup-Voice.bat** from the project root with Python 3.12 x64. The installer reuses a working voice environment. Otherwise it checks the desktop environment, common Python 3.12 installation folders, the optional py launcher and python.exe on PATH. It checks version and architecture before creating the separate voice environment. Pick a feature set first, then a speech recognition model. Downloads use your pip index, Hugging Face and, for wake detection, GitHub release assets. The script checks the size and SHA-256 of every model file, then loads the selected models without opening the mic or playing audio.
 
 | First choice | Features | Model downloads with Base / Small |

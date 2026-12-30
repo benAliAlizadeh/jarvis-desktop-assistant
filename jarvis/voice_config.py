@@ -10,7 +10,7 @@ ASSETS = json.loads(Path(__file__).with_name("voice_assets.json").read_text(enco
 PYTHON = worker_env("voice") / "Scripts" / "python.exe"
 MODELS = data_dir() / "voice-models"
 PAUSE_TIMES = (640, 960, 1280)
-RECOGNIZERS = ("small", "large-v3-turbo", "medium", "base")
+RECOGNIZERS = ("small", "large-v3-turbo", "medium", "base", "tinyasr")
 PIPER = {"fa": "fa_IR-amir-medium", "en": "en_US-lessac-medium"}
 
 

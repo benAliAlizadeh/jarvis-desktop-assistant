@@ -77,7 +77,7 @@ def main():
         raise RuntimeError("Run Setup-Voice.bat with Windows x64 Python 3.12.")
     print("""JARVIS • Local voice setup
 Close Jarvis before installing. Existing verified models will be reused.
-1  Push-to-talk, multilingual Whisper + Windows SAPI
+1  Push-to-talk, local recognition + Windows SAPI
 2  Option 1 + Persian Piper voice
 3  Option 1 + Persian and English Piper voices
 4  Option 1 + Jarvis and Hey Jarvis wake detection
@@ -89,13 +89,16 @@ Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
     if choice not in ("1", "2", "3", "4", "5"):
         print("Cancelled.")
         return
-    size = input("Whisper: 1 Base (lighter), 2 Small, 3 Medium or 4 Large-v3-Turbo (more memory) [2]: ").strip()
-    sizes = {"1": "base", "2": "small", "3": "medium", "4": "large-v3-turbo", "": "small"}
+    size = input("Recognizer: 1 Whisper Base, 2 Small, 3 Medium, 4 Large-v3-Turbo, "
+                 "5 Telegram TinyASR (Persian + English, ~76 MB, GPL-3.0) [2]: ").strip()
+    sizes = {"1": "base", "2": "small", "3": "medium", "4": "large-v3-turbo", "5": "tinyasr", "": "small"}
     if size not in sizes:
         print("Unknown model. Cancelled.")
         return
     groups = {sizes[size]}
     packages = ["-r", str(ROOT / "requirements-voice.txt")]
+    if sizes[size] == "tinyasr":
+        packages.append("wasmtime==51.0.0")
     if choice in ("2", "3", "5"):
         groups.add("fa")
         packages.append("piper-tts==1.5.0")

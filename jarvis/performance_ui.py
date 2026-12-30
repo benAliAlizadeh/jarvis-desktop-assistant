@@ -56,7 +56,7 @@ class PerformanceDialog(QDialog):
         self.cancel = button(tr("Stop", "توقف"), self.stop, "danger")
         layout.addLayout(row(label(tr("Performance", "آزمون عملکرد"), "hello"), None, self.cancel, self.start))
         layout.addWidget(hint(tr(
-            "Idle for 10 s, then plan a command. Voice uses a fixed Piper → Whisper sample without recording or playback. "
+            "Idle for 10 s, then plan a command. Voice transcribes a fixed Piper sample without recording or playback. "
             "The enabled local model gets one fixed prompt. No chat or notes are included.",
             "۱۰ ثانیه بیکاری و سپس بررسی یک فرمان. تست صدا با جملهٔ ثابت و بدون ضبط یا پخش انجام می‌شود. "
             "فقط یک سؤال ثابت به مدل محلی فعال می‌رسد. گفتگو و یادداشت‌ها ارسال نمی‌شوند.")))
@@ -110,7 +110,7 @@ class PerformanceDialog(QDialog):
     def defaults(self):
         self.details["idle"].setText(tr("Target • CPU below 1% and RAM up to 250 MB for the app",
                                         "هدف برای برنامه • پردازنده کمتر از ۱٪ و رم حداکثر ۲۵۰ مگابایت"))
-        self.details["voice"].setText("Piper  →  Whisper")
+        self.details["voice"].setText("Piper")
         self.details["model"].setText(self.host.ai.title if self.host.chat_enabled else tr("Local AI is off", "هوش محلی خاموش است"))
 
     def busy(self, active):
@@ -169,7 +169,7 @@ class PerformanceDialog(QDialog):
     def start_voice(self):
         pair = choose_voice(self.host)
         if not pair:
-            self.finish(tr("Requires an installed Piper voice and Whisper.", "به صدای نصب‌شدهٔ Piper و مدل Whisper نیاز دارد."))
+            self.finish(tr("Requires Piper and a local recognizer.", "به صدای Piper و مدل تشخیص گفتار نصب‌شده نیاز دارد."))
             return
         worker = self.worker = QProcess(self)
         worker.setWorkingDirectory(str(ROOT))
