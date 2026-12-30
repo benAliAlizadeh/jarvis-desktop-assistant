@@ -97,6 +97,26 @@ class Action:
     fallback: str = ""
 
 
+BRIEFING_COMMANDS = {
+    "brief": ("give me an update", "my briefing", "daily briefing", "یه آپدیت بده", "یه گزارش بده", "گزارش من", "گزارش امروز"),
+    "weather": ("give me a world update", "world weather", "city weather report", "گزارش آب و هوای شهرها",
+                "گزارش آب وهوای شهرها", "یه آپدیت از دنیا بده", "گزارش جهان", "هوای شهرها رو بگو"),
+    "details": ("briefing details", "show memory usage", "more details", "جزئیات گزارش", "جزئیاتش رو بگو"),
+    "close": ("close the briefing", "close briefing", "گزارش رو ببند", "ببندش"),
+}
+
+
+def desk_command(normalized):
+    phrase = normalized.rstrip(".!")
+    for operation, phrases in BRIEFING_COMMANDS.items():
+        if phrase in phrases:
+            return "briefing", operation
+    camera = camera_request(phrase)
+    if camera:
+        return "live_camera", camera
+    return None
+
+
 PERSONAL_COMMANDS = (
     "pause", "resume", "next track", "previous track", "now playing",
     "pause soundcloud", "resume soundcloud", "next track on soundcloud",
@@ -142,7 +162,7 @@ def strip_request(text, prefs=None):
         prefix = re.escape(clean(prefs["assistant_name"]))
         if prefix:
             text = re.sub(r"^" + prefix + r"\s*[,،]\s*", "", clean(text), count=1, flags=re.I)
-    text = re.sub(r"^(?:(?:هی )?جارویس|جرویس|(?:hey )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
+    text = re.sub(r"^(?:(?:هی )?جارویس|جرویس|(?:(?:hey|wake up) )?jarvis)(?:[\s،,]+|$)", "", clean(text), flags=re.I)
     return re.sub(r"^(?:لطفا|میشه|please)\s+", "", text, flags=re.I).strip()
 
 
@@ -397,21 +417,10 @@ class Planner:
         if not text:
             return Action("info", tr("Enter a command.", "یک دستور بنویس."))
         k = key(text)
-        report = {
-            "brief": ("give me an update", "my briefing", "daily briefing", "یه آپدیت بده", "یه گزارش بده", "گزارش من", "گزارش امروز"),
-            "weather": ("give me a world update", "world weather", "city weather report", "گزارش آب و هوای شهرها",
-                        "یه آپدیت از دنیا بده", "گزارش جهان", "هوای شهرها رو بگو"),
-            "details": ("briefing details", "show memory usage", "more details", "جزئیات گزارش", "جزئیاتش رو بگو"),
-            "close": ("close the briefing", "close briefing", "گزارش رو ببند", "ببندش"),
-        }
-        phrase = k.rstrip(".!")
-        if k not in self.memory.shortcuts() and k not in self.apps and k not in self.memory.routines():
-            camera = camera_request(phrase)
-            if camera:
-                return Action("live_camera", text, camera)
-            for operation, phrases in report.items():
-                if phrase in phrases:
-                    return Action("briefing", text, operation)
+        desk = desk_command(k)
+        if desk and k not in self.memory.shortcuts() and k not in self.apps and k not in self.memory.routines():
+            kind, target = desk
+            return Action(kind, text, target)
         # Reserve an explicit local namespace, even for missing or disabled commands.
         # Existing exact shortcuts, apps and routines retain priority.
         if (k.split(" ", 1)[0] in ("plugin", "افزونه") and k not in self.memory.shortcuts()

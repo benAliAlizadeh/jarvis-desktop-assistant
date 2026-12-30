@@ -38,6 +38,16 @@ class CommandModel(BilingualASR, Backend):
 
 
 class ReviewScope(unittest.TestCase):
+    def test_complete_desk_commands_keep_the_first_recognition(self):
+        from jarvis.voice_worker import command_target
+        for text, expected in (("wake up Jarvis, give me a world update", ("briefing", "weather")),
+                               ("یه گزارش بده", ("briefing", "brief")),
+                               ("گزارش آب و هوای شهرها", ("briefing", "weather")),
+                               ("لایو توکیو رو باز کن", ("live_camera", "tokyo"))):
+            self.assertEqual(command_target(text), expected)
+            self.assertFalse(needs_command_review(text))
+        self.assertIsNone(command_target("do not open Tokyo webcam"))
+
     def test_named_search_and_playback_keep_the_original_query(self):
         for text in ("search YouTube for piano", "play rain on YouTube",
                      "توی یوتیوب باران رو سرچ کن", "توی یوتیوب باران رو پخش کن",

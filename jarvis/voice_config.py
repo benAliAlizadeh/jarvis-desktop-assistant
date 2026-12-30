@@ -89,7 +89,7 @@ class Decision:
     route: str
 
 
-WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:hey[\s،,]+)?jarvis)(?:[\s،,]+|$)"
+WAKE_PREFIX = r"^(?:(?:هی[\s،,]+)?جارویس|(?:(?:hey|wake up)[\s،,]+)?jarvis)(?:[\s،,]+|$)"
 YOUTUBE_SPELLINGS = ("یوتیو", "یوتیوپ", "یو تیوپ")
 
 
@@ -117,8 +117,7 @@ def colloquial_command(raw):
 
 
 def protected_speech(raw):
-    from .commands import TRANSLATE, key
-    from .live_desk import camera_request
+    from .commands import TRANSLATE, desk_command, key
     raw = raw.strip().translate(TRANSLATE).replace("\u200c", " ")
     unsafe = r"""[«»"'“”؟?؛;:\n]|(?:^|\s)(?:نه|نکن\w*|نمی\s*خوا\w*|گفتم|نگفتم|و|بعد|سپس|and|then|don't|not|never)(?=\s|[.!?,،؟]|$)"""
     question_text = re.sub(WAKE_PREFIX, "", raw, count=1, flags=re.I)
@@ -126,7 +125,7 @@ def protected_speech(raw):
         r"^(?:چرا|چطور|چگونه|آیا|چه|کی|کجا|how|why|what|when|who|where)\s", question_text, re.I))
     if question:
         return "question"
-    if "," in camera_request(key(question_text)):
+    if desk_command(key(question_text)):
         return ""
     return "repeat" if re.search(unsafe, raw, re.I) else ""
 

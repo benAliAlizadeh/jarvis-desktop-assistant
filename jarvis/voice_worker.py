@@ -277,13 +277,16 @@ def load_asr(folder, model_name):
 
 
 def command_target(text):
-    from .commands import key, open_name, strip_request, playback_title, search_request, DIRECT_COMMANDS, SERVICES
+    from .commands import key, open_name, strip_request, playback_title, search_request, desk_command, DIRECT_COMMANDS, SERVICES
     from .media_commands import transport
     from .voice_config import YOUTUBE_SPELLINGS, colloquial_command, protected_speech, spoken_open_name
     text = colloquial_command(text.strip(" .!،,"))
     if protected_speech(text):
         return None
     text = strip_request(text)
+    desk = desk_command(key(text))
+    if desk:
+        return desk
     media = transport(text)
     if media:
         return media
