@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, Qt, QThread, Signal, QTimer, QFileSystemWatch
 from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QPlainTextEdit, QButtonGroup, QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout,
-    QScrollArea, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QScrollArea, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
     QMessageBox, QPushButton, QStackedWidget, QTabWidget, QSystemTrayIcon, QVBoxLayout, QWidget,
 )
 
@@ -77,7 +77,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             (tr("Workspace", "میز کار"), [(0, tr("Assistant", "دستیار")), (8, tr("Overview", "نمای کلی")),
                                           (5, tr("Notes & reminders", "یادداشت و یادآور"))]),
             (tr("Commands", "فرمان‌ها"), [(1, tr("Shortcuts", "میانبرها")), (3, tr("Routines", "روال‌ها"))]),
-            (tr("Settings", "تنظیمات"), [(2, tr("Preferences", "ترجیحات")), (6, tr("Voice & wake", "صدا و بیدارباش")),
+            (tr("Settings", "تنظیمات"), [(2, tr("All settings", "همهٔ تنظیمات")), (6, tr("Voice & wake", "صدا و بیدارباش")),
                                         (4, tr("Windows", "ویندوز")), (7, tr("Local AI", "هوش محلی"))]))
         for heading, items in sections:
             rail.addSpacing(13)
@@ -663,6 +663,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             (tr("Enroll Persian wake words", "ثبت تلفظ فارسی"), (6, 2)),
             (tr("Test speech recognition", "آزمون تشخیص صدا"), (6, 3)),
             (tr("Spoken replies", "پخش پاسخ صوتی"), (6, 4)),
+            (tr("Correct a word", "اصلاح یک کلمه"), (6, 5)),
+            (tr("Review misheard commands", "مرور اشتباه‌های شنیدن"), (6, 6)),
             (tr("Start with Windows and permissions", "اجرای خودکار هنگام ورود به ویندوز و دسترسی‌ها"), (4, 0)),
             (tr("Local AI models", "مدل‌های هوش محلی"), (7, 0))):
             finder.addItem(title, destination)
@@ -674,16 +676,14 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         def jump(index):
             if index < 0:
                 return
-            page_index, section = finder.itemData(index)
-            self.go(page_index)
-            if page_index == 2:
-                self.settings_tabs.setCurrentIndex(section)
-            elif page_index == 6:
-                self.voice_section.setCurrentIndex(section)
+            self.open_setting(*finder.itemData(index))
             finder.setCurrentIndex(-1)
         finder.activated.connect(jump)
-        shell.addLayout(row(label(tr("Preferences", "ترجیحات"), "hello"), None, finder))
+        self.settings_heading = label("", "hello")
+        self.settings_back = button(tr("All settings", "همهٔ تنظیمات"), lambda: self.go(2))
+        shell.addLayout(row(self.settings_heading, self.settings_back, None, finder))
         self.settings_tabs = QTabWidget()
+        self.settings_tabs.tabBar().hide()
         shell.addWidget(self.settings_tabs, 1)
         page = self.settings_tab(tr("General", "عمومی"))
         prefs = self.memory.settings()
@@ -719,15 +719,48 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.personal_settings(prefs)
         self.plugin_settings()
         self.music_settings()
+        self.settings_home = self.settings_tabs.count()
+        home = self.settings_tab(tr("Settings", "تنظیمات"))
+        for group, links in (
+            (tr("Voice and commands", "صدا و فرمان‌ها"), (
+                (tr("Wake word and automatic actions", "بیدارباش و اجرای خودکار"), 6, 1),
+                (tr("Microphone, language and model", "میکروفن، زبان و مدل"), 6, 0),
+                (tr("Spoken replies", "پاسخ صوتی"), 6, 4),
+                (tr("Fix a misheard command", "اصلاح فرمان اشتباه‌شنیده"), 6, 6))),
+            (tr("Your Jarvis", "جارویس من"), (
+                (tr("Profile, language and browser", "پروفایل، زبان و مرورگر"), 2, 0),
+                (tr("Greeting and startup view", "خوشامد و نمای آغازین"), 2, 1),
+                (tr("Floating ring", "حلقهٔ شناور"), 2, 2),
+                (tr("Music and video", "موسیقی و ویدیو"), 2, 4))),
+            (tr("System and integrations", "سیستم و اتصال‌ها"), (
+                (tr("Windows and startup", "ویندوز و شروع خودکار"), 4, 0),
+                (tr("Local AI", "هوش محلی"), 7, 0),
+                (tr("Plugins", "افزونه‌ها"), 2, 3)))):
+            home.addWidget(label(group, "aiState"))
+            grid = QGridLayout()
+            for i, (text, dest, section) in enumerate(links):
+                grid.addWidget(button(text, partial(self.open_setting, dest, section)), i // 2, i % 2)
+            home.addLayout(grid)
+        home.addStretch()
         self.settings_save = button(tr("Save settings", "ذخیرهٔ تنظیمات"), self.save_prefs, "primary")
         self.settings_tabs.currentChanged.connect(self.settings_selected)
         self.prefs_message = label("", "tiny")
         self.prefs_message.setWordWrap(True)
         shell.addLayout(row(self.settings_save, self.prefs_message, None))
+        self.settings_tabs.setCurrentIndex(self.settings_home)
+
+    def open_setting(self, page, section):
+        self.go(page)
+        if page == 2:
+            self.settings_tabs.setCurrentIndex(section)
+        elif page == 6:
+            self.voice_section.setCurrentIndex(section)
 
     def settings_selected(self, index):
-        self.settings_save.setVisible(index not in (3, 4))
-        self.prefs_message.setVisible(index not in (3, 4))
+        self.settings_heading.setText(self.settings_tabs.tabText(index))
+        self.settings_back.setVisible(index != self.settings_home)
+        for widget in (self.settings_save, self.prefs_message):
+            widget.setVisible(index in (0, 1, 2))
 
     def save_prefs(self):
         extra = {**self.persona_draft(), **self.ring_draft()}
@@ -780,6 +813,8 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         if index != 0:
             self.cancel_suggestion()
         self.pages.setCurrentIndex(index)
+        if index == 2:
+            self.settings_tabs.setCurrentIndex(self.settings_home)
         self.nav.button(index).setChecked(True)
         self.compact_nav.setCurrentIndex(self.compact_nav.findData(index))
         if index == 8:

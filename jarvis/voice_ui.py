@@ -100,7 +100,7 @@ def choices(widget, items, previous):
 
 class HandsFree:
     def handsfree_settings(self, tab):
-        page = tab(tr("Hands-free", "بی‌دست"))
+        page = tab(tr("Wake word and automatic actions", "بیدارباش و اجرای خودکار"))
         self.voice_serial = 0
         self.parked = self.turn_context = self.pending_review = self.background_chat = None
         self.wake_failures = 0
@@ -140,18 +140,26 @@ class HandsFree:
                                            "مجوزهای فعلی شنیدن و اجرا را هنگام شروع جارویس بازیابی کن"))
         self.remember_voice.setChecked(prefs.get("voice_remember") == "yes")
         page.addWidget(self.v_wake)
-        page.addWidget(self.duck_audio)
         page.addWidget(self.v_auto)
+        page.addWidget(self.duck_audio)
+        page.addWidget(self.show_heard)
+        page.addWidget(self.remember_voice)
+        advanced = QWidget()
+        options = QVBoxLayout(advanced)
+        options.setContentsMargins(0, 0, 0, 0)
+        self.advanced_wake = QCheckBox(tr("Advanced wake settings", "تنظیمات پیشرفتهٔ بیدارباش"))
+        self.advanced_wake.toggled.connect(advanced.setVisible)
+        advanced.hide()
+        page.addWidget(self.advanced_wake)
+        page.addWidget(advanced)
         threshold = QFormLayout()
         threshold.addRow(tr("Wake threshold", "آستانهٔ بیدارباش"), self.v_threshold)
-        page.addLayout(threshold)
-        page.addWidget(self.official)
-        page.addWidget(self.show_heard)
-        page.addWidget(self.allow_questions)
-        page.addWidget(self.remember_voice)
+        options.addLayout(threshold)
+        options.addWidget(self.official)
+        options.addWidget(self.allow_questions)
         self.target_choice = QComboBox()
         self.target_choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        page.addLayout(row(self.target_choice, button(tr("Allow target", "اجازه به مقصد"), self.allow_target),
+        options.addLayout(row(self.target_choice, button(tr("Allow target", "اجازه به مقصد"), self.allow_target),
                            button(tr("Revoke", "لغو مجوز"), self.revoke_target)))
         self.refresh_voice_targets()
         self.remember_voice.clicked.connect(self.persist_voice)
@@ -601,11 +609,11 @@ class Voice(HandsFree):
         inputs.setStretch(0, 1)
         form.addRow(tr("Input", "ورودی"), inputs)
         form.addRow(tr("Recognition", "تشخیص گفتار"), self.v_lang)
-        form.addRow(tr("CPU model", "مدل پردازنده"), self.v_model)
+        form.addRow(tr("Speech recognition model", "مدل تشخیص گفتار"), self.v_model)
         form.addRow(tr("Pause at end of request", "مکث برای پایان فرمان"), self.v_pause)
 
         inp.addLayout(form)
-        self.v_wake = QCheckBox(tr("Listen locally for a wake word, including in the background", "شنیدن محلی بیدارباش، حتی در پس‌زمینه"))
+        self.v_wake = QCheckBox(tr("Listen for “Jarvis” or “Hey Jarvis”", "با «جارویس» یا «هی جارویس» بیدار شو"))
         self.v_auto = QCheckBox(tr("Run recognized everyday commands automatically", "اجرای خودکار فرمان‌های روزمره"))
         inp.addStretch()
         self.handsfree_settings(tab)

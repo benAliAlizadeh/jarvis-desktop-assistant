@@ -94,8 +94,7 @@ class Dashboard:
     def personalize(self):
         if self.asleep:
             return
-        self.settings_tabs.setCurrentIndex(1)
-        self.go(2)
+        self.open_setting(2, 1)
 
     def open_dashboard(self):
         self.show_main()
