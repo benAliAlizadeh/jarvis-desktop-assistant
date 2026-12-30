@@ -110,7 +110,7 @@ def runtime(directory, cache, offline):
 def destination(name):
     if name in TOOLS or name in {"main.py", "VERSION", "requirements-voice.txt", "requirements.txt"}:
         return "app/" + name
-    if name.startswith("jarvis/") and name.endswith((".py", ".qss", ".json")):
+    if name.startswith("jarvis/") and name.endswith((".py", ".qss", ".json", ".html")):
         return "app/" + name
     if name == "packaging/windows/entry.py":
         return "app/entry.py"

@@ -4,6 +4,7 @@ from .personal import welcome, assistant
 from .schedule import reminder_text
 from .intents import local_intent
 from .media_commands import SOUNDCLOUD, transport, media_label
+from .live_desk import camera_request
 from .video_search import saved_video
 from .proxy_control import proxy_label, proxy_mode
 import difflib
@@ -403,6 +404,9 @@ class Planner:
         }
         phrase = k.rstrip(".!")
         if k not in self.memory.shortcuts() and k not in self.apps and k not in self.memory.routines():
+            camera = camera_request(phrase)
+            if camera:
+                return Action("live_camera", text, camera)
             for operation, phrases in report.items():
                 if phrase in phrases:
                     return Action("briefing", text, operation)

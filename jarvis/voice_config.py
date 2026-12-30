@@ -117,7 +117,8 @@ def colloquial_command(raw):
 
 
 def protected_speech(raw):
-    from .commands import TRANSLATE
+    from .commands import TRANSLATE, key
+    from .live_desk import camera_request
     raw = raw.strip().translate(TRANSLATE).replace("\u200c", " ")
     unsafe = r"""[«»"'“”؟?؛;:\n]|(?:^|\s)(?:نه|نکن\w*|نمی\s*خوا\w*|گفتم|نگفتم|و|بعد|سپس|and|then|don't|not|never)(?=\s|[.!?,،؟]|$)"""
     question_text = re.sub(WAKE_PREFIX, "", raw, count=1, flags=re.I)
@@ -125,6 +126,8 @@ def protected_speech(raw):
         r"^(?:چرا|چطور|چگونه|آیا|چه|کی|کجا|how|why|what|when|who|where)\s", question_text, re.I))
     if question:
         return "question"
+    if "," in camera_request(key(question_text)):
+        return ""
     return "repeat" if re.search(unsafe, raw, re.I) else ""
 
 
@@ -166,7 +169,7 @@ def speech_decision(raw, planner, rules="", official=True, grants=()):
     action = planner.plan(text, youtube_web=official and explicit)
     if action.kind in ("info", "status") and quick_action(text, planner, action):
         return Decision(text, action, "allowed")
-    if action.kind in ("up", "down", "mute", "inbox", "reminder", "briefing") or (action.kind == "info" and key(request) in ("help", "راهنما")):
+    if action.kind in ("up", "down", "mute", "inbox", "reminder", "briefing", "live_camera") or (action.kind == "info" and key(request) in ("help", "راهنما")):
         return Decision(text, action, "allowed")
     if action.kind == "proxy":
         from .proxy_control import proxy_mode

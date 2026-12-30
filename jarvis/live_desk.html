@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis · City cameras</title>
+<style>
+:root { color-scheme: dark; font: 16px/1.55 "Segoe UI", Tahoma, sans-serif; background: #0c1420; color: #edf4f8; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1600px; padding: clamp(16px,4vw,56px); }
+header { border-bottom: 1px solid #304052; padding-bottom: 18px; }
+h1 { font-size: clamp(24px,3vw,40px); margin: 0 0 16px; font-weight: 600; }
+nav, .source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button, a { font: inherit; }
+button { cursor: pointer; padding: 5px 16px; border: 1px solid #455a70; border-radius: 7px; background: #152535; color: inherit; }
+button:hover, button[aria-pressed=true] { background: #214249; border-color: #70cdc3; }
+button:focus-visible, a:focus-visible { outline: 3px solid #8ee8db; outline-offset: 3px; }
+main { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(390px,100%),1fr)); gap: 16px; }
+article { background: #162331; border: 1px solid #35465a; border-radius: 10px; overflow: hidden; min-width: 0; }
+article:focus { outline: 2px solid #70cdc3; }
+.source, footer { padding: 10px 14px; }
+h2 { font-size: 1.1rem; margin: 0; }
+.source button { margin-inline-start: auto; }
+iframe { width: 100%; aspect-ratio: 16/9; display: block; border: 0; background: #0a1018; }
+footer { display: flex; justify-content: space-between; gap: 10px; color: #b2c3d2; flex-wrap: wrap; }
+a { color: #80ded4; }
+.playerState { margin: 0; padding: 3px 14px; font-size: .86rem; color: #b2c3d2; }
+</style>
+<header><h1></h1><nav></nav></header>
+<p id="notice" role="status"></p>
+<main></main>
+<script>
+const main = document.querySelector('main');
+const nav = document.querySelector('nav');
+const notice = document.querySelector('#notice');
+const tab = crypto.randomUUID();
+const seen = new Map();
+const buttons = new Map();
+const players = new Map();
+let places, fa, connected = false;
+const say = (en, persian) => fa ? persian : en;
+let api;
+function loadPlayerApi() {
+  if (!api) api = new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  return api;
+}
+
+function removeCamera(city) {
+  players.get(city)?.destroy();
+  players.delete(city);
+  document.getElementById(city)?.remove();
+  buttons.get(city).setAttribute('aria-pressed', 'false');
+}
+
+function displayCamera(city) {
+  const previous = document.getElementById(city);
+  if (previous) { previous.focus({preventScroll: true}); previous.scrollIntoView({block: 'nearest'}); return; }
+  const [persian, english, provider, player, website] = places[city];
+  const name = say(english, persian);
+  const card = document.createElement('article');
+  card.id = city;
+  card.tabIndex = -1;
+  const top = document.createElement('div');
+  top.className = 'source';
+  const title = document.createElement('h2');
+  title.textContent = name;
+  const close = document.createElement('button');
+  close.textContent = say('Close', 'بستن');
+  close.setAttribute('aria-label', close.textContent + ' ' + name);
+  close.onclick = () => { removeCamera(city); buttons.get(city).focus(); };
+  top.append(title, close);
+  const frame = document.createElement('iframe');
+  frame.title = name + ' · ' + provider;
+  frame.allow = 'autoplay; fullscreen; picture-in-picture';
+  const url = new URL('https://www.youtube.com/embed/' + player);
+  url.searchParams.set('autoplay', '1');
+  url.searchParams.set('mute', '1');
+  url.searchParams.set('playsinline', '1');
+  url.searchParams.set('enablejsapi', '1');
+  url.searchParams.set('origin', location.origin);
+  frame.src = url;
+  const status = document.createElement('p');
+  status.className = 'playerState';
+  status.setAttribute('role', 'status');
+  status.textContent = say('Connecting to the broadcaster…', 'در حال اتصال به پخش‌کننده…');
+  const unavailable = () => {
+    status.textContent = say('Player unavailable here. Try the source below.', 'پخش در اینجا در دسترس نیست. سایت منبع را امتحان کن.');
+  };
+  const footer = document.createElement('footer');
+  const source = document.createElement('bdi');
+  source.textContent = provider;
+  const link = document.createElement('a');
+  link.href = website;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = say('Watch at source', 'مشاهده در سایت منبع');
+  footer.append(source, link);
+  card.append(top, frame, status, footer);
+  main.append(card);
+  buttons.get(city).setAttribute('aria-pressed', 'true');
+  const timer = setTimeout(() => {
+    status.textContent = say('Still waiting for the player. You can also open the source.', 'هنوز پاسخی از پخش‌کننده نرسیده. سایت منبع هم در دسترس است.');
+  }, 15000);
+  loadPlayerApi().then(YT => {
+    if (!card.isConnected) return;
+    const player = new YT.Player(frame, {events: {
+      onReady: event => {
+        clearTimeout(timer);
+        status.textContent = say('Player ready', 'پخش‌کننده آماده است');
+        event.target.mute();
+        event.target.playVideo();
+      },
+      onAutoplayBlocked: () => { status.textContent = say('Press play to start', 'برای شروع، پخش را بزن'); },
+      onStateChange: event => {
+        if (event.data === YT.PlayerState.PLAYING) status.textContent = say('Playing', 'در حال پخش');
+        if (event.data === YT.PlayerState.PAUSED) status.textContent = say('Paused', 'مکث شد');
+        if (event.data === YT.PlayerState.ENDED) status.textContent = say('Broadcast ended', 'پخش تمام شد');
+      },
+      onError: () => { clearTimeout(timer); unavailable(); }
+    }});
+    players.set(city, player);
+  }).catch(() => { clearTimeout(timer); unavailable(); });
+}
+
+function initialize(data) {
+  fa = data.language === 'fa';
+  places = data.places;
+  document.documentElement.lang = data.language;
+  document.documentElement.dir = fa ? 'rtl' : 'ltr';
+  document.title = say('Jarvis · City cameras', 'جارویس · دوربین شهرها');
+  document.querySelector('h1').textContent = say('City cameras', 'دوربین شهرها');
+  nav.setAttribute('aria-label', say('Choose a camera', 'انتخاب دوربین'));
+  for (const [city, [persian, english]] of Object.entries(places)) {
+    const button = document.createElement('button');
+    button.textContent = say(english, persian);
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => document.getElementById(city) ? removeCamera(city) : displayCamera(city);
+    buttons.set(city, button);
+    nav.append(button);
+  }
+  connected = true;
+}
+
+async function update() {
+  try {
+    const response = await fetch('state/' + tab, {cache: 'no-store'});
+    if (!response.ok) throw new Error('Unavailable');
+    const data = await response.json();
+    if (!connected) initialize(data);
+    for (const [city, revision] of Object.entries(data.requested).sort((a,b) => a[1]-b[1])) {
+      if (seen.get(city) !== revision) { seen.set(city, revision); displayCamera(city); }
+    }
+    setTimeout(update, 1200);
+  } catch {
+    for (const card of [...main.children]) removeCamera(card.id);
+    nav.replaceChildren();
+    notice.textContent = say('The camera desk has closed.', 'میز دوربین‌ها بسته شد.');
+  }
+}
+window.addEventListener('pagehide', () => { fetch('leave/' + tab, {keepalive: true}).catch(() => {}); });
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+update();
+</script>
+</html>

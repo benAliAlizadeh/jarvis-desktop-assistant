@@ -100,6 +100,10 @@ On **Assistant**, choose **Online AI** to ask one question, summarize, rewrite, 
 
 ## Try a command
 
+Say **“Give me an update”** for a short offline briefing with your reminders and system readings. Follow up with **“Briefing details”** or **“Close the briefing”**.
+
+Say **“Open live camera in Istanbul”**, then **“Show live cameras in Helsinki and Tokyo”** to add those broadcasts side by side. You can also choose a city under **Assistant → More actions → City cameras**. Video requires an internet connection. Each camera includes its broadcaster’s link in case the embedded player is unavailable. Say **“Close live cameras”** to stop the desk.
+
 Both command languages work regardless of interface language. The parser accepts supported phrases and a few Finglish patterns.
 
 | English | فارسی | Result |

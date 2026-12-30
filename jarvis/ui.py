@@ -22,6 +22,7 @@ from . import personal
 from .personal_ui import Personalization
 from .dashboard import Dashboard
 from .briefing import Briefing
+from .live_desk import CAMERAS, LiveDesk
 from .plugin_ui import PluginSettings
 
 
@@ -53,6 +54,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.asleep = self.exiting = self.transient_mode = False
         self.media_job = None
         self.briefing_panel = None
+        self.live_desk = None
         self.demo = demo
         self.native = os.name == "nt" and not demo and scan
         self.planner = Planner(memory)
@@ -220,7 +222,9 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
         self.home_tools.hide()
         self.more_tools.toggled.connect(self.home_tools.setVisible)
         tools.addLayout(row(button(tr("My briefing", "گزارش من"),
-                                   lambda: self.submit(reviewed=self.planner.plan(tr("my briefing", "گزارش من")))), None))
+                                   lambda: self.submit(reviewed=self.planner.plan(tr("my briefing", "گزارش من")))),
+                            button(tr("City cameras", "دوربین شهرها"),
+                                   lambda: self.submit(reviewed=self.planner.plan(tr("live cameras", "پخش زنده شهرها")))), None))
         self.samples = QWidget()
         sample_box = QVBoxLayout(self.samples)
         sample_box.setContentsMargins(0, 0, 0, 0)
@@ -958,8 +962,17 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
                 return
         if self.question:
             self.cancel_chat()
+        if action.kind == "live_camera":
+            if (action.target != "close" and self.memory.settings()["confirm"] == "yes"
+                    and not ask(self, tr("Open city cameras?", "دوربین شهرها باز شود؟"), action.label)):
+                return
+            if not reviewed or self.entry.text().strip() == action.label:
+                self.entry.clear()
+            self.city_camera(action, self.memory.settings()["browser"])
+            return
         if action.kind == "briefing":
-            self.entry.clear()
+            if not reviewed or self.entry.text().strip() == action.label:
+                self.entry.clear()
             self.say(self.show_briefing(action))
             return
         if action.kind in ("media", "proxy", "youtube_play"):
@@ -1036,6 +1049,29 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
             if not ask(self, tr("Confirm launch", "اجازهٔ اجرا"), f"{action.label}\n{action.target}"):
                 return
         self.launch_reviewed(action, prefs)
+
+    def close_live_desk(self):
+        if self.live_desk:
+            self.live_desk.close()
+            self.live_desk = None
+
+    def city_camera(self, action, browser, spoken=False):
+        try:
+            if action.target == "close":
+                self.close_live_desk()
+                message = tr("City cameras closed", "دوربین‌های شهر بسته شدند")
+            else:
+                if not self.demo:
+                    if self.live_desk is None:
+                        self.live_desk = LiveDesk(current())
+                    self.live_desk.show(action.target, lambda url: windows.open_url(url, browser))
+                names = [tr(CAMERAS[k][1], CAMERAS[k][0]) for k in action.target.split(",") if k in CAMERAS]
+                message = (tr("Camera requested", "درخواست نمایش دوربین") + " · " + "، ".join(names)
+                           if names else tr("City cameras", "دوربین شهرها"))
+        except OSError as exc:
+            self.media_result(str(exc), False, spoken)
+            return
+        self.media_result(message, True, spoken)
 
     def show_briefing(self, action):
         panel = self.briefing_panel
@@ -1131,6 +1167,7 @@ class Window(QWidget, MediaControl, Organizer, Voice, Chat, Proposals, Dashboard
 
     def closeEvent(self, event):
         self.exiting = True
+        self.close_live_desk()
         if self.briefing_panel:
             self.briefing_panel.close()
         self.state_timer.stop()

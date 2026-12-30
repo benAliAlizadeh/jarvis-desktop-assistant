@@ -460,6 +460,9 @@ class HandsFree:
     def run_spoken(self, decision, browser, timing=None):
         action = decision.action
         self.set_phase("idle")
+        if action.kind == "live_camera":
+            self.city_camera(action, browser, spoken=True)
+            return
         if action.kind == "briefing":
             message = self.show_briefing(action)
             self.voice_reply(message, from_voice=True)

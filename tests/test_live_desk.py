@@ -1,0 +1,60 @@
+import json
+import os
+import unittest
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+
+from jarvis.memory import Memory
+from jarvis.ui import Window
+from jarvis.live_desk import camera_request
+
+
+class CityCameras(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_user_commands_update_the_open_desk(self):
+        db = Memory(":memory:")
+        self.addCleanup(db.close)
+        w = Window(db, scan=False)
+        self.addCleanup(w.close)
+        self.addCleanup(w.close_live_desk)
+        with patch("jarvis.windows.open_url") as opened:
+            w.entry.setText("open live camera in Istanbul")
+            w.submit()
+            desk = w.live_desk
+            opened.assert_called_once_with(desk.url, "chrome")
+            with urlopen(desk.url, timeout=2) as response:
+                self.assertIn(b"youtube.com/embed/", response.read())
+            def state():
+                with urlopen(desk.url + "state/test", timeout=2) as response:
+                    return json.load(response)["requested"]
+            self.assertIn("istanbul", state())
+            decision = w.assess_voice("دوربین زنده توکیو رو باز کن")
+            self.assertEqual(decision.route, "allowed")
+            w.run_spoken(decision, "chrome")
+            self.assertEqual(set(state()), {"istanbul", "tokyo"})
+            self.assertEqual(opened.call_count, 1)
+            for phrase in ("دوربین‌های زنده هلسینکی و توکیو رو باز کن", "open live cameras in Helsinki and Tokyo"):
+                decision = w.assess_voice(phrase)
+                self.assertEqual((decision.route, decision.action.target), ("allowed", "helsinki,tokyo"))
+            w.run_spoken(decision, "chrome")
+            self.assertEqual(set(state()), {"istanbul", "tokyo", "helsinki"})
+            self.assertEqual(w.assess_voice("open live cameras in Tokyo and shut down").route, "repeat")
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(desk.url + "other", timeout=2)
+            self.assertEqual(denied.exception.code, 404)
+            w.entry.setText("close live cameras")
+            w.submit()
+            self.assertIsNone(w.live_desk)
+
+    def test_only_named_camera_requests_open_a_feed(self):
+        for text in ("open tokyo webcam", "show live camera in tokyo", "لایو توکیو رو پخش کن"):
+            self.assertEqual(camera_request(text), "tokyo")
+        for text in ("open tokyo", "show webcam", "never open tokyo webcam", "open https://example.org"):
+            self.assertFalse(camera_request(text))
