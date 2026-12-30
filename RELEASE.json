@@ -156,7 +156,7 @@
     "tools/export_public.py": "c6b7b9f830a65583c46edbf86a837d48b009ecc962cf1b242bd1332ebb06dfa1",
     "tools/make_wake_references.py": "7f7767a1b9ae5adb98b2ddb9581586c76b7f3791c8b13515b677b8a3df31e71c",
     "tools/setup_vision.py": "90d11aeda61b883f29cc700457892a09eac2bb0ad8e89cec77096c366bdb55f5",
-    "tools/setup_voice.py": "c74253ba15e4c70b465cfef25b2ece993cf7e1ad30f0f2765d1e2ce6719dc6af",
+    "tools/setup_voice.py": "0ff87a4ea51a56ba2d1a9a097236802c7ab677fdfacaecb27da9bba6177922ac",
     "tools/test_windows_release.ps1": "b768c0204aa75b6473abcd14dde8ff7fe5584114414550a402921111afef9e0a",
     "tools/update.py": "d7cd4d2d6fcbf5bdec9e906adf901f08c9f557c9e9cef8661d3dca760b131ce2"
   },

@@ -90,7 +90,7 @@ Python packages are extra. See docs/VOICE.md for model sources and licenses.""")
         print("Cancelled.")
         return
     size = input("Recognizer: 1 Whisper Base, 2 Small, 3 Medium, 4 Large-v3-Turbo, "
-                 "5 Telegram TinyASR (Persian + English, ~76 MB, GPL-3.0) [2]: ").strip()
+                 "5 Telegram TinyASR (Persian + English, ~76 MB, Apache-2.0) [2]: ").strip()
     sizes = {"1": "base", "2": "small", "3": "medium", "4": "large-v3-turbo", "5": "tinyasr", "": "small"}
     if size not in sizes:
         print("Unknown model. Cancelled.")
