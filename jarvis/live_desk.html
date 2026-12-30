@@ -7,8 +7,8 @@
 :root { color-scheme: dark; font: 16px/1.55 "Segoe UI", Tahoma, sans-serif; background: #0c1420; color: #edf4f8; }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1600px; padding: clamp(16px,4vw,56px); }
-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid #304052; padding-bottom: 16px; }
-#map { width: clamp(190px,28vw,300px); height: 220px; display: block; cursor: grab; touch-action: none; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 16px clamp(18px,4vw,46px); border: 1px solid #344955; border-radius: 20px; background: radial-gradient(ellipse at 20% 65%,#25364b 0%,transparent 58%), linear-gradient(110deg,#171f31,#14282b); }
+#map { width: clamp(195px,26vw,350px); height: clamp(175px,23vw,255px); display: block; cursor: grab; touch-action: none; }
 #map:active { cursor: grabbing; }
 #mapHint { color: #afc1ce; margin: 0 0 18px; max-width: 38ch; }
 @media(max-width: 600px) {
@@ -17,6 +17,9 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 }
 h1 { font-size: clamp(24px,3vw,40px); margin: 0 0 16px; font-weight: 600; }
 nav, .source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+nav button { display: grid; min-width: 82px; gap: 1px; }
+nav time { font-size: .77rem; font-variant-numeric: tabular-nums; color: #b4cfcf; }
+#full { margin-block-start: 12px; background: transparent; font-size: .86rem; }
 button, a { font: inherit; }
 button { cursor: pointer; padding: 5px 16px; border: 1px solid #455a70; border-radius: 7px; background: #152535; color: inherit; }
 button:hover, button[aria-pressed=true] { background: #214249; border-color: #70cdc3; }
@@ -33,7 +36,7 @@ a { color: #80ded4; }
 .playerState { margin: 0; padding: 3px 14px; font-size: .86rem; color: #b2c3d2; }
 </style>
 <header>
-  <div><h1></h1><p id="mapHint"></p><nav></nav></div>
+  <div><h1></h1><p id="mapHint"></p><nav></nav><button id="full" hidden></button></div>
   <canvas id="map" role="img" aria-describedby="mapHint"></canvas>
 </header>
 <p id="notice" role="status"></p>
@@ -47,7 +50,7 @@ const tab = crypto.randomUUID();
 const seen = new Map();
 const buttons = new Map();
 const players = new Map();
-let places, fa, globe, connected = false;
+let places, fa, globe, clockTimer, connected = false;
 const say = (en, persian) => fa ? persian : en;
 let api;
 function loadPlayerApi() {
@@ -90,13 +93,16 @@ function displayCamera(city) {
   const frame = document.createElement('iframe');
   frame.title = name + ' · ' + provider;
   frame.allow = 'autoplay; fullscreen; picture-in-picture';
-  const url = new URL('https://www.youtube.com/embed/' + player);
-  url.searchParams.set('autoplay', '1');
-  url.searchParams.set('mute', '1');
-  url.searchParams.set('playsinline', '1');
-  url.searchParams.set('enablejsapi', '1');
-  url.searchParams.set('origin', location.origin);
-  frame.src = url;
+  const operatorPlayer = player.startsWith('https://');
+  if (operatorPlayer) {
+    frame.src = player;
+  } else {
+    const url = new URL('https://www.youtube.com/embed/' + player);
+    for (const [key, value] of Object.entries({autoplay: 1, mute: 1, playsinline: 1, enablejsapi: 1, origin: location.origin})) {
+      url.searchParams.set(key, value);
+    }
+    frame.src = url;
+  }
   const status = document.createElement('p');
   status.className = 'playerState';
   status.setAttribute('role', 'status');
@@ -116,6 +122,10 @@ function displayCamera(city) {
   card.append(top, frame, status, footer);
   main.append(card);
   buttons.get(city).setAttribute('aria-pressed', 'true');
+  if (operatorPlayer) {
+    status.textContent = say('Marina camera · broadcaster’s player', 'دوربین اسکله · پخش‌کنندهٔ باشگاه قایقرانی');
+    return;
+  }
   const timer = setTimeout(() => {
     status.textContent = say('Playback has not started. Press play or open the source below.', 'پخش هنوز شروع نشده. دکمهٔ پخش را بزن یا از لینک پایین سایت منبع را باز کن.');
   }, 15000);
@@ -146,19 +156,39 @@ function initialize(data) {
   document.documentElement.lang = data.language;
   document.documentElement.dir = fa ? 'rtl' : 'ltr';
   document.title = say('Jarvis · City cameras', 'جارویس · دوربین شهرها');
-  document.querySelector('h1').textContent = say('City cameras', 'دوربین شهرها');
+  document.querySelector('h1').textContent = say('World desk', 'اتاق جهان');
   const canvas = document.querySelector('#map');
   canvas.setAttribute('aria-label', say('World map of camera locations', 'محل دوربین‌ها روی کرهٔ زمین'));
   document.querySelector('#mapHint').textContent = say('Drag the globe to rotate. Pick a pin or a city to open its camera.', 'کره را بچرخان. برای باز کردن دوربین، نقطهٔ روی نقشه یا نام شهر را انتخاب کن.');
   if (typeof createCityGlobe === 'function') globe = createCityGlobe(canvas, places, displayCamera);
   nav.setAttribute('aria-label', say('Choose a camera', 'انتخاب دوربین'));
+  const clocks = [];
   for (const [city, [persian, english]] of Object.entries(places)) {
     const button = document.createElement('button');
     button.textContent = say(english, persian);
+    const time = document.createElement('time');
+    time.dir = 'ltr';
+    time.title = say('Local time', 'زمان محلی شهر');
+    button.append(time);
+    clocks.push([time, new Intl.DateTimeFormat(data.language, {timeZone: places[city][6], hour: '2-digit', minute: '2-digit'})]);
     button.setAttribute('aria-pressed', 'false');
     button.onclick = () => document.getElementById(city) ? removeCamera(city) : displayCamera(city);
     buttons.set(city, button);
     nav.append(button);
+  }
+  const tick = () => clocks.forEach(([time, format]) => { time.textContent = format.format(new Date()); });
+  tick();
+  clockTimer = setInterval(tick, 15000);
+  const full = document.querySelector('#full');
+  if (document.fullscreenEnabled) {
+    full.hidden = false;
+    const caption = () => { full.textContent = document.fullscreenElement ? say('Exit full screen', 'خروج از تمام‌صفحه') : say('Full screen', 'تمام‌صفحه'); };
+    caption();
+    document.addEventListener('fullscreenchange', caption);
+    full.onclick = async () => {
+      try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+      catch { notice.textContent = say('Full screen is unavailable.', 'نمای تمام‌صفحه در دسترس نیست.'); }
+    };
   }
   connected = true;
 }
@@ -174,6 +204,7 @@ async function update() {
     }
     setTimeout(update, 1200);
   } catch {
+    clearInterval(clockTimer);
     for (const card of [...main.children]) removeCamera(card.id);
     nav.replaceChildren();
     document.querySelector('header').style.display = 'none';

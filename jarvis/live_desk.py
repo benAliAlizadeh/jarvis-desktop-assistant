@@ -12,23 +12,27 @@ from uuid import uuid4
 CAMERAS = {
     "istanbul": ("استانبول", "Istanbul", "Arise Hotel Golden Horn",
                  "live_stream?channel=UCsuYe1DdSCqki_HlwalNNLg", "https://www.youtube.com/@arisehoteltr/live",
-                 (41.02, 28.97)),
+                 (41.02, 28.97), "Europe/Istanbul"),
     "helsinki": ("هلسینکی", "Helsinki", "Port of Helsinki",
-                 "CvOB-Is_yYU", "https://finland.fi/facts-stats-and-info/webcam/", (60.17, 24.95)),
+                 "CvOB-Is_yYU", "https://finland.fi/facts-stats-and-info/webcam/", (60.17, 24.95), "Europe/Helsinki"),
     "tokyo": ("توکیو", "Tokyo", "Shibuya Television",
-              "NDW4PC7vfSY", "https://www.youtube.com/channel/UCgdHxnHSXvcAi4PaMIY1Ltg/streams", (35.66, 139.70)),
+              "NDW4PC7vfSY", "https://www.youtube.com/channel/UCgdHxnHSXvcAi4PaMIY1Ltg/streams", (35.66, 139.70), "Asia/Tokyo"),
+    "krakow": ("کراکوف", "Kraków", "HORN · Bagry Marina",
+               "https://horncam.mkilinski.dev/", "https://horncam.mkilinski.dev/", (50.02, 19.99), "Europe/Warsaw"),
 }
 
 
 def camera_request(text):
     text = text.strip(" .!")
-    if text in ("open live cameras", "show live cameras", "live cameras", "دوربین های زنده", "پخش زنده شهرها", "پخش زنده شهرها رو باز کن"):
+    if text in ("open live cameras", "show live cameras", "live cameras", "open world desk", "show world map",
+                "اتاق جهان رو باز کن", "نقشه جهان رو نشون بده", "دوربین های زنده", "پخش زنده شهرها", "پخش زنده شهرها رو باز کن"):
         return "desk"
     if text in ("close live cameras", "close all cameras", "دوربین ها رو ببند", "پخش زنده رو ببند"):
         return "close"
     aliases = {name: city for city, (fa, *_) in CAMERAS.items() for name in (fa, city)}
+    aliases.update({"kraków": "krakow", "کراکو": "krakow"})
     city = "(?:" + "|".join(aliases) + ")"
-    group = rf"({city}(?: (?:and|و) {city}){{0,2}})"
+    group = rf"({city}(?: (?:and|و) {city}){{0,{len(CAMERAS)-1}}})"
     english = r"(?:(?:open|show|watch|add) (?:me )?(?:the |a )?)?"
     camera = r"(?:live (?:cameras?|cams?|streams?)|webcams?)"
     persian = r"(?:یه |یک )?(?:دوربین(?: ?های)?(?: زنده)?|لایو|پخش زنده)(?: ی)? (?:از |شهر )?"
@@ -108,6 +112,8 @@ class LiveDesk:
         now = monotonic()
         with self.lock:
             self.viewers = {k: t for k, t in self.viewers.items() if now - t < 65}
+            if place == "desk" and not self.requests:
+                place = "krakow"
             for city in place.split(","):
                 if city not in CAMERAS:
                     continue

@@ -110,6 +110,8 @@ Say **“Open live camera in Istanbul”**, then **“Show live cameras in Helsi
 
 Drag the globe to rotate it, then select a pin or use the city buttons. The map is bundled with Jarvis and uses [Natural Earth land data](https://www.naturalearthdata.com/).
 
+**“Open world desk”** opens the map with the Kraków marina camera playing through the [HORN Sailing Club player](https://horncam.mkilinski.dev/). The city buttons display local times. Use **Full screen** to present the desk.
+
 Both command languages work regardless of interface language. The parser accepts supported phrases and a few Finglish patterns.
 
 | English | فارسی | Result |

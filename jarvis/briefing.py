@@ -11,13 +11,16 @@ from PySide6.QtWidgets import QDialog, QVBoxLayout
 from .widgets import button, label, row
 from .live_desk import CAMERAS
 
+WEATHER_CITIES = ("istanbul", "helsinki", "tokyo")
+
 
 def weather_summary(payload, fa):
     readings = json.loads(payload)
-    if not isinstance(readings, list) or len(readings) != len(CAMERAS):
+    if not isinstance(readings, list) or len(readings) != len(WEATHER_CITIES):
         raise ValueError("Missing city readings")
     lines = []
-    for city, reading in zip(CAMERAS.values(), readings):
+    for code, reading in zip(WEATHER_CITIES, readings):
+        city = CAMERAS[code]
         current = reading["current"]
         value = current["temperature_2m"]
         if type(value) not in (int, float) or not math.isfinite(value):
@@ -132,7 +135,7 @@ class Briefing(QDialog):
             return message
         if self.network is None:
             self.network = QNetworkAccessManager(self)
-        latitudes, longitudes = zip(*(place[5] for place in CAMERAS.values()))
+        latitudes, longitudes = zip(*(CAMERAS[code][5] for code in WEATHER_CITIES))
         coordinates = "latitude=" + ",".join(map(str, latitudes)) + "&longitude=" + ",".join(map(str, longitudes))
         req = QNetworkRequest(QUrl("https://api.open-meteo.com/v1/forecast?" + coordinates + "&current=temperature_2m&timezone=GMT"))
         req.setTransferTimeout(10000)

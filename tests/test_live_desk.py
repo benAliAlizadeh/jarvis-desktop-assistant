@@ -59,7 +59,20 @@ class CityCameras(unittest.TestCase):
             self.assertIsNone(w.live_desk)
 
     def test_only_named_camera_requests_open_a_feed(self):
+        self.assertEqual(camera_request("open world desk"), "desk")
+        self.assertEqual(camera_request("لایو کراکوف رو باز کن"), "krakow")
         for text in ("open tokyo webcam", "show live camera in tokyo", "لایو توکیو رو پخش کن"):
             self.assertEqual(camera_request(text), "tokyo")
         for text in ("open tokyo", "show webcam", "never open tokyo webcam", "open https://example.org"):
             self.assertFalse(camera_request(text))
+
+    def test_world_desk_starts_with_the_operator_player(self):
+        from jarvis.live_desk import LiveDesk
+        desk = LiveDesk("fa")
+        self.addCleanup(desk.close)
+        desk.show("desk", lambda url: None)
+        with urlopen(desk.url + "state/viewer", timeout=2) as response:
+            state = json.load(response)
+        self.assertEqual(set(state["requested"]), {"krakow"})
+        self.assertEqual(state["places"]["krakow"][3], "https://horncam.mkilinski.dev/")
+        self.assertEqual(state["places"]["krakow"][6], "Europe/Warsaw")
