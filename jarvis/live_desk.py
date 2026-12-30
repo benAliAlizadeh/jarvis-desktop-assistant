@@ -11,11 +11,12 @@ from uuid import uuid4
 # Each camera keeps a publisher link alongside its embeddable player.
 CAMERAS = {
     "istanbul": ("استانبول", "Istanbul", "Arise Hotel Golden Horn",
-                 "live_stream?channel=UCsuYe1DdSCqki_HlwalNNLg", "https://www.youtube.com/@arisehoteltr/live"),
+                 "live_stream?channel=UCsuYe1DdSCqki_HlwalNNLg", "https://www.youtube.com/@arisehoteltr/live",
+                 (41.02, 28.97)),
     "helsinki": ("هلسینکی", "Helsinki", "Port of Helsinki",
-                 "CvOB-Is_yYU", "https://finland.fi/facts-stats-and-info/webcam/"),
+                 "CvOB-Is_yYU", "https://finland.fi/facts-stats-and-info/webcam/", (60.17, 24.95)),
     "tokyo": ("توکیو", "Tokyo", "Shibuya Television",
-              "NDW4PC7vfSY", "https://www.youtube.com/channel/UCgdHxnHSXvcAi4PaMIY1Ltg/streams"),
+              "NDW4PC7vfSY", "https://www.youtube.com/channel/UCgdHxnHSXvcAi4PaMIY1Ltg/streams", (35.66, 139.70)),
 }
 
 
@@ -49,7 +50,14 @@ class LiveDesk:
         self.opened = None
         self.revision = 0
         self.path = "/" + uuid4().hex + "/"
-        self.html = Path(__file__).with_name("live_desk.html").read_bytes()
+        assets = {
+            route: (Path(__file__).with_name(filename).read_bytes(), mime)
+            for route, filename, mime in (
+                ("", "live_desk.html", "text/html; charset=utf-8"),
+                ("city_globe.js", "city_globe.js", "text/javascript; charset=utf-8"),
+                ("land", "globe_land.json", "application/json"),
+            )
+        }
         desk = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -62,8 +70,8 @@ class LiveDesk:
                     return
                 route = self.path[len(desk.path):]
                 viewer = re.fullmatch(r"(state|leave)/([a-zA-Z0-9-]{1,48})", route)
-                if not route:
-                    body, mime = desk.html, "text/html; charset=utf-8"
+                if route in assets:
+                    body, mime = assets[route]
                 elif viewer:
                     kind, tab = viewer.groups()
                     with desk.lock:

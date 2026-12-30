@@ -7,7 +7,14 @@
 :root { color-scheme: dark; font: 16px/1.55 "Segoe UI", Tahoma, sans-serif; background: #0c1420; color: #edf4f8; }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1600px; padding: clamp(16px,4vw,56px); }
-header { border-bottom: 1px solid #304052; padding-bottom: 18px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid #304052; padding-bottom: 16px; }
+#map { width: clamp(190px,28vw,300px); height: 220px; display: block; cursor: grab; touch-action: none; }
+#map:active { cursor: grabbing; }
+#mapHint { color: #afc1ce; margin: 0 0 18px; max-width: 38ch; }
+@media(max-width: 600px) {
+  header { flex-direction: column; align-items: flex-start; gap: 5px; }
+  #map { height: 155px; align-self: center; }
+}
 h1 { font-size: clamp(24px,3vw,40px); margin: 0 0 16px; font-weight: 600; }
 nav, .source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 button, a { font: inherit; }
@@ -25,9 +32,13 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: #b2c3d
 a { color: #80ded4; }
 .playerState { margin: 0; padding: 3px 14px; font-size: .86rem; color: #b2c3d2; }
 </style>
-<header><h1></h1><nav></nav></header>
+<header>
+  <div><h1></h1><p id="mapHint"></p><nav></nav></div>
+  <canvas id="map" role="img" aria-describedby="mapHint"></canvas>
+</header>
 <p id="notice" role="status"></p>
 <main></main>
+<script src="city_globe.js"></script>
 <script>
 const main = document.querySelector('main');
 const nav = document.querySelector('nav');
@@ -36,7 +47,7 @@ const tab = crypto.randomUUID();
 const seen = new Map();
 const buttons = new Map();
 const players = new Map();
-let places, fa, connected = false;
+let places, fa, globe, connected = false;
 const say = (en, persian) => fa ? persian : en;
 let api;
 function loadPlayerApi() {
@@ -55,9 +66,11 @@ function removeCamera(city) {
   players.delete(city);
   document.getElementById(city)?.remove();
   buttons.get(city).setAttribute('aria-pressed', 'false');
+  globe?.clear(city);
 }
 
 function displayCamera(city) {
+  globe?.focus(city);
   const previous = document.getElementById(city);
   if (previous) { previous.focus({preventScroll: true}); previous.scrollIntoView({block: 'nearest'}); return; }
   const [persian, english, provider, player, website] = places[city];
@@ -134,6 +147,10 @@ function initialize(data) {
   document.documentElement.dir = fa ? 'rtl' : 'ltr';
   document.title = say('Jarvis · City cameras', 'جارویس · دوربین شهرها');
   document.querySelector('h1').textContent = say('City cameras', 'دوربین شهرها');
+  const canvas = document.querySelector('#map');
+  canvas.setAttribute('aria-label', say('World map of camera locations', 'محل دوربین‌ها روی کرهٔ زمین'));
+  document.querySelector('#mapHint').textContent = say('Drag the globe to rotate. Pick a pin or a city to open its camera.', 'کره را بچرخان. برای باز کردن دوربین، نقطهٔ روی نقشه یا نام شهر را انتخاب کن.');
+  if (typeof createCityGlobe === 'function') globe = createCityGlobe(canvas, places, displayCamera);
   nav.setAttribute('aria-label', say('Choose a camera', 'انتخاب دوربین'));
   for (const [city, [persian, english]] of Object.entries(places)) {
     const button = document.createElement('button');
@@ -159,6 +176,7 @@ async function update() {
   } catch {
     for (const card of [...main.children]) removeCamera(card.id);
     nav.replaceChildren();
+    document.querySelector('header').style.display = 'none';
     notice.textContent = say('The camera desk has closed.', 'میز دوربین‌ها بسته شد.');
   }
 }

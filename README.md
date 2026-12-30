@@ -104,6 +104,8 @@ Say **“Give me an update”** for a short offline briefing with your reminders
 
 Say **“Open live camera in Istanbul”**, then **“Show live cameras in Helsinki and Tokyo”** to add those broadcasts side by side. You can also choose a city under **Assistant → More actions → City cameras**. Video requires an internet connection. Each camera includes its broadcaster’s link in case the embedded player is unavailable. Say **“Close live cameras”** to stop the desk.
 
+Drag the globe to rotate it, then select a pin or use the city buttons. The map is bundled with Jarvis and uses [Natural Earth land data](https://www.naturalearthdata.com/).
+
 Both command languages work regardless of interface language. The parser accepts supported phrases and a few Finglish patterns.
 
 | English | فارسی | Result |

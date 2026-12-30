@@ -27,7 +27,7 @@ def checked_path(root, name):
 
 
 def normalized(name, data):
-    if name.endswith((".py", ".bat", ".txt", ".md", ".html", ".qss", ".json", ".yml", ".yaml")) or name in (
+    if name.endswith((".py", ".bat", ".txt", ".md", ".html", ".js", ".qss", ".json", ".yml", ".yaml")) or name in (
             "VERSION", ".gitignore", ".gitattributes"):
         return data.replace(b"\r\n", b"\n")
     return data

@@ -31,6 +31,11 @@ class CityCameras(unittest.TestCase):
             opened.assert_called_once_with(desk.url, "chrome")
             with urlopen(desk.url, timeout=2) as response:
                 self.assertIn(b"youtube.com/embed/", response.read())
+            with urlopen(desk.url + "land", timeout=2) as response:
+                land = json.load(response)
+                self.assertIn(-99, land["38"])
+            with urlopen(desk.url + "city_globe.js", timeout=2) as response:
+                self.assertEqual(response.headers.get_content_type(), "text/javascript")
             def state():
                 with urlopen(desk.url + "state/test", timeout=2) as response:
                     return json.load(response)["requested"]
