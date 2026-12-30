@@ -223,10 +223,11 @@ class Appearance(unittest.TestCase):
         w.chat_enabled = True
         w.ai.offline = True
         w.update_controls()
-        self.assertEqual(w.activity, "offline")
+        self.assertEqual(w.activity, "idle")
         w.say("sample error", True)
         self.assertEqual(w.activity, "error")
         w.state_timer.stop()
+        w.go(7)
         w.sync_state()
         self.assertEqual(w.activity, "offline")
         w.chat_enabled = False

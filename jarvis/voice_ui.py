@@ -336,7 +336,7 @@ class HandsFree:
                     grants=tuple(map(tuple, self.grants)))
 
     def voice_busy(self):
-        return bool(self.media_job or self.active or self.question or self.proposal or self.ai.operation or self.vision_dialog or
+        return bool(self.media_job or self.active or self.question or self.proposal or self.ai.operation in ("chat", "intent") or self.vision_dialog or
                     self.online_dialog or self.benchmark or QApplication.activeModalWidget() or
                     (self.worker and self.worker.isRunning()))
 

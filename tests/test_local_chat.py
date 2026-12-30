@@ -268,6 +268,24 @@ class LocalChat(unittest.TestCase):
         self.app.processEvents()
         return w
 
+    def test_installed_server_recovers_before_model_discovery(self):
+        import socket
+        from jarvis import ollama
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))
+            port = unused.getsockname()[1]
+            with patch.object(ollama, "PORT", port):
+                def start():
+                    ollama.PORT = self.srv.server_port
+                    return True
+                service = self.w.services["ollama"]
+                service.start_installed = True
+                with patch.object(service, "start_server", side_effect=start) as launch:
+                    service.start("list", "")
+                    self.wait(lambda: not service.operation)
+                    launch.assert_called_once()
+                    self.assertFalse(service.offline)
+
     def wait(self, test):
         limit = time.monotonic() + 5
         while not test() and time.monotonic() < limit:

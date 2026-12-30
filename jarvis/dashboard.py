@@ -130,7 +130,8 @@ class Dashboard:
             state = "speaking"
         elif self.phase == "synthesis" and self.state_timer.isActive() and self.flash_state == "running":
             state = "running"
-        elif self.phase in ("loading", "devices", "synthesis", "decoding") or self.question or self.ai.operation:
+        elif (self.phase in ("loading", "devices", "synthesis", "decoding") or self.question
+              or self.ai.operation in ("chat", "intent")):
             state = "thinking"
         elif self.active or self.media_job:
             state = "running"
@@ -138,7 +139,7 @@ class Dashboard:
             state = self.flash_state
         elif self.phase == "armed":
             state = "armed"
-        elif self.chat_enabled and self.ai.offline:
+        elif self.pages.currentIndex() == 7 and self.chat_enabled and self.ai.offline:
             state = "offline"
         else:
             state = "idle"

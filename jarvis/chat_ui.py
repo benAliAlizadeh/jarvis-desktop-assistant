@@ -51,6 +51,7 @@ class Chat:
 
     def chat_page(self):
         self.services = {"ollama": Ollama(self), "studio": Studio(self)}
+        self.services["ollama"].start_installed = self.native
         for service in self.services.values():
             service.models.connect(self.model_list)
             service.piece.connect(self.append_piece)

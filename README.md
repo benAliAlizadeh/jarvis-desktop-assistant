@@ -70,7 +70,7 @@ With the optional wake and speech models installed, new profiles listen locally 
 
 ## Chat on this PC
 
-Start Ollama, run **Start.bat** and open **Local AI**. Turn on **Enable local conversations**. Choose the installed model if necessary. For all replies in Persian, select **Read all replies with Persian Piper** if the voice is installed. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
+Run **Start.bat** and open **Local AI**. With local conversations enabled, Jarvis starts a standard Windows installation of Ollama when its local service is stopped. Turn on **Enable local conversations**. Choose the installed model if necessary. For all replies in Persian, select **Read all replies with Persian Piper** if the voice is installed. Go to **Assistant**, type a question and press Enter. Press Esc to stop generation. Use **New chat** to clear the conversation.
 
 The regular command box still runs recognized commands first. For an app command, **Ask AI** offers **Enter** to run it or **Ask anyway** for conversation only. Greetings and simple introductions work even when Ollama is offline. Follow-ups use up to four recent complete exchanges from the current chat. The Ollama model loads in the background at startup when enabled and requests a 30-minute idle period. Change it under **Keep loaded** or choose **Unload model**. Microphone permissions reset on exit.
 

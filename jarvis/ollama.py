@@ -1,5 +1,12 @@
 """Local Ollama operations. Check the installed model before each inference or load."""
+import os
 import re
+import subprocess
+from pathlib import Path
+from time import monotonic
+
+from PySide6.QtCore import QTimer
+from PySide6.QtNetwork import QNetworkReply
 
 from .chat import inventory, object_from
 from .intents import parse_intent
@@ -13,6 +20,50 @@ class Ollama(LocalService):
     paths = {name: "/api/" + name for name in ("tags", "chat", "generate", "ps")}
     inventory = staticmethod(inventory)
     cpu_only = False
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.start_installed = False
+        self.last_launch = float("-inf")
+        self.wait_for_server = QTimer(self, singleShot=True, interval=600)
+        self.wait_for_server.timeout.connect(lambda: self.request("tags"))
+
+    def cancel(self):
+        self.wait_for_server.stop()
+        super().cancel()
+
+    def start_server(self):
+        for base in ("LOCALAPPDATA", "ProgramFiles"):
+            root = os.environ.get(base)
+            if not root:
+                continue
+            folder = Path(root) / "Programs" if base == "LOCALAPPDATA" else Path(root)
+            exe = folder / "Ollama" / "ollama.exe"
+            if exe.is_file():
+                try:
+                    subprocess.Popen([str(exe), "serve"], cwd=exe.parent,
+                                     env=dict(os.environ, OLLAMA_HOST="127.0.0.1:11434"),
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+                    return True
+                except OSError:
+                    return False
+        return False
+
+    def finish(self):
+        reply = self.sender()
+        if (self.start_installed and reply is self.reply and self.endpoint == "tags"
+                and reply.error() in (QNetworkReply.ConnectionRefusedError, QNetworkReply.RemoteHostClosedError)):
+            now = monotonic()
+            if now - self.last_launch > 30 and self.start_server():
+                self.last_launch = now
+            if now - self.last_launch < 28:
+                self.timer.stop()
+                self.reply = None
+                reply.deleteLater()
+                self.wait_for_server.start()
+                return
+        super().finish()
 
     @property
     def port(self):
