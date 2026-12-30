@@ -10,16 +10,20 @@ from uuid import uuid4
 
 # Each camera keeps a publisher link alongside its embeddable player.
 CAMERAS = {
-    "istanbul": ("استانبول", "Istanbul", "Arise Hotel Golden Horn",
-                 "live_stream?channel=UCsuYe1DdSCqki_HlwalNNLg", "https://www.youtube.com/@arisehoteltr/live",
-                 (41.02, 28.97), "Europe/Istanbul"),
+    "istanbul": ("استانبول", "Istanbul", "Sarıyer Live",
+                 "https://sariyer.live/en/live/sariyer-entrance", "https://sariyer.live/en/live/sariyer-entrance",
+                 (41.16, 29.05), "Europe/Istanbul"),
     "helsinki": ("هلسینکی", "Helsinki", "Port of Helsinki",
                  "CvOB-Is_yYU", "https://finland.fi/facts-stats-and-info/webcam/", (60.17, 24.95), "Europe/Helsinki"),
-    "tokyo": ("توکیو", "Tokyo", "Shibuya Television",
-              "NDW4PC7vfSY", "https://www.youtube.com/channel/UCgdHxnHSXvcAi4PaMIY1Ltg/streams", (35.66, 139.70), "Asia/Tokyo"),
+    "tokyo": ("توکیو", "Tokyo", "HMTV · Tokyo Bay",
+              "https://player.kick.com/hmtv-live?autoplay=true&muted=true", "https://kick.com/hmtv-live",
+              (35.65, 139.80), "Asia/Tokyo"),
     "krakow": ("کراکوف", "Kraków", "HORN · Bagry Marina",
                "https://horncam.mkilinski.dev/", "https://horncam.mkilinski.dev/", (50.02, 19.99), "Europe/Warsaw"),
 }
+
+# Windy's public, keyless player shows a dated sequence from another camera in the same city.
+TIMELAPSES = {"istanbul": "1361788337", "tokyo": "1349760603", "helsinki": "1508248462"}
 
 
 def camera_request(text):
@@ -93,7 +97,8 @@ class LiveDesk:
                                 desk.opened = None
                         else:
                             desk.viewers[tab] = monotonic()
-                        state = dict(language=desk.language, places=CAMERAS, requested=desk.requests.copy())
+                        state = dict(language=desk.language, places=CAMERAS, timelapses=TIMELAPSES,
+                                     requested=desk.requests.copy())
                     body, mime = json.dumps(state).encode(), "application/json"
                 else:
                     self.send_error(404)

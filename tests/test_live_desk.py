@@ -1,5 +1,8 @@
 import json
 import os
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -11,6 +14,7 @@ from PySide6.QtWidgets import QApplication
 from jarvis.memory import Memory
 from jarvis.ui import Window
 from jarvis.live_desk import camera_request
+from jarvis.windows import chrome_path
 
 
 class CityCameras(unittest.TestCase):
@@ -76,6 +80,46 @@ class CityCameras(unittest.TestCase):
         self.assertEqual(set(state["requested"]), {"krakow"})
         self.assertEqual(state["places"]["krakow"][3], "https://horncam.mkilinski.dev/")
         self.assertEqual(state["places"]["krakow"][6], "Europe/Warsaw")
+
+    def test_blocked_player_switches_automatically_and_close_cancels_it(self):
+        chrome = chrome_path()
+        if not chrome:
+            self.skipTest("Desktop Chrome is required for the player test")
+        from jarvis.live_desk import CAMERAS, TIMELAPSES
+        state = dict(language="fa", places=CAMERAS, timelapses=TIMELAPSES, requested={"helsinki": 1})
+        page = Path(__file__).resolve().parents[1] / "jarvis" / "live_desk.html"
+        # Block all remote resources. The real desk must recover from the SDK load error.
+        policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">"""
+        fixture = f"<script>window.fetch = async () => ({{ok: true, json: async () => ({json.dumps(state)})}});</script>"
+        check = """<script>
+          const checkBackup = setInterval(() => {
+            const card = document.getElementById('helsinki');
+            const frame = card?.querySelector('iframe');
+            if (!frame || !frame.src.includes('webcams.windy.com')) return;
+            clearInterval(checkBackup);
+            const url = new URL(frame.src);
+            const city = [...document.querySelectorAll('nav button')].find(b => b.textContent.includes('هلسینکی'));
+            city.click();
+            if (url.searchParams.get('autoplay') !== 'true' || frame !== card.querySelector('iframe') || !card.isConnected) return;
+            card.querySelector('.source button').click();
+            setTimeout(() => {
+              if (!document.querySelector('article, iframe') && city.getAttribute('aria-pressed') === 'false') {
+                document.body.dataset.testResult = 'passed';
+              }
+            }, 1000);
+          }, 50);
+        </script>"""
+        html = page.read_text(encoding="utf-8").replace('<meta charset="utf-8">', '<meta charset="utf-8">' + policy)
+        html = html.replace('<script src="city_globe.js"></script>', fixture).replace("</html>", check + "</html>")
+        with tempfile.TemporaryDirectory(prefix="jarvis-camera-test-", ignore_cleanup_errors=True) as temp:
+            root = Path(temp)
+            entry = root / "index.html"
+            entry.write_text(html, encoding="utf-8")
+            result = subprocess.run([str(chrome), "--headless=new", "--disable-extensions", "--disable-background-networking",
+                                     "--no-first-run", "--user-data-dir=" + str(root / "browser"), "--dump-dom",
+                                     "--virtual-time-budget=15000", entry.as_uri()],
+                                    capture_output=True, timeout=40, check=True)
+        self.assertIn(b'data-test-result="passed"', result.stdout)
 
     def test_only_the_isolated_movement_window_can_request_video(self):
         from jarvis.live_desk import LiveDesk

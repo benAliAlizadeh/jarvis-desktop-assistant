@@ -106,7 +106,9 @@ Say **“Give me an update”** for a short offline briefing with your reminders
 
 Say **“Give me a world update”** or select **City weather · online** in the briefing for temperatures in Istanbul, Helsinki and Tokyo with UTC timestamps. The app requests these three fixed locations from [Open-Meteo](https://open-meteo.com/en/terms). Its free endpoint supports non-commercial use.
 
-Say **“Open live camera in Istanbul”**, then **“Show live cameras in Helsinki and Tokyo”** to add those broadcasts side by side. You can also choose a city under **Command desk → City cameras**. Video requires an internet connection. Each camera includes its broadcaster’s link in case the embedded player is unavailable. Say **“Close live cameras”** to stop the desk.
+Say **“Open live cameras in Istanbul and Tokyo”** or choose the cities under **Command desk → City cameras**. The cards start muted automatically. Istanbul shows short traffic-camera clips that refresh at the source, and Tokyo shows the HMTV broadcast from Tokyo Bay. Selecting an open city focuses its card. Use **Close** on the card or say **“Close live cameras”** to stop the desk. [Sarıyer Live](https://sariyer.live/en/live/sariyer-entrance) · [HMTV](https://kick.com/hmtv-live)
+
+If the Helsinki player reports an error or stalls at startup, the card switches to dated images from another camera in Helsinki. **Past 24 hours** also opens a city's timelapse in the Istanbul, Tokyo and Helsinki cards. Both live feeds and timelapses require internet access. [Windy webcam player](https://embed.windy.com/config/webcam)
 
 Drag the globe to rotate it, then select a pin or use the city buttons. The map is bundled with Jarvis and uses [Natural Earth land data](https://www.naturalearthdata.com/).
 

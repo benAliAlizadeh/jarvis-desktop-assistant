@@ -34,6 +34,9 @@ iframe { width: 100%; aspect-ratio: 16/9; display: block; border: 0; background:
 footer { display: flex; justify-content: space-between; gap: 10px; color: #b2c3d2; flex-wrap: wrap; }
 a { color: #80ded4; }
 .playerState { margin: 0; padding: 3px 14px; font-size: .86rem; color: #b2c3d2; }
+.cameraTools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.cameraTools button { font-size: .86rem; }
+.emptyPlayer { display: grid; place-items: center; aspect-ratio: 16/9; color: #b2c3d2; padding: 16px; text-align: center; }
 </style>
 <header>
   <div><h1></h1><p id="mapHint"></p><nav></nav><button id="full" hidden></button> <button id="movement" hidden></button></div>
@@ -50,24 +53,32 @@ const tab = crypto.randomUUID();
 const seen = new Map();
 const buttons = new Map();
 const players = new Map();
-let places, fa, globe, clockTimer, connected = false;
+let places, timelapses, fa, globe, clockTimer, connected = false;
 let gestureWindow, focusedCity;
 const gestureOrigin = 'http://localhost:' + location.port;
 const say = (en, persian) => fa ? persian : en;
 let api;
 function loadPlayerApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!api) api = new Promise((resolve, reject) => {
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
     const script = document.createElement('script');
+    function failed() {
+      clearTimeout(limit);
+      script.remove();
+      api = undefined;
+      reject(new Error('YouTube API unavailable'));
+    }
+    const limit = setTimeout(failed, 10000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(limit); resolve(window.YT); };
     script.src = 'https://www.youtube.com/iframe_api';
-    script.onerror = reject;
+    script.onerror = failed;
     document.head.append(script);
   });
   return api;
 }
 
 function removeCamera(city) {
-  players.get(city)?.destroy();
+  players.get(city)?.();
   players.delete(city);
   document.getElementById(city)?.remove();
   buttons.get(city).setAttribute('aria-pressed', 'false');
@@ -93,69 +104,127 @@ function displayCamera(city) {
   close.setAttribute('aria-label', close.textContent + ' ' + name);
   close.onclick = () => { removeCamera(city); buttons.get(city).focus(); };
   top.append(title, close);
-  const frame = document.createElement('iframe');
-  frame.title = name + ' · ' + provider;
-  frame.allow = 'autoplay; fullscreen; picture-in-picture';
-  const operatorPlayer = player.startsWith('https://');
-  if (operatorPlayer) {
-    frame.src = player;
-  } else {
+  const screen = document.createElement('div');
+  const status = document.createElement('p');
+  status.className = 'playerState';
+  status.setAttribute('role', 'status');
+  const footer = document.createElement('footer');
+  const source = document.createElement('bdi');
+  const link = document.createElement('a');
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = say('Watch at source', 'مشاهده در سایت منبع');
+  const tools = document.createElement('div');
+  tools.className = 'cameraTools';
+  const change = document.createElement('button');
+  tools.append(change, link);
+  footer.append(source, tools);
+  card.append(top, screen, status, footer);
+  main.append(card);
+  buttons.get(city).setAttribute('aria-pressed', 'true');
+  card.scrollIntoView({block: 'nearest'});
+  const backup = timelapses[city];
+  let generation = 0, timer, youtube;
+  function stop() {
+    generation++;
+    clearTimeout(timer);
+    youtube?.destroy();
+    youtube = null;
+    screen.replaceChildren();
+  }
+  players.set(city, stop);
+  function start(recent = false) {
+    stop();
+    const request = generation;
+    const current = () => request === generation && card.isConnected;
+    const isYouTube = !recent && !player.startsWith('https://');
+    const frame = document.createElement('iframe');
+    const credit = recent ? 'Windy.com' : provider;
+    frame.title = name + ' · ' + credit;
+    frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+    frame.allowFullscreen = true;
+    source.textContent = credit;
+    link.href = recent ? 'https://www.windy.com/webcams/' + backup : website;
+    change.hidden = !backup;
+    change.textContent = recent ? say('Retry live', 'تلاش دوباره برای پخش زنده') : say('Past 24 hours', 'تصاویر ۲۴ ساعت گذشته');
+    change.onclick = () => start(!recent);
+    status.hidden = false;
+    status.textContent = recent ? say('Opening the 24-hour timelapse…', 'در حال باز کردن تصاویر ۲۴ ساعت گذشته…')
+                                : say('Connecting to the live camera…', 'در حال اتصال به دوربین زنده…');
+    function failed() {
+      if (!current()) return;
+      if (!recent && backup && navigator.onLine) { start(true); return; }
+      stop();
+      const message = document.createElement('div');
+      message.className = 'emptyPlayer';
+      message.textContent = navigator.onLine ? say('Camera source unavailable', 'منبع دوربین در دسترس نیست')
+                                             : say('No internet connection', 'اتصال اینترنت قطع است');
+      screen.append(message);
+      status.hidden = false;
+      status.textContent = say('Reconnecting automatically…', 'اتصال دوباره به‌صورت خودکار…');
+      change.hidden = false;
+      change.textContent = say('Retry now', 'تلاش دوباره');
+      change.onclick = () => start();
+      timer = setTimeout(() => start(), 45000);
+    }
+    if (!navigator.onLine) { failed(); return; }
+    frame.onerror = failed;
+    timer = setTimeout(failed, isYouTube ? 10000 : 30000);
+    if (!isYouTube) {
+      frame.onload = () => {
+        if (!current()) return;
+        clearTimeout(timer);
+        // The broadcaster owns this cross-origin player. A loaded document does not prove playback.
+        if (recent) status.textContent = say('24-hour timelapse · see the time in the player', 'تایم‌لپس ۲۴ ساعت گذشته · زمان روی تصویر');
+        else status.hidden = true;
+      };
+      frame.src = recent ? 'https://webcams.windy.com/webcams/public/embed/player/' + backup + '/day?autoplay=true&loop=true' : player;
+      screen.append(frame);
+      return;
+    }
     const url = new URL('https://www.youtube.com/embed/' + player);
     for (const [key, value] of Object.entries({autoplay: 1, mute: 1, playsinline: 1, enablejsapi: 1, origin: location.origin})) {
       url.searchParams.set(key, value);
     }
     frame.src = url;
+    screen.append(frame);
+    let started = false;
+    loadPlayerApi().then(YT => {
+      if (!current()) return;
+      youtube = new YT.Player(frame, {events: {
+        onReady: event => {
+          if (!current()) return;
+          event.target.mute();
+          event.target.playVideo();
+        },
+        onAutoplayBlocked: failed,
+        onError: failed,
+        onStateChange: event => {
+          if (!current()) return;
+          if (event.data === YT.PlayerState.PLAYING) {
+            clearTimeout(timer);
+            started = true;
+            status.textContent = say('Playing live', 'در حال پخش زنده');
+          } else if (event.data === YT.PlayerState.PAUSED && started) {
+            clearTimeout(timer);
+            status.textContent = say('Paused', 'مکث شد');
+          } else if (event.data === YT.PlayerState.BUFFERING && started) {
+            clearTimeout(timer);
+            timer = setTimeout(failed, 10000);
+          } else if (event.data === YT.PlayerState.ENDED) {
+            failed();
+          }
+        }
+      }});
+    }).catch(failed);
   }
-  const status = document.createElement('p');
-  status.className = 'playerState';
-  status.setAttribute('role', 'status');
-  status.textContent = say('Connecting to the broadcaster…', 'در حال اتصال به پخش‌کننده…');
-  const unavailable = () => {
-    status.textContent = say('Player unavailable here. Try the source below.', 'پخش در اینجا در دسترس نیست. سایت منبع را امتحان کن.');
-  };
-  const footer = document.createElement('footer');
-  const source = document.createElement('bdi');
-  source.textContent = provider;
-  const link = document.createElement('a');
-  link.href = website;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.textContent = say('Watch at source', 'مشاهده در سایت منبع');
-  footer.append(source, link);
-  card.append(top, frame, status, footer);
-  main.append(card);
-  buttons.get(city).setAttribute('aria-pressed', 'true');
-  if (operatorPlayer) {
-    status.textContent = say('Marina camera · broadcaster’s player', 'دوربین اسکله · پخش‌کنندهٔ باشگاه قایقرانی');
-    return;
-  }
-  const timer = setTimeout(() => {
-    status.textContent = say('Playback has not started. Press play or open the source below.', 'پخش هنوز شروع نشده. دکمهٔ پخش را بزن یا از لینک پایین سایت منبع را باز کن.');
-  }, 15000);
-  loadPlayerApi().then(YT => {
-    if (!card.isConnected) return;
-    const player = new YT.Player(frame, {events: {
-      onReady: event => {
-        status.textContent = say('Player ready', 'پخش‌کننده آماده است');
-        event.target.mute();
-        event.target.playVideo();
-      },
-      onAutoplayBlocked: () => { clearTimeout(timer); status.textContent = say('Press play to start', 'برای شروع، پخش را بزن'); },
-      onStateChange: event => {
-        if ([YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.ENDED].includes(event.data)) clearTimeout(timer);
-        if (event.data === YT.PlayerState.PLAYING) status.textContent = say('Playing', 'در حال پخش');
-        if (event.data === YT.PlayerState.PAUSED) status.textContent = say('Paused', 'مکث شد');
-        if (event.data === YT.PlayerState.ENDED) status.textContent = say('Broadcast ended', 'پخش تمام شد');
-      },
-      onError: () => { clearTimeout(timer); unavailable(); }
-    }});
-    players.set(city, player);
-  }).catch(() => { clearTimeout(timer); unavailable(); });
+  start();
 }
 
 function initialize(data) {
   fa = data.language === 'fa';
   places = data.places;
+  timelapses = data.timelapses || {};
   document.documentElement.lang = data.language;
   document.documentElement.dir = fa ? 'rtl' : 'ltr';
   document.title = say('Jarvis · City cameras', 'جارویس · دوربین شهرها');
@@ -175,7 +244,7 @@ function initialize(data) {
     button.append(time);
     clocks.push([time, new Intl.DateTimeFormat(data.language, {timeZone: places[city][6], hour: '2-digit', minute: '2-digit'})]);
     button.setAttribute('aria-pressed', 'false');
-    button.onclick = () => document.getElementById(city) ? removeCamera(city) : displayCamera(city);
+    button.onclick = () => displayCamera(city);
     buttons.set(city, button);
     nav.append(button);
   }
